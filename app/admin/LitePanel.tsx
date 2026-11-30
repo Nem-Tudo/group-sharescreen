@@ -18,11 +18,15 @@ import {
   fetchLiteConfig,
   fetchLiteMetrics,
   publishLiteRelease,
+  refreshLiteGithub,
+  setLiteGithub,
   setLiteSetupUrl,
   unpublishLiteRelease,
   updateLiteModification,
   type LiteConfig,
+  type LiteGithubKind,
   type LiteMetrics,
+  type LiteUpdateSource,
   type LiteModification,
   type LiteModificationStatus,
   type LiteRelease,
@@ -198,6 +202,9 @@ export function LitePanel() {
   const [modFilter, setModFilter] = useState<LiteModificationStatus | "all">("all");
   const [setupUrl, setSetupUrl] = useState("");
   const [copied, setCopied] = useState(false);
+  // How the GitHub release is offered (the choice before "Aplicar").
+  const [ghKind, setGhKind] = useState<LiteGithubKind>("release");
+  const [ghMin, setGhMin] = useState("");
 
   function chooseTab(next: Tab) {
     setTab(next);
@@ -221,6 +228,8 @@ export function LitePanel() {
         setConfig(cfg);
         setError(null);
         setSetupUrl(cfg.setupUrl ?? "");
+        setGhKind(cfg.githubOverride?.kind ?? "release");
+        setGhMin(cfg.githubOverride?.minVersion ?? "");
         // The form starts from what is published, so a new version is "change the
         // number and the links" rather than typing everything again.
         if (cfg.release) {
@@ -299,6 +308,50 @@ export function LitePanel() {
     return { behind, belowMin };
   }, [metrics, v, minV]);
 
+  // --- GitHub ------------------------------------------------------------------
+  // An API from before the GitHub integration has no updateSource: the manual flow.
+  const source: LiteUpdateSource = config?.updateSource ?? "manual";
+  const github = config?.github ?? null;
+  const ghRelease = github?.release ?? null;
+  const savedKind = config?.githubOverride?.kind ?? "release";
+  const savedMin = config?.githubOverride?.minVersion ?? "";
+  const ghMinV = ghMin.trim();
+  const ghMinError =
+    ghKind !== "below-min"
+      ? null
+      : !ghMinV
+        ? t("admin.litePanel.err.minRequired")
+        : !VERSION_RE.test(ghMinV)
+          ? t("admin.litePanel.err.version")
+          : ghRelease && compareVersions(ghMinV, ghRelease.version) > 0
+            ? t("admin.litePanel.err.minAbove")
+            : null;
+  const ghDirty = ghKind !== savedKind || (ghKind === "below-min" && ghMinV !== savedMin);
+  /** What the apps would get with the choice on screen ("release" resolves to the release text). */
+  const ghEffective: UpdateKind =
+    ghKind === "release" ? (ghRelease ? kindOf(ghRelease) : "optional") : ghKind;
+  const ghEffectiveMin = ghKind === "below-min" ? ghMinV : ghKind === "release" ? (ghRelease?.minVersion ?? "") : "";
+  const ghReach = useMemo(() => {
+    const ver = ghRelease?.version;
+    if (!metrics || !ver) return null;
+    const older = metrics.versions.filter((x) => VERSION_RE.test(x.version) && compareVersions(x.version, ver) < 0);
+    const behind = older.reduce((a, x) => a + x.installs, 0);
+    const belowMin = VERSION_RE.test(ghEffectiveMin)
+      ? older.filter((x) => compareVersions(x.version, ghEffectiveMin) < 0).reduce((a, x) => a + x.installs, 0)
+      : 0;
+    return { behind, belowMin };
+  }, [metrics, ghRelease, ghEffectiveMin]);
+
+  function saveGithubKind() {
+    if (ghMinError || !ghDirty) return;
+    const version = ghRelease?.version ?? "";
+    if (ghEffective !== "optional" && !window.confirm(t(`admin.litePanel.confirm.${ghEffective}`, { version }))) return;
+    void run(
+      () => setLiteGithub({ kind: ghKind, minVersion: ghKind === "below-min" ? ghMinV : null }),
+      t("admin.litePanel.gh.saved")
+    );
+  }
+
   function publish() {
     if (!formValid) return;
     if (form.kind !== "optional" && !window.confirm(t(`admin.litePanel.confirm.${form.kind}`, { version: v }))) return;
@@ -373,7 +426,13 @@ export function LitePanel() {
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t("admin.litePanel.title")}</h2>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
-            {published ? (
+            {source === "github" && github?.manifest ? (
+              <>
+                <span>{t("admin.litePanel.currentShort", { version: github.manifest.version })}</span>
+                <KindBadge kind={kindOf(github.manifest)} />
+                <span>· GitHub</span>
+              </>
+            ) : source === "manual" && published ? (
               <>
                 <span>{t("admin.litePanel.currentShort", { version: published.version })}</span>
                 <KindBadge kind={kindOf(published)} />
@@ -422,6 +481,164 @@ export function LitePanel() {
       {/* --- Atualizações ---------------------------------------------------- */}
       {tab === "updates" && (
         <div className="flex flex-col gap-4">
+          {/* Origem */}
+          <section className="flex flex-col gap-2">
+            <h3 className={sectionTitle}>{t("admin.litePanel.source.title")}</h3>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("admin.litePanel.source.title")}>
+              {(["github", "manual"] as LiteUpdateSource[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={source === s}
+                  disabled={busy || !config?.github}
+                  onClick={() => {
+                    if (source !== s) void run(() => setLiteGithub({ updateSource: s }), t("admin.litePanel.gh.saved"));
+                  }}
+                  className={`flex flex-col gap-1 rounded-lg border p-3 text-left transition disabled:opacity-60 ${
+                    source === s
+                      ? "border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500 dark:bg-emerald-950/30"
+                      : "border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                    {source === s && <MdCheck className="h-4 w-4 text-emerald-600" />}
+                    {t(`admin.litePanel.source.${s}`)}
+                  </span>
+                  <span className="text-xs text-zinc-500">{t(`admin.litePanel.source.${s}Explain`)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {source === "github" && github && (
+            <>
+              {/* Release do GitHub */}
+              <section className={`${card} flex flex-col gap-2`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className={`${sectionTitle} flex-1`}>{t("admin.litePanel.gh.title", { repo: github.repo })}</h3>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run(() => refreshLiteGithub(), t("admin.litePanel.gh.refreshed"))}
+                    className={smallButton}
+                  >
+                    <MdRefresh className="h-4 w-4" />
+                    {t("admin.litePanel.gh.refresh")}
+                  </button>
+                </div>
+                {github.error && (
+                  <p className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                    {t("admin.litePanel.gh.error", { error: github.error })}
+                  </p>
+                )}
+                {ghRelease ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-lg font-semibold text-zinc-900 dark:text-zinc-50">v{ghRelease.version}</span>
+                      {github.manifest && <KindBadge kind={kindOf(github.manifest)} />}
+                      {github.manifest?.minVersion && (
+                        <span className="text-xs text-zinc-500">{t("admin.litePanel.minShort", { version: github.manifest.minVersion })}</span>
+                      )}
+                      <a href={ghRelease.htmlUrl} target="_blank" rel="noreferrer" className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                        {t("admin.litePanel.gh.open")}
+                      </a>
+                    </div>
+                    <p className="text-xs text-zinc-500">
+                      {ghRelease.publishedAt && t("admin.litePanel.publishedAt", { date: fmtDate(ghRelease.publishedAt) })}
+                      {github.checkedAt && <> · {t("admin.litePanel.gh.checkedAt", { date: fmtDate(github.checkedAt) })}</>}
+                    </p>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                      {t("admin.litePanel.gh.textSays", { kind: t(`admin.litePanel.kind.${kindOf(ghRelease)}`) })}
+                    </p>
+                    {!ghRelease.core && (
+                      <p className="rounded-md bg-red-50 px-2 py-1.5 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                        {t("admin.litePanel.gh.missingCore")}
+                      </p>
+                    )}
+                    {ghRelease.notes && (
+                      <p className="whitespace-pre-wrap rounded-md bg-zinc-50 px-2 py-1.5 text-xs text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                        {ghRelease.notes}
+                      </p>
+                    )}
+                    <ul className="flex flex-col gap-1 text-xs">
+                      {[ghRelease.core, ghRelease.mods, ghRelease.setup].filter(Boolean).map((a) => (
+                        <li key={a!.name} className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-medium text-zinc-800 dark:text-zinc-200">{a!.name}</span>
+                          <span className="text-zinc-500">{(a!.size / 1024 / 1024).toFixed(2)} MB</span>
+                          <span className="truncate font-mono text-[11px] text-zinc-400" title={a!.sha256 ?? ""}>
+                            {a!.sha256 ? `${a!.sha256.slice(0, 16)}…` : t("admin.litePanel.gh.noSha")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("admin.litePanel.gh.none")}</p>
+                )}
+              </section>
+
+              {/* Como oferecer */}
+              <section className="flex flex-col gap-3">
+                <h3 className={sectionTitle}>{t("admin.litePanel.gh.kindTitle")}</h3>
+                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("admin.litePanel.gh.kindTitle")}>
+                  {(["release", "optional", "below-min", "everyone"] as LiteGithubKind[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={ghKind === k}
+                      onClick={() => setGhKind(k)}
+                      className={`flex flex-col gap-1 rounded-lg border p-3 text-left transition ${
+                        ghKind === k
+                          ? "border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500 dark:bg-emerald-950/30"
+                          : "border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                        {ghKind === k && <MdCheck className="h-4 w-4 text-emerald-600" />}
+                        {k === "release" ? t("admin.litePanel.gh.kind.release") : t(`admin.litePanel.kind.${k}`)}
+                      </span>
+                      <span className="text-xs text-zinc-500">
+                        {k === "release" ? t("admin.litePanel.gh.kindExplain.release") : t(`admin.litePanel.kindExplain.${k}`)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {ghKind === "below-min" && (
+                  <label className={`${label} sm:max-w-xs`}>
+                    {t("admin.litePanel.minVersion")}
+                    <input
+                      className={ghMinError ? `${input} ${inputError}` : input}
+                      value={ghMin}
+                      placeholder="0.1.0"
+                      onChange={(e) => setGhMin(e.target.value)}
+                    />
+                    {ghMinError && <span className="text-[11px] font-normal text-red-600 dark:text-red-400">{ghMinError}</span>}
+                  </label>
+                )}
+                {ghRelease && (
+                  <div className="rounded-md bg-zinc-50 px-3 py-2 text-xs text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                    {!ghReach
+                      ? t("admin.litePanel.reachUnknown")
+                      : ghEffective === "optional"
+                        ? t("admin.litePanel.reach.optional", { n: ghReach.behind })
+                        : ghEffective === "everyone"
+                          ? t("admin.litePanel.reach.everyone", { n: ghReach.behind })
+                          : t("admin.litePanel.reach.below-min", { n: ghReach.belowMin, rest: Math.max(0, ghReach.behind - ghReach.belowMin) })}
+                  </div>
+                )}
+                <div>
+                  <button type="button" disabled={busy || !ghDirty || Boolean(ghMinError)} onClick={saveGithubKind} className={primaryButton}>
+                    {t("admin.litePanel.gh.save")}
+                  </button>
+                </div>
+              </section>
+            </>
+          )}
+
+          {source === "manual" && (
+          <>
           {/* Agora */}
           <section className={`${card} flex flex-col gap-2`}>
             <h3 className={sectionTitle}>{t("admin.litePanel.liveTitle")}</h3>
@@ -620,12 +837,15 @@ export function LitePanel() {
               </ul>
             )}
           </section>
+          </>
+          )}
         </div>
       )}
 
       {/* --- Modificações ---------------------------------------------------- */}
       {tab === "mods" && (
         <section className="flex flex-col gap-3">
+          {source === "github" && <p className="text-xs text-zinc-500">{t("admin.litePanel.gh.modsNote")}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-1 flex-wrap gap-1">
               {(["all", ...STATUSES] as const).map((s) => (
@@ -841,6 +1061,7 @@ export function LitePanel() {
             {t("admin.litePanel.order")}
             <input className={input} inputMode="numeric" value={draft.order} onChange={(e) => setDraft({ ...draft, order: e.target.value })} />
           </label>
+          <p className="text-xs text-zinc-500 sm:col-span-2">O arquivo da modificação sai só da release do GitHub (link github.com/…/releases/download/…). Nada do Go Live - Lite vai para a CDN.</p>
         </div>
         <div className="flex gap-2">
           <button
