@@ -23,7 +23,7 @@ import {
 } from "./captchaPass";
 import { getBrowserFingerprint } from "./fingerprint";
 import { BUILD_VERSION } from "./buildVersion";
-import { currentAnnouncementDevice } from "./announcement";
+import { currentAnnouncementDevice, getStoredPersistentAnnouncement } from "./announcement";
 import { getStoredGuestToken, setStoredGuestToken } from "./guestToken";
 import { getInstallId } from "./installId";
 import { getDeviceId } from "./deviceId";
@@ -1835,9 +1835,27 @@ class SignalingClient {
       }
     }
     switch (msg.type) {
-      case "welcome":
+      case "welcome": {
         this.setState({ selfId: msg.id as string, eventPromos: [] });
+        // The server says which topwarn is live (null = none). If the one we
+        // hold — in state, kept across a reconnect, or cached in localStorage
+        // as persistent — is not it, the admin removed/replaced it while we
+        // were away: process it as an "announcement: null" message, which also
+        // clears the cache (see AnnouncementBanner.tsx). Skipped when the
+        // field is absent (an API that predates it).
+        if ("activeAnnouncementId" in msg) {
+          const activeId = typeof msg.activeAnnouncementId === "string" ? msg.activeAnnouncementId : null;
+          const held = this.state.announcement ?? getStoredPersistentAnnouncement();
+          if (held && held.id !== activeId) {
+            this.setState({
+              announcement: null,
+              announcementLive: false,
+              announcementSeq: this.state.announcementSeq + 1,
+            });
+          }
+        }
         break;
+      }
       case "registered": {
         this.clearRegisterAck();
         // Whether this socket had already been registered before this
