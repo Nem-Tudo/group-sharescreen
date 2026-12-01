@@ -50,6 +50,15 @@ export default function AdminPage() {
   const [chosenTab, setTab] = useState<string | null>(null);
   const [accountModal, setAccountModal] = useState<AccountModalMode | null>(null);
 
+  // /admin?tab=store opens on that tab (the store's "Gerenciar loja" links
+  // here). Read once; a tab the viewer lacks falls back like any other.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    // The address exists only in the browser; read after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (wanted) setTab(wanted);
+  }, []);
+
   const isAdmin = Boolean(account?.flags.includes("ADMIN"));
   const isMaster = Boolean(account?.flags.includes("ADMIN_MASTER"));
   const flagsKey = account?.flags.join(",") ?? "";

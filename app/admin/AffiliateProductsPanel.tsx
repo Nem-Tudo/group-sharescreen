@@ -18,7 +18,11 @@ import {
 } from "@/lib/adminApi";
 import { AffiliateProductCard } from "@/components/AffiliateProductCard";
 import { partnerRewardPopupSize, type PartnerRewardPopupData } from "@/components/PartnerRewardModal";
-import { AFFILIATE_PRODUCTS_FEATURE, formatProductPrice } from "@/lib/affiliateProducts";
+import { AFFILIATE_PRODUCTS_FEATURE, formatProductPrice, productDiscountPercent } from "@/lib/affiliateProducts";
+import type { StoreProduct } from "@/lib/storefront";
+import { StoreProductCard } from "@/app/store/StoreProductCard";
+// The store card's look, for the preview (it is global CSS: the store page loads the same file).
+import "@/app/store/store.css";
 import { formatLocale } from "@/lib/i18n";
 import { useT } from "@/lib/useI18n";
 import { PartnerMediaDrop } from "./PartnerMediaDrop";
@@ -50,10 +54,59 @@ const emptyForm = {
   buttonLabel: "",
   rewardVideoUrl: "",
   rewardPoints: "",
+  // The store's (see the API's storefront.ts).
+  dealEndsAt: "",
+  coupon: "",
+  rating: "",
+  ratingCount: "",
+  sales: "",
+};
+
+type Placement = NonNullable<AffiliateProduct["placement"]>;
+
+const PLACEMENT_LABELS: Record<Placement, string> = {
+  both: "Loja e anúncios",
+  store: "Só na loja",
+  slot: "Só nos anúncios",
 };
 
 function priceText(value: number | null): string {
   return value === null ? "" : String(value);
+}
+
+function countText(value: number | null | undefined): string {
+  return value === null || value === undefined ? "" : String(value);
+}
+
+/** Epoch ms as a <input type="datetime-local"> value, in this computer's time. */
+function toLocalInput(ms: number | null | undefined): string {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromLocalInput(value: string): number | null {
+  if (!value) return null;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** Shortcuts for the deal's end: from now, or the end of a day. */
+function deadlineFromNow(kind: "2h" | "6h" | "today" | "tomorrow"): string {
+  const d = new Date();
+  if (kind === "2h") d.setHours(d.getHours() + 2);
+  else if (kind === "6h") d.setHours(d.getHours() + 6);
+  else {
+    if (kind === "tomorrow") d.setDate(d.getDate() + 1);
+    d.setHours(23, 59, 0, 0);
+  }
+  return toLocalInput(d.getTime());
+}
+
+function optionalNumber(text: string): number | null {
+  const value = Number(text.trim().replace(",", "."));
+  return text.trim() && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 /** "868,97" and "868.97" alike. Empty, or anything unreadable, is no price. */
@@ -62,11 +115,25 @@ function parsePrice(text: string): number | null {
   return text.trim() && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-export function AffiliateProductsPanel() {
+/**
+ * The affiliate catalogue. Drawn in two tabs: "Anúncios" (context "ads", the
+ * slot's numbers and the ads-vs-products slider) and "Loja" (context "store",
+ * the store's numbers and fields first). Same products either way: one list,
+ * with each product saying where it shows (placement).
+ */
+export function AffiliateProductsPanel({ context = "ads" }: { context?: "ads" | "store" } = {}) {
   const t = useT();
   const { openPopup } = useNtPopups();
+  const isStore = context === "store";
   const [products, setProducts] = useState<AffiliateProduct[] | undefined>(undefined);
   const [stats, setStats] = useState<AffiliateProductList["stats"]>({});
+  const [storeClicks, setStoreClicks] = useState<NonNullable<AffiliateProductList["storeClicks"]>>({});
+  const [placement, setPlacement] = useState<Placement>(isStore ? "store" : "both");
+  const [featured, setFeatured] = useState(false);
+  // Narrows the list by title, for a catalogue the Shopee sync made long.
+  const [listQuery, setListQuery] = useState("");
+  // When the list last arrived: what "this deal has ended" is measured against.
+  const [now, setNow] = useState(() => Date.now());
   const [shopee, setShopee] = useState<AffiliateProductList["shopee"]>(undefined);
   const [shopeeConfigured, setShopeeConfigured] = useState(false);
   const [interests, setInterests] = useState<string[]>([]);
@@ -97,6 +164,8 @@ export function AffiliateProductsPanel() {
     if (!mountedRef.current) return;
     setProducts(data.products);
     setStats(data.stats);
+    setStoreClicks(data.storeClicks ?? {});
+    setNow(Date.now());
     setAdsPercent(data.adsPercent);
     setShopee(data.shopee);
     setShopeeConfigured(Boolean(data.shopeeConfigured));
@@ -138,6 +207,9 @@ export function AffiliateProductsPanel() {
     setEnabled(true);
     setAutoUpdatePrice(false);
     setInterests([]);
+    // A product made from the store's tab is for the store first.
+    setPlacement(isStore ? "store" : "both");
+    setFeatured(false);
     setError(null);
     setImportError(null);
   }
@@ -160,11 +232,18 @@ export function AffiliateProductsPanel() {
       buttonLabel: p.buttonLabel,
       rewardVideoUrl: p.rewardVideoUrl ?? "",
       rewardPoints: p.rewardPoints != null ? String(p.rewardPoints) : "",
+      dealEndsAt: toLocalInput(p.dealEndsAt),
+      coupon: p.coupon ?? "",
+      rating: countText(p.rating),
+      ratingCount: countText(p.ratingCount),
+      sales: countText(p.sales),
     });
     setWeight(p.weight);
     setEnabled(p.enabled);
     setAutoUpdatePrice(Boolean(p.autoUpdatePrice));
     setInterests(p.interests ?? []);
+    setPlacement(p.placement ?? "both");
+    setFeatured(Boolean(p.featured));
     setError(null);
     setImportError(null);
   }
@@ -189,6 +268,9 @@ export function AffiliateProductsPanel() {
         badge: found.badge,
         note: found.note,
         shipping: found.shipping,
+        // Only over an empty field: stars the admin typed stay.
+        rating: prev.rating || countText(found.rating),
+        ratingCount: prev.ratingCount || countText(found.ratingCount),
       }));
       // The title's guess, only into an empty pick: never over the admin's own.
       if (found.interests?.length) setInterests((prev) => (prev.length ? prev : found.interests ?? []));
@@ -228,6 +310,13 @@ export function AffiliateProductsPanel() {
         interests,
         rewardVideoUrl: videoUrl || null,
         rewardPoints: videoUrl ? Number(form.rewardPoints) : null,
+        placement,
+        featured,
+        dealEndsAt: fromLocalInput(form.dealEndsAt),
+        coupon: form.coupon.trim(),
+        rating: optionalNumber(form.rating),
+        ratingCount: optionalNumber(form.ratingCount),
+        sales: optionalNumber(form.sales),
       };
       const fresh =
         mode === "edit" && editingId
@@ -242,7 +331,7 @@ export function AffiliateProductsPanel() {
     }
   }
 
-  async function handleSwitch(p: AffiliateProduct, patch: { enabled?: boolean; autoUpdatePrice?: boolean }) {
+  async function handleSwitch(p: AffiliateProduct, patch: Parameters<typeof patchAffiliateProduct>[1]) {
     setError(null);
     try {
       applyList(await patchAffiliateProduct(p.id, patch));
@@ -321,20 +410,36 @@ export function AffiliateProductsPanel() {
     }
   }
 
-  const enabledWeight = (products ?? []).filter((p) => p.enabled).reduce((sum, p) => sum + p.weight, 0);
+  const inSlot = (p: AffiliateProduct) => p.enabled && p.placement !== "store";
+  const enabledWeight = (products ?? []).filter(inSlot).reduce((sum, p) => sum + p.weight, 0);
+  const query = listQuery.trim().toLowerCase();
+  const listed = (products ?? []).filter((p) => !query || p.title.toLowerCase().includes(query));
 
   return (
     <div className="mb-8 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
-      <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Produtos de afiliados</h2>
-      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-        Entram em rotação no mesmo espaço dos anúncios acima. Só aparecem para quem está no experiment{" "}
-        <code>{AFFILIATE_PRODUCTS_FEATURE}</code> (aba Features). Para quem também está no lado &quot;on&quot; de{" "}
-        <code>{AFFILIATE_PERSONALIZED_FEATURE}</code>, o produto é escolhido pelos interesses marcados nele e pelas
-        categorias das salas onde a pessoa passa tempo (guardadas só no navegador dela).
-      </p>
+      <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+        {isStore ? "Produtos da loja" : "Produtos de afiliados"}
+      </h2>
+      {isStore ? (
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          A loja mostra todo produto ativo que não está marcado &quot;Só nos anúncios&quot;. As seções se montam
+          sozinhas: destaques (os marcados com estrela, completados pelos melhores descontos), relâmpago (quem tem fim
+          de oferta), ofertas do dia (rodízio diário), menor preço em 30 dias (pelo histórico), em alta (cliques de
+          hoje), por categoria (os interesses) e novidades. É o mesmo catálogo da aba Anúncios.
+        </p>
+      ) : (
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          Entram em rotação no mesmo espaço dos anúncios acima. Só aparecem para quem está no experiment{" "}
+          <code>{AFFILIATE_PRODUCTS_FEATURE}</code> (aba Features). Para quem também está no lado &quot;on&quot; de{" "}
+          <code>{AFFILIATE_PERSONALIZED_FEATURE}</code>, o produto é escolhido pelos interesses marcados nele e pelas
+          categorias das salas onde a pessoa passa tempo (guardadas só no navegador dela). Produtos &quot;Só na
+          loja&quot; ficam fora daqui.
+        </p>
+      )}
 
       <AffiliateShopeePanel shopee={shopee} configured={shopeeConfigured} onList={applyList} />
 
+      {!isStore && (
       <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/40">
         <div className="flex items-center justify-between gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           <span>Anúncios {adsInput}%</span>
@@ -365,6 +470,16 @@ export function AffiliateProductsPanel() {
           fica com o espaço inteiro. O &quot;% de respostas vazias&quot; lá de cima continua valendo antes disso.
         </p>
       </div>
+      )}
+
+      {products && products.length > 8 && (
+        <input
+          value={listQuery}
+          onChange={(e) => setListQuery(e.target.value)}
+          placeholder={`Filtrar ${products.length} produtos pelo título`}
+          className={`${inputClass} mt-4`}
+        />
+      )}
 
       {products === undefined ? (
         <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Carregando produtos...</p>
@@ -372,15 +487,17 @@ export function AffiliateProductsPanel() {
         <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Nenhum produto cadastrado.</p>
       ) : (
         <div className="mt-4 flex flex-col gap-2">
-          {products.map((p) => {
+          {listed.map((p) => {
             const s = stats[p.id] ?? { views: 0, clicks: 0 };
+            const store = storeClicks[p.id] ?? { today: 0, week: 0 };
+            const dealEnded = Boolean(p.dealEndsAt && p.dealEndsAt <= now);
             // Against unique people rather than impressions, like an ad's: the
             // same person is served again on every rotation.
             const clicksByVideo = s.clicksByVideo ?? 0;
             const totalClicks = s.clicks + clicksByVideo;
             const ctr =
               s.uniqueViews && s.uniqueViews > 0 ? `${((totalClicks / s.uniqueViews) * 100).toFixed(1)}%` : null;
-            const share = p.enabled && enabledWeight > 0 ? ((100 - adsPercent) * p.weight) / enabledWeight : 0;
+            const share = inSlot(p) && enabledWeight > 0 ? ((100 - adsPercent) * p.weight) / enabledWeight : 0;
             return (
               <div
                 key={p.id}
@@ -413,6 +530,29 @@ export function AffiliateProductsPanel() {
                       Shopee auto
                     </span>
                   )}
+                  {p.placement && p.placement !== "both" && (
+                    <span className="shrink-0 rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
+                      {PLACEMENT_LABELS[p.placement]}
+                    </span>
+                  )}
+                  {p.coupon && (
+                    <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 dark:text-zinc-300">
+                      {p.coupon}
+                    </span>
+                  )}
+                  {p.dealEndsAt && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        dealEnded
+                          ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+                          : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                      }`}
+                    >
+                      {dealEnded
+                        ? "Oferta encerrada: fora da loja"
+                        : `Termina ${new Date(p.dealEndsAt).toLocaleString(formatLocale(), { dateStyle: "short", timeStyle: "short" })}`}
+                    </span>
+                  )}
                   {(p.interests ?? []).map((id) => (
                     <span
                       key={id}
@@ -431,6 +571,17 @@ export function AffiliateProductsPanel() {
                     />
                     Ativo
                   </label>
+                  {p.placement !== "slot" && (
+                    <label className="flex shrink-0 cursor-pointer items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(p.featured)}
+                        onChange={() => handleSwitch(p, { featured: !p.featured })}
+                        className="h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-700"
+                      />
+                      Destaque
+                    </label>
+                  )}
                   <label className="flex shrink-0 cursor-pointer items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-300">
                     <input
                       type="checkbox"
@@ -476,10 +627,29 @@ export function AffiliateProductsPanel() {
                     </span>
                   )}
                 </div>
+                {dealEnded && (
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-red-600 dark:text-red-400">
+                    O relógio zerou, então o produto saiu da loja. Edite para marcar um novo fim, ou volte ele sem relógio:
+                    <button
+                      type="button"
+                      onClick={() => handleSwitch(p, { dealEndsAt: null })}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Tirar o relógio
+                    </button>
+                  </p>
+                )}
                 <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-zinc-500 dark:text-zinc-400">
+                  {p.placement !== "slot" && (
+                    <span>
+                      Cliques na loja: <strong>{store.today}</strong> hoje · <strong>{store.week}</strong> em 7 dias
+                    </span>
+                  )}
+                  {(!isStore || p.placement !== "store") && (
                   <span>
                     Chance com anúncios ativos: <strong>{share.toFixed(1)}%</strong>
                   </span>
+                  )}
                   <span>
                     {t("admin.partnerAdsPanel.impressions")} <strong>{s.views}</strong>
                   </span>
@@ -723,8 +893,148 @@ export function AffiliateProductsPanel() {
             <AffiliateInterestChips value={interests} onChange={setInterests} />
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
               São as categorias de sala. Quem passa tempo em salas dessas categorias vê este produto mais vezes. Sem
-              nenhum, ele continua aparecendo, só não é favorecido para ninguém.
+              nenhum, ele continua aparecendo, só não é favorecido para ninguém. Na loja, são as prateleiras (Games,
+              Setup &amp; PC...).
             </p>
+          </div>
+
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/40">
+            <p className={labelClass}>
+              Loja (
+              <a href="/store" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                /store
+              </a>
+              )
+            </p>
+            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="affiliate-placement" className={labelClass}>
+                  Onde aparece
+                </label>
+                <select
+                  id="affiliate-placement"
+                  value={placement}
+                  onChange={(e) => setPlacement(e.target.value as Placement)}
+                  className={inputClass}
+                >
+                  {(Object.keys(PLACEMENT_LABELS) as Placement[]).map((key) => (
+                    <option key={key} value={key}>
+                      {PLACEMENT_LABELS[key]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-zinc-600 sm:mt-5 dark:text-zinc-400">
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  disabled={placement === "slot"}
+                  className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700"
+                />
+                Destaque no topo da loja
+              </label>
+              <div className="sm:col-span-2">
+                <label htmlFor="affiliate-deal-ends" className={labelClass}>
+                  Fim da oferta (relógio na loja)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="affiliate-deal-ends"
+                    type="datetime-local"
+                    value={form.dealEndsAt}
+                    onChange={(e) => update("dealEndsAt", e.target.value)}
+                    className={`${inputClass} sm:w-60`}
+                  />
+                  {(
+                    [
+                      ["2h", "+2h"],
+                      ["6h", "+6h"],
+                      ["today", "Hoje 23:59"],
+                      ["tomorrow", "Amanhã 23:59"],
+                    ] as const
+                  ).map(([kind, label]) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => update("dealEndsAt", deadlineFromNow(kind))}
+                      className="mt-1 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  {form.dealEndsAt && (
+                    <button
+                      type="button"
+                      onClick={() => update("dealEndsAt", "")}
+                      className="mt-1 text-xs font-semibold text-red-600 underline underline-offset-2 dark:text-red-400"
+                    >
+                      Sem relógio
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  Só quando a oferta da loja acaba de verdade nessa hora (oferta do dia, relâmpago, cupom com validade).
+                  O card mostra a contagem e entra em &quot;Ofertas relâmpago&quot;; quando zera, o produto sai da loja
+                  sozinho. Relógio que zera e deixa a oferta no ar é propaganda enganosa.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="affiliate-coupon" className={labelClass}>
+                  Cupom (vazio = nenhum)
+                </label>
+                <input
+                  id="affiliate-coupon"
+                  value={form.coupon}
+                  onChange={(e) => update("coupon", e.target.value.replace(/\s+/g, ""))}
+                  maxLength={40}
+                  placeholder="GOLIVE10"
+                  className={`${inputClass} font-mono`}
+                />
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  Abrir o produto na loja já copia o cupom.
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label htmlFor="affiliate-rating" className={labelClass}>
+                    Nota (0 a 5)
+                  </label>
+                  <input
+                    id="affiliate-rating"
+                    inputMode="decimal"
+                    value={form.rating}
+                    onChange={(e) => update("rating", e.target.value)}
+                    placeholder="4.8"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="affiliate-rating-count" className={labelClass}>
+                    Avaliações
+                  </label>
+                  <input
+                    id="affiliate-rating-count"
+                    inputMode="numeric"
+                    value={form.ratingCount}
+                    onChange={(e) => update("ratingCount", e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="affiliate-sales" className={labelClass}>
+                    Vendidos
+                  </label>
+                  <input
+                    id="affiliate-sales"
+                    inputMode="numeric"
+                    value={form.sales}
+                    onChange={(e) => update("sales", e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div>
@@ -830,6 +1140,17 @@ export function AffiliateProductsPanel() {
 
           <div>
             <p className={labelClass}>Prévia</p>
+            {placement !== "slot" && (
+              <div className="store-root mt-1 w-60 max-w-full rounded-xl p-3">
+                <StoreProductCard
+                  product={storePreview(form, featured, interests)}
+                  section="grid"
+                  onOpen={() => {}}
+                  onCouponCopy={() => {}}
+                />
+              </div>
+            )}
+            {placement !== "store" && (
             <div className="mt-1 w-64 max-w-full">
               <AffiliateProductCard
                 title={form.title || "Título do produto"}
@@ -856,9 +1177,46 @@ export function AffiliateProductsPanel() {
                 }}
               />
             </div>
+            )}
           </div>
         </form>
       )}
     </div>
   );
+}
+
+/** The form as the store's card reads a product, for the preview. */
+function storePreview(form: typeof emptyForm, featured: boolean, interests: string[]): StoreProduct {
+  const price = parsePrice(form.price);
+  const originalPrice = parsePrice(form.originalPrice);
+  const dealEndsAt = fromLocalInput(form.dealEndsAt);
+  return {
+    id: "preview",
+    title: form.title || "Título do produto",
+    description: form.description,
+    imageUrl: form.imageUrl.trim() || null,
+    url: form.url.trim() || "#",
+    shop: form.store,
+    price,
+    originalPrice: originalPrice !== null && price !== null && originalPrice > price ? originalPrice : null,
+    currency: form.currency || "BRL",
+    discountPercent: productDiscountPercent(price, originalPrice),
+    badge: form.badge,
+    note: form.note,
+    shipping: form.shipping,
+    buttonLabel: form.buttonLabel,
+    categories: interests,
+    featured,
+    dealEndsAt: dealEndsAt && dealEndsAt > Date.now() ? dealEndsAt : null,
+    coupon: form.coupon.trim() || null,
+    rating: optionalNumber(form.rating),
+    ratingCount: optionalNumber(form.ratingCount),
+    sales: optionalNumber(form.sales),
+    createdAt: Date.now(),
+    usualPrice: null,
+    lowest30: false,
+    history: [],
+    priceSeenAt: null,
+    clicksToday: 0,
+  };
 }

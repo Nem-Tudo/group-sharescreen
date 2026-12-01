@@ -1021,7 +1021,18 @@ export type AffiliateProduct = {
   // The same link with the personalised side's sub id.
   personalizedUrl?: string | null;
   lastSeenAt?: number | null;
+  // The store page (/store, the API's storefront.ts). Absent placement = both.
+  placement?: "both" | "store" | "slot";
+  featured?: boolean;
+  // A real end for this price (epoch ms): a countdown, and off the store once it passes.
+  dealEndsAt?: number | null;
+  coupon?: string;
+  rating?: number | null;
+  ratingCount?: number | null;
+  sales?: number | null;
 };
+
+export type StorefrontCampaign = { title: string; subtitle: string; endsAt: number | null };
 
 export type AffiliateProductInput = Omit<
   AffiliateProduct,
@@ -1049,6 +1060,8 @@ export type ImportedAffiliateProduct = Pick<
   | "note"
   | "shipping"
   | "interests"
+  | "rating"
+  | "ratingCount"
 >;
 // The Shopee sync's settings (the API's ShopeeSyncConfig). Credentials are env-only.
 export type ShopeeSyncConfig = {
@@ -1069,6 +1082,9 @@ export type AffiliateProductList = {
   shopeeConfigured?: boolean;
   // The same numbers as an ad's: the API counts both under the same stats.
   stats: Record<string, PartnerStats>;
+  // The store page's settings, and how many opened each product from it.
+  storefront?: { campaign: StorefrontCampaign | null };
+  storeClicks?: Record<string, { today: number; week: number }>;
 };
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -1089,9 +1105,19 @@ export async function editAffiliateProduct(id: string, input: AffiliateProductIn
   });
 }
 
+export async function saveStorefrontCampaign(campaign: StorefrontCampaign | null): Promise<AffiliateProductList> {
+  return adminFetch("/admin/storefront", { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ campaign }) });
+}
+
 export async function patchAffiliateProduct(
   id: string,
-  patch: { enabled?: boolean; autoUpdatePrice?: boolean }
+  patch: {
+    enabled?: boolean;
+    autoUpdatePrice?: boolean;
+    featured?: boolean;
+    placement?: "both" | "store" | "slot";
+    dealEndsAt?: null;
+  }
 ): Promise<AffiliateProductList> {
   return adminFetch(`/admin/affiliate-products/${encodeURIComponent(id)}`, {
     method: "PATCH",

@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FaDiscord } from "react-icons/fa";
 import { useDiscordBotHidden } from "@/lib/discordBotHidden";
-import { MdMonitor, MdPalette } from "react-icons/md";
+import { MdLocalOffer, MdMonitor, MdPalette } from "react-icons/md";
+import { NewBadge } from "@/components/NewBadge";
+import { trackFeatureEvent } from "@/lib/features";
+import { STORE_EVENTS, STORE_FEATURE, useStoreFeature } from "@/lib/storefront";
 import { AccountMenu } from "@/components/AccountMenu";
 import { NotificationInboxBell } from "@/components/NotificationInboxBell";
 import { UpdateAppButton } from "@/components/UpdateAppButton";
@@ -56,6 +59,8 @@ type SecondaryItem = {
   alwaysVisible?: boolean;
   /** Gone on a phone — not shrunk, not iconified. See SECONDARY. */
   desktopOnly?: boolean;
+  /** The blue "NOVO" beside the label (components/NewBadge), by this id. */
+  badgeId?: string;
 };
 
 const SECONDARY: SecondaryItem[] = [
@@ -127,9 +132,28 @@ function SiteHeaderBar() {
   // The iOS app sells nothing (lib/storePolicy.ts): no Pro row there. CSS
   // hides it from the first paint (data-sells below); this drops it after.
   const sells = useSellsHere();
-  const secondary: SecondaryItem[] = [SECONDARY[0], proItem, ...SECONDARY.slice(1)].filter(
+  // The store's way in (experiment "store"): beside the themes, the other
+  // place to browse. Exposure counted here, on both sides, where it would show.
+  const store = useStoreFeature({ track: true });
+  const storeItem: SecondaryItem = {
+    key: "store",
+    href: "/store",
+    target: "",
+    label: t("store.nav"),
+    short: t("store.nav"),
+    Icon: MdLocalOffer,
+    badgeId: STORE_FEATURE,
+  };
+  const secondary: SecondaryItem[] = [
+    SECONDARY[0],
+    proItem,
+    ...(store.enabled ? [storeItem] : []),
+    ...SECONDARY.slice(1),
+  ].filter(
     (item) =>
-      !(appShell && item.key === "app") && !(!showBot && item.key === "bot") && !(!sells && item.key === "pro")
+      !(appShell && item.key === "app") &&
+      !(!showBot && item.key === "bot") &&
+      !(!sells && (item.key === "pro" || item.key === "store"))
   );
 
   return (
@@ -213,6 +237,7 @@ function SiteHeaderBar() {
                     one that does. */}
                 <span className="hidden lg:inline">{label}</span>
                 <span className="lg:hidden">{short}</span>
+                {item.badgeId && <NewBadge id={item.badgeId} />}
               </>
             );
             // A button when it opens something here, a link when it goes
@@ -226,7 +251,8 @@ function SiteHeaderBar() {
                 title={label}
                 target={target}
                 className={className}
-                data-sells={key === "pro" ? "" : undefined}
+                data-sells={key === "pro" || key === "store" ? "" : undefined}
+                onClick={key === "store" ? () => trackFeatureEvent(STORE_EVENTS.navClick) : undefined}
               >
                 {inner}
               </Link>

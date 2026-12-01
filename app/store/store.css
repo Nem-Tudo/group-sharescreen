@@ -1,0 +1,361 @@
+/* The store page (/store). A shop flyer — the "encarte" every Brazilian
+   supermarket and electronics chain prints — rather than an app screen:
+   newsprint paper, a red band with the word OFERTAS in yellow, prices with
+   the cents raised, a starburst for the discount, coupons as perforated
+   tickets, flat offset shadows like a print misregistration. Product photos
+   always sit on white, since that is what they are shot on.
+
+   In the components layer, so a Tailwind utility on the same element wins
+   (sm:flex-row on a .st-card); unlayered CSS would beat every utility. */
+
+@layer components {
+.store-root {
+  --st-paper: #f6f2e9;
+  --st-card: #ffffff;
+  --st-ink: #17140f;
+  --st-muted: #6d6557;
+  --st-line: #e2dccd;
+  --st-red: #e2231a;
+  --st-red-deep: #b5140c;
+  --st-yellow: #ffd400;
+  --st-yellow-soft: #fff2a8;
+  --st-green: #08843f;
+  --st-shadow: #17140f;
+  background: var(--st-paper);
+  color: var(--st-ink);
+}
+
+:where([data-theme="dark"]) .store-root {
+  --st-paper: #13110e;
+  --st-card: #1c1a16;
+  --st-ink: #f4efe4;
+  --st-muted: #a69d8d;
+  --st-line: #302c25;
+  --st-yellow-soft: #3b3311;
+  --st-green: #3fcf7e;
+  --st-shadow: #000000;
+}
+
+.st-display {
+  font-family: var(--font-store-display), var(--font-geist-sans), sans-serif;
+  font-variation-settings: "wdth" 68;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 0.9;
+}
+
+.st-condensed {
+  font-family: var(--font-store-display), var(--font-geist-sans), sans-serif;
+  font-variation-settings: "wdth" 75;
+}
+
+.st-muted {
+  color: var(--st-muted);
+}
+
+/* ---- Masthead ------------------------------------------------------------ */
+
+.st-masthead {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--st-red);
+  /* A halftone of darker dots in one corner: print, not glow. */
+  background-image: radial-gradient(circle at 1px 1px, rgb(0 0 0 / 0.16) 1.2px, transparent 1.6px);
+  background-size: 9px 9px;
+  color: #fff;
+}
+
+.st-masthead::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--st-yellow) 0 12px, var(--st-ink) 12px 24px);
+}
+
+.st-word {
+  color: var(--st-yellow);
+  text-shadow: 3px 3px 0 var(--st-shadow), 6px 6px 0 rgb(0 0 0 / 0.25);
+}
+
+@media (min-width: 640px) {
+  .st-word {
+    text-shadow: 5px 5px 0 var(--st-shadow), 9px 9px 0 rgb(0 0 0 / 0.25);
+  }
+}
+
+.st-word > span {
+  display: inline-block;
+  animation: st-drop 520ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes st-drop {
+  from {
+    transform: translateY(-60%) scale(1.25) rotate(-6deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.st-tag-black {
+  background: var(--st-ink);
+  color: var(--st-yellow);
+}
+
+:where([data-theme="dark"]) .st-tag-black {
+  background: #000;
+}
+
+/* ---- Ticker ---------------------------------------------------------------- */
+
+.st-ticker {
+  background: var(--st-yellow);
+  color: #17140f;
+  border-block: 2px solid #17140f;
+  overflow: hidden;
+}
+
+.st-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: st-marquee var(--st-ticker-duration, 40s) linear infinite;
+}
+
+.st-ticker:hover .st-ticker-track {
+  animation-play-state: paused;
+}
+
+@keyframes st-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---- Cards ------------------------------------------------------------------ */
+
+.st-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--st-card);
+  /* Its own ink: a card on the red flash band must not inherit its white. */
+  color: var(--st-ink);
+  border: 1.5px solid var(--st-line);
+  border-radius: 14px;
+  overflow: hidden;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease;
+}
+
+.st-card:hover,
+.st-card:focus-within {
+  transform: translate(-2px, -3px);
+  border-color: var(--st-ink);
+  box-shadow: 5px 6px 0 var(--st-shadow);
+}
+
+.st-photo {
+  position: relative;
+  background: #fff;
+  overflow: hidden;
+}
+
+.st-photo img {
+  transition: transform 300ms ease;
+}
+
+.st-card:hover .st-photo img {
+  transform: scale(1.05);
+}
+
+/* The whole card opens the product; the title link stretches over it. */
+.st-stretched::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.st-above {
+  position: relative;
+  z-index: 2;
+}
+
+.st-chip {
+  border: 1.5px solid var(--st-line);
+  background: var(--st-card);
+  color: var(--st-ink);
+}
+
+.st-chip[aria-pressed="true"] {
+  background: var(--st-ink);
+  border-color: var(--st-ink);
+  color: var(--st-paper);
+}
+
+.st-cta {
+  background: var(--st-ink);
+  color: var(--st-paper);
+}
+
+.st-card:hover .st-cta {
+  background: var(--st-red);
+  color: #fff;
+}
+
+.st-green {
+  color: var(--st-green);
+}
+
+.st-red {
+  color: var(--st-red);
+}
+
+/* ---- Discount starburst ------------------------------------------------------ */
+
+.st-burst {
+  transform: rotate(-10deg);
+  transition: transform 300ms cubic-bezier(0.2, 1.6, 0.4, 1);
+  filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 0.35));
+}
+
+.st-card:hover .st-burst {
+  transform: rotate(6deg) scale(1.08);
+}
+
+/* ---- Price tag (the hero's yellow sticker) ----------------------------------- */
+
+.st-price-tag {
+  background: var(--st-yellow);
+  color: #17140f;
+  border: 2px solid #17140f;
+  box-shadow: 4px 4px 0 #17140f;
+  transform: rotate(-3deg);
+}
+
+.st-stamp {
+  animation: st-stamp 420ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes st-stamp {
+  from {
+    transform: rotate(-14deg) scale(1.6);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-3deg) scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---- Coupon ticket -------------------------------------------------------------- */
+
+.st-coupon {
+  --notch: 7px;
+  background: var(--st-yellow-soft);
+  border: 1.5px dashed var(--st-ink);
+  /* Half-circle bites out of both ends, like a torn-off ticket. */
+  mask:
+    radial-gradient(circle var(--notch) at left center, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at right center, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+
+/* ---- Flash band ------------------------------------------------------------------ */
+
+.st-flash {
+  background: var(--st-red);
+  background-image: radial-gradient(circle at 1px 1px, rgb(0 0 0 / 0.14) 1.2px, transparent 1.6px);
+  background-size: 9px 9px;
+}
+
+.st-timer-digit {
+  display: inline-block;
+  min-width: 1.35em;
+  text-align: center;
+  border-radius: 4px;
+  background: #17140f;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-tick {
+  animation: st-tick 260ms ease-out;
+}
+
+@keyframes st-tick {
+  from {
+    transform: translateY(-35%);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ---- Rows ------------------------------------------------------------------------- */
+
+.st-row {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.st-row::-webkit-scrollbar {
+  display: none;
+}
+
+.st-row > * {
+  scroll-snap-align: start;
+}
+
+.st-skeleton {
+  background: linear-gradient(90deg, var(--st-line) 0%, var(--st-card) 50%, var(--st-line) 100%);
+  background-size: 200% 100%;
+  animation: st-shimmer 1.4s linear infinite;
+}
+
+@keyframes st-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.st-toast {
+  animation: st-toast-in 240ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes st-toast-in {
+  from {
+    transform: translateY(140%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-word > span,
+  .st-stamp,
+  .st-tick,
+  .st-toast,
+  .st-skeleton {
+    animation: none;
+  }
+  .st-ticker-track {
+    animation: none;
+  }
+  .st-ticker {
+    overflow-x: auto;
+  }
+  .st-card,
+  .st-photo img,
+  .st-burst {
+    transition: none;
+  }
+}
+}

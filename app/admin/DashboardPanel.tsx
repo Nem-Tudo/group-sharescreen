@@ -10,6 +10,7 @@ import { TurnHealthPanel } from "./TurnHealthPanel";
 import { AnnouncementPanel } from "./AnnouncementPanel";
 import { PartnerAdsPanel } from "./PartnerAdsPanel";
 import { AffiliateProductsPanel } from "./AffiliateProductsPanel";
+import { StorefrontPanel } from "./StorefrontPanel";
 import { PartnerOrdersPanel } from "./PartnerOrdersPanel";
 import { MonetagPanel } from "./MonetagPanel";
 import { GrantPremiumPanel } from "./GrantPremiumPanel";
@@ -282,6 +283,20 @@ export const ADMIN_SECTIONS: AdminSection[] = [
         <PartnerAdsPanel />
         <AffiliateProductsPanel />
         <MonetagPanel />
+      </Group>
+    ),
+  },
+  {
+    // The /store page: its numbers, the campaign, bulk import, and the same
+    // affiliate catalogue as "Anúncios" with the store's fields first. Same
+    // permission, since it is the same catalogue and the same API routes.
+    id: "store",
+    get label() { return translate("admin.dashboardPanel.store"); },
+    needs: ["ads"],
+    Panel: () => (
+      <Group>
+        <StorefrontPanel />
+        <AffiliateProductsPanel context="store" />
       </Group>
     ),
   },

@@ -21,6 +21,7 @@ import {
   MdNotificationsNone,
   MdOutlineMap,
   MdOutlineSettings,
+  MdLocalOffer,
   MdPalette,
   MdPeopleOutline,
   MdPersonAdd,
@@ -65,7 +66,8 @@ import { PlanLink, PlanRing, planRowClass } from "@/components/UserProfileCard";
 import { WIDE_POPUP_SIZE } from "@/components/groups/dialogKit";
 import { accountTierOf } from "@/lib/entitlements";
 import { ACCOUNT_EMOJI_LIMITS, CUSTOM_EMOJI_BADGE, CUSTOM_EMOJI_FEATURE } from "@/lib/customEmoji";
-import { useFeature } from "@/lib/features";
+import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { STORE_EVENTS, STORE_FEATURE, useStoreFeature } from "@/lib/storefront";
 import {
   PARTNER_ADS_MODE_BADGE,
   PARTNER_ADS_MODE_FEATURE,
@@ -118,6 +120,8 @@ export function MeScreen() {
   // Counted here, the one place deleting the account is offered — see
   // lib/accountDelete.ts.
   const accountDelete = useFeature(ACCOUNT_DELETE_FEATURE, { track: Boolean(account && !account.bot && !settingsHub) });
+  // The store's way in on a phone (the header carries it on a computer).
+  const store = useStoreFeature({ track: sells });
 
   const name = account?.displayName ?? state.name ?? "";
   const isAdmin = Boolean(account?.flags?.includes("ADMIN") || state.account?.flags?.includes("ADMIN"));
@@ -333,6 +337,15 @@ export function MeScreen() {
         <Row href="/rooms" icon={GlobeIcon} label={t("page.seePublicRooms")} />
         <Row href="/worldmap" icon={MdOutlineMap} label={t("page.seeTheRoomMap")} />
         <Row href="/workshop" icon={MdPalette} label={t("common.themes")} />
+        {store.enabled && sells && (
+          <Row
+            href="/store"
+            onClick={() => trackFeatureEvent(STORE_EVENTS.navClick)}
+            icon={MdLocalOffer}
+            label={t("store.navLong")}
+            badge={<NewBadge id={STORE_FEATURE} />}
+          />
+        )}
       </Section>
 
       {!settingsHub && (
