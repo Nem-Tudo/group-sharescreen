@@ -623,12 +623,49 @@ export type LiteModification = {
 /** A version that was published and then replaced or taken down. */
 export type LiteReleaseHistoryEntry = LiteRelease & { replacedAt: string; reason: "replaced" | "unpublished" };
 
+/** Where the app's updates come from (API: liteStore.ts). */
+export type LiteUpdateSource = "github" | "manual";
+/** How the GitHub release is offered: "release" follows its text ("obrigatoria: sim" / "versao-minima:"). */
+export type LiteGithubKind = "release" | "optional" | "below-min" | "everyone";
+
+export type LiteGithubAsset = { name: string; url: string; size: number; sha256: string | null };
+
+/** The latest release of the Lite's GitHub repository, as the API read it (liteGithub.ts). */
+export type LiteGithubRelease = {
+  repo: string;
+  tag: string;
+  version: string;
+  name: string;
+  htmlUrl: string;
+  publishedAt: string | null;
+  notes: string | null;
+  mandatory: boolean;
+  minVersion: string | null;
+  core: LiteGithubAsset | null;
+  mods: LiteGithubAsset | null;
+  setup: LiteGithubAsset | null;
+  catalog: unknown[] | null;
+};
+
+export type LiteGithubStatus = {
+  repo: string;
+  release: LiteGithubRelease | null;
+  error: string | null;
+  checkedAt: string | null;
+  /** What GET /lite/version answers for this release with the override applied. */
+  manifest: { version: string; mandatory: boolean; minVersion: string | null } | null;
+};
+
 export type LiteConfig = {
   release: LiteRelease | null;
   modifications: LiteModification[];
   setupUrl?: string | null;
   /** Newest first; absent on an API from before the history existed. */
   history?: LiteReleaseHistoryEntry[];
+  /** Absent on an API from before the GitHub integration. */
+  updateSource?: LiteUpdateSource;
+  githubOverride?: { kind: LiteGithubKind; minVersion: string | null; updatedAt: string | null };
+  github?: LiteGithubStatus;
 };
 
 export type LiteReleaseInput = Omit<LiteRelease, "publishedAt">;
@@ -643,6 +680,20 @@ const jsonInit = (method: string, body?: unknown): RequestInit => ({
   headers: body === undefined ? undefined : { "Content-Type": "application/json" },
   body: body === undefined ? undefined : JSON.stringify(body),
 });
+
+/** Source of updates and how the GitHub release is offered; open Lite apps check right away. */
+export async function setLiteGithub(input: {
+  updateSource?: LiteUpdateSource;
+  kind?: LiteGithubKind;
+  minVersion?: string | null;
+}): Promise<LiteConfig> {
+  return adminFetch<LiteConfig>("/admin/lite/github", jsonInit("PUT", input));
+}
+
+/** Reads GitHub now instead of waiting for the API's 5-minute check. */
+export async function refreshLiteGithub(): Promise<LiteConfig> {
+  return adminFetch<LiteConfig>("/admin/lite/github/refresh", jsonInit("POST"));
+}
 
 /** Publishes a version; open Lite clients check for it right away. */
 export async function publishLiteRelease(input: LiteReleaseInput): Promise<LiteConfig> {
