@@ -40,6 +40,20 @@ export function desktopOAuthNonce(next: string): string | null {
   return /^[a-zA-Z0-9_-]{8,128}$/.test(nonce) ? nonce : null;
 }
 
+// The same marker for Go Live - Lite (the native Rust client, goliveRust). It
+// gets a path and a protocol of its own (`golive-lite://`) rather than sharing
+// `golive://`: with both apps installed only one of them owns that protocol,
+// and the result would land in the wrong app, which ignores the nonce. Does not
+// start with DESKTOP_OAUTH_RETURN_PREFIX, so the two never match each other.
+export const LITE_OAUTH_RETURN_PREFIX = "/desktop/oauth-lite/";
+
+/** Extracts the nonce from a `next` value, or null when it isn't a Go Live - Lite login. */
+export function liteOAuthNonce(next: string): string | null {
+  if (!next.startsWith(LITE_OAUTH_RETURN_PREFIX)) return null;
+  const nonce = next.slice(LITE_OAUTH_RETURN_PREFIX.length).replace(/\/+$/, "");
+  return /^[a-zA-Z0-9_-]{8,128}$/.test(nonce) ? nonce : null;
+}
+
 /** Mirrors electron/channels.ts's CallRingingInfo. */
 export interface DesktopRingingCall {
   id: string;

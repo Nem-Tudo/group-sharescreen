@@ -9,7 +9,7 @@ import {
   type OAuthMessage,
   type OAuthResult,
 } from "@/lib/oauthApi";
-import { desktopOAuthNonce } from "@/lib/desktop";
+import { desktopOAuthNonce, liteOAuthNonce } from "@/lib/desktop";
 import { CompleteOAuthSignupForm } from "@/components/CompleteOAuthSignupForm";
 import { useT } from "@/lib/useI18n";
 
@@ -19,6 +19,8 @@ import { useT } from "@/lib/useI18n";
 // authenticate inside an embedded browser window (Google rejects it
 // outright as `disallowed_useragent`).
 const DESKTOP_PROTOCOL = "golive";
+// Go Live - Lite registers its own (see liteOAuthNonce in lib/desktop.ts).
+const LITE_PROTOCOL = "golive-lite";
 
 // Where the API sends the browser back at the end of the OAuth dance, with
 // the outcome in the URL fragment (see the API's server/oauthRoutes.ts).
@@ -63,6 +65,16 @@ export default function OAuthCallbackPage() {
     // The whole fragment is forwarded verbatim rather than re-serialised:
     // the app parses it with the very same parseOAuthFragment, so anything
     // reshaped here would be a second format to keep in sync for no gain.
+    // Same handoff for Go Live - Lite, over its own protocol (see
+    // liteOAuthNonce in lib/desktop.ts).
+    if (liteOAuthNonce(outcome.next)) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = `${LITE_PROTOCOL}://oauth${rawHash.startsWith("#") ? rawHash : `#${rawHash}`}`;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHandedToDesktop(true);
+      return;
+    }
+
     if (desktopOAuthNonce(outcome.next)) {
       // Not an internal Next route, so the router is the wrong tool and the
       // lint rule's advice does not apply: this is a handoff to another
