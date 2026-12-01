@@ -210,41 +210,6 @@ function reportSubToPix() {
   trackFeatureEvent(SUB_TO_PIX_EVENT, { feature: "checkout-inline" });
 }
 
-/**
- * How much more Pix costs than subscribing, for one cycle — the whole percent,
- * rounded, or 0 when Pix is not dearer. Per cycle because both sides scale
- * together (a year is ten months of each), so this is the same number somebody
- * would get dividing the two labels on the buttons.
- */
-function pixSurcharge(pricing: { priceCents: number; pixPriceCents: number } | null): number {
-  if (!pricing || pricing.priceCents <= 0 || pricing.pixPriceCents <= pricing.priceCents) return 0;
-  return Math.round(((pricing.pixPriceCents - pricing.priceCents) / pricing.priceCents) * 100);
-}
-
-/** The nudge towards subscribing, shown only when Pix is priced above it. */
-function PixSurchargeNotice({
-  percent,
-  priceLabel,
-  pixPriceLabel,
-  yearly,
-}: {
-  percent: number;
-  priceLabel: string;
-  pixPriceLabel: string;
-  yearly: boolean;
-}) {
-  const t = useT();
-  return (
-    <p className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
-      {t("pro.proPanel.subscriptionIsCheaperThanPix", {
-        percent,
-        price: `${priceLabel}${yearly ? "/ano" : t("pro.proPanel.month2")}`,
-        pix: pixPriceLabel,
-      })}
-    </p>
-  );
-}
-
 export function ProPanel({
   isModal = false,
   initialPlanId,
@@ -343,8 +308,6 @@ export function ProPanel({
           cycle: "monthly" as BillingCycle,
           priceCents: plan.priceCents,
           priceLabel: plan.priceLabel,
-          pixPriceCents: plan.pixPriceCents,
-          pixPriceLabel: plan.pixPriceLabel,
           fullPriceCents: null,
           fullPriceLabel: null,
           discountPercent: 0,
@@ -352,7 +315,6 @@ export function ProPanel({
           periodDays: 30,
         }
       : null);
-  const pixSurchargePercent = pixSurcharge(pricing);
   /**
    * Whether this reader is offered Pix at all — the "assinatura sem Pix"
    * rollout (PIX_OFF_FEATURE), decided by the API and read off the plan it
@@ -522,14 +484,6 @@ export function ProPanel({
   // another app entirely — the page's job is to show a code and notice when
   // the money lands.
   const [pix, setPix] = useState<PixCharge | null>(null);
-  /**
-   * A Pix code was put on screen at some point in this visit, and whether the
-   * switch it can lead to has already been counted. Refs rather than state:
-   * neither is anything the page draws, and a re-render for them would be a
-   * re-render of the checkout for the sake of a counter.
-   */
-  const sawPixQr = useRef(false);
-  const switchReported = useRef(false);
   // Where the paid period ended at the moment the code above was created.
   // This is what tells a *paid* charge from an account that simply already
   // had access: renewing is bought by somebody for whom `active` is true
@@ -1072,16 +1026,6 @@ export function ProPanel({
   }, [resolvingAccount, account?.id, syncStatus]);
 
   const handleSubscribe = useCallback(async () => {
-    // Started on Pix, saw the price, and came back to subscribe instead. This
-    // is the Pix price experiment's hypothesis happening in one session, and
-    // it is not readable from the two pro_checkout events alone: those are
-    // counted per person per day, so somebody who simply tried both looks the
-    // same as somebody who switched. Reported once — a second thought is the
-    // signal, a third is noise.
-    if (sawPixQr.current && !switchReported.current) {
-      switchReported.current = true;
-      trackFeatureEvent("pro_checkout_switch_pix_to_sub", { feature: "pix-price" });
-    }
     // The click itself, as opposed to the checkout the API records once it
     // has created one. The gap between the two is the failures — a card form
     // that never opened, a provider that was down — and a combination cannot
@@ -1261,8 +1205,6 @@ export function ProPanel({
     // arrive, so the confirmation below has something to compare against.
     setPixBaselineEnd(premium?.currentPeriodEnd ?? 0);
     setPix(result.charge);
-    // The price is on screen now — see handleSubscribe for what this arms.
-    sawPixQr.current = true;
     // A code that actually reached somebody's screen. pro_pix_expired (on the
     // API) is read against this one: abandonment only means anything as a
     // share of the codes that were shown.
@@ -2144,26 +2086,6 @@ export function ProPanel({
                       second mandate at the provider for a subscription already
                       waiting to be paid, and "reabrir janela" above is what
                       somebody who lost the window actually wants. */}
-                  {/* Only when the plan document actually prices Pix above
-                      the subscription (see the API's pixPriceCents) — with
-                      the two equal there is nothing to recommend, and a nudge
-                      with no reason behind it is just noise. Both prices are
-                      already on the two buttons below; this says what the
-                      difference means, which is also what the law asks of a
-                      price that depends on how somebody pays. */}
-                  {!checkoutUrl &&
-                    !pixPending &&
-                    !liveCardSub &&
-                    !lowerThanCurrent &&
-                    pixOffered &&
-                    pixSurchargePercent > 0 && (
-                      <PixSurchargeNotice
-                        percent={pixSurchargePercent}
-                        priceLabel={pricing?.priceLabel ?? plan.priceLabel}
-                        pixPriceLabel={pricing?.pixPriceLabel ?? plan.pixPriceLabel}
-                        yearly={cycle === "yearly"}
-                      />
-                    )}
                   {/* A lower plan than the one running: sold, but only by card
                       and starting when the higher one ends. Said here in one
                       line, and in full in the dialog the button opens. */}
@@ -2221,7 +2143,7 @@ export function ProPanel({
                         <PixIcon className="h-4 w-4 shrink-0" />
                         {busy
                           ? t("common.generating")
-                          : `${pricing?.pixPriceLabel ?? plan.pixPriceLabel} por ${
+                          : `${pricing?.priceLabel ?? plan.priceLabel} por ${
                               pricing?.periodDays ?? 30
                             } dias`}
                       </button>

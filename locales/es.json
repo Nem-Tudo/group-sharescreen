@@ -3158,7 +3158,6 @@
   "pro.proPanel.subscriptionsAreUnavailableAtTheMoment": "Las suscripciones no están disponibles en este momento.",
   "pro.proPanel.theCardPaymentWasDeclined": "El pago con tarjeta fue rechazado.",
   "pro.proPanel.theLastPaymentWasNotCompleted": "El último pago no se completó.",
-  "pro.proPanel.subscriptionIsCheaperThanPix": "Suscribirte sale más barato: {price}, con renovación automática y cancelación cuando quieras. Con Pix ({pix}) pagas {percent}% más y tienes que volver a comprar cuando se termine.",
   "pro.proPanel.thePaymentIsProcessedByMercado": "El pago lo procesa Mercado Pago. El cobro es mensual y se puede cancelar en cualquier momento.",
   "pro.proPanel.upgradeFor": "Hacer upgrade por {value}",
   "pro.proPanel.upgradeNow": "Haz el upgrade ahora y paga solo la diferencia proporcional a los días que quedan de tu plan actual — sin perder nada de lo que ya pagaste.",

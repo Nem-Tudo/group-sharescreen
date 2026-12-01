@@ -26,8 +26,6 @@ export type PlanCycle = {
   cycle: BillingCycle;
   priceCents: number;
   priceLabel: string;
-  pixPriceCents: number;
-  pixPriceLabel: string;
   /** The struck-through price, or null when the plan is not on offer. */
   fullPriceCents: number | null;
   fullPriceLabel: string | null;
@@ -76,15 +74,11 @@ export type PremiumPlan = {
   iconId: string;
   /** Integer centavos, straight from the plan document. */
   priceCents: number;
-  /** "R$ 4,99" — formatted by the API so every surface agrees on it. */
-  priceLabel: string;
   /**
-   * What one Pix charge costs. Equal to the monthly price unless the plan
-   * document sets it apart (see the API's pixPriceCents), so a caller can
-   * always render it without checking whether the two differ.
+   * "R$ 5,99" — formatted by the API so every surface agrees on it. The one
+   * price of the plan: Pix costs the same as the card.
    */
-  pixPriceCents: number;
-  pixPriceLabel: string;
+  priceLabel: string;
   /**
    * Whether this reader may pay by Pix at all — the "assinatura sem Pix"
    * rollout, decided by the API from the account (see its
@@ -158,13 +152,12 @@ export async function fetchPremiumPlans(
   signal?: AbortSignal,
   options: {
     /**
-     * Price the plans for the signed-in reader rather than for nobody.
+     * Read the plans as the signed-in reader rather than as nobody.
      *
-     * Whether Pix costs the plan's Pix price or the subscription's is an
-     * experiment (see the API's pixPriceExperiment.ts), and only a buyer's
-     * *own* Pix purchase is part of it. So only the page that sells somebody
-     * their own plan asks for this — a gift is always charged the base price,
-     * which is exactly what the signed-out list shows.
+     * The price is the same for everybody; what depends on the account is
+     * whether Pix is offered at all (the "assinatura sem Pix" rollout) and the
+     * /pro funnel's exposure. So only the page that sells somebody their own
+     * plan asks for this — a gift is bought from the signed-out list.
      */
     personal?: boolean;
   } = {}
