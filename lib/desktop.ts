@@ -54,6 +54,20 @@ export function liteOAuthNonce(next: string): string | null {
   return /^[a-zA-Z0-9_-]{8,128}$/.test(nonce) ? nonce : null;
 }
 
+// The same marker for the preview of the Rust desktop rewrite (golive-voltnix,
+// its "preview" edition), which installs next to the Electron app and so has
+// its own protocol (`golive-voltnix://`) for the same reason as Lite. Its main
+// edition takes over `golive://` and DESKTOP_OAUTH_RETURN_PREFIX, so this goes
+// away when the rewrite replaces the Electron app.
+export const VOLTNIX_OAUTH_RETURN_PREFIX = "/desktop/oauth-voltnix/";
+
+/** Extracts the nonce from a `next` value, or null when it isn't a login from the rewrite's preview. */
+export function voltnixOAuthNonce(next: string): string | null {
+  if (!next.startsWith(VOLTNIX_OAUTH_RETURN_PREFIX)) return null;
+  const nonce = next.slice(VOLTNIX_OAUTH_RETURN_PREFIX.length).replace(/\/+$/, "");
+  return /^[a-zA-Z0-9_-]{8,128}$/.test(nonce) ? nonce : null;
+}
+
 /** Mirrors electron/channels.ts's CallRingingInfo. */
 export interface DesktopRingingCall {
   id: string;

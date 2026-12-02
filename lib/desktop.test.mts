@@ -16,7 +16,11 @@
 import assert from "node:assert/strict";
 import {
   DESKTOP_OAUTH_RETURN_PREFIX,
+  LITE_OAUTH_RETURN_PREFIX,
+  VOLTNIX_OAUTH_RETURN_PREFIX,
   desktopOAuthNonce,
+  liteOAuthNonce,
+  voltnixOAuthNonce,
   desktopOAuthReturnPath,
   createOAuthNonce,
 } from "./desktop";
@@ -59,5 +63,15 @@ assert.equal(desktopOAuthNonce(`${DESKTOP_OAUTH_RETURN_PREFIX}abcd1234?x=1`), nu
 assert.equal(desktopOAuthNonce(`${DESKTOP_OAUTH_RETURN_PREFIX}abcd 1234`), null);
 // A prefix match that isn't at the start must not count.
 assert.equal(desktopOAuthNonce(`/watch${DESKTOP_OAUTH_RETURN_PREFIX}abcd1234`), null);
+
+// The rewrite's preview has its own prefix, and the three never claim each
+// other's logins (each app ignores a nonce it did not plant, but the result
+// would still land in the wrong app).
+assert.equal(voltnixOAuthNonce(`${VOLTNIX_OAUTH_RETURN_PREFIX}abcd1234/`), "abcd1234");
+assert.equal(voltnixOAuthNonce(`${VOLTNIX_OAUTH_RETURN_PREFIX}abcd/../evil`), null);
+assert.equal(voltnixOAuthNonce(`${DESKTOP_OAUTH_RETURN_PREFIX}abcd1234`), null);
+assert.equal(voltnixOAuthNonce(`${LITE_OAUTH_RETURN_PREFIX}abcd1234`), null);
+assert.equal(desktopOAuthNonce(`${VOLTNIX_OAUTH_RETURN_PREFIX}abcd1234`), null);
+assert.equal(liteOAuthNonce(`${VOLTNIX_OAUTH_RETURN_PREFIX}abcd1234`), null);
 
 console.log("desktop: ok");

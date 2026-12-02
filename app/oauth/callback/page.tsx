@@ -9,7 +9,7 @@ import {
   type OAuthMessage,
   type OAuthResult,
 } from "@/lib/oauthApi";
-import { desktopOAuthNonce, liteOAuthNonce } from "@/lib/desktop";
+import { desktopOAuthNonce, liteOAuthNonce, voltnixOAuthNonce } from "@/lib/desktop";
 import { CompleteOAuthSignupForm } from "@/components/CompleteOAuthSignupForm";
 import { useT } from "@/lib/useI18n";
 
@@ -21,6 +21,9 @@ import { useT } from "@/lib/useI18n";
 const DESKTOP_PROTOCOL = "golive";
 // Go Live - Lite registers its own (see liteOAuthNonce in lib/desktop.ts).
 const LITE_PROTOCOL = "golive-lite";
+// The preview of the Rust desktop rewrite registers its own too (see
+// voltnixOAuthNonce in lib/desktop.ts).
+const VOLTNIX_PROTOCOL = "golive-voltnix";
 
 // Where the API sends the browser back at the end of the OAuth dance, with
 // the outcome in the URL fragment (see the API's server/oauthRoutes.ts).
@@ -71,6 +74,13 @@ export default function OAuthCallbackPage() {
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = `${LITE_PROTOCOL}://oauth${rawHash.startsWith("#") ? rawHash : `#${rawHash}`}`;
       // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHandedToDesktop(true);
+      return;
+    }
+
+    if (voltnixOAuthNonce(outcome.next)) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = `${VOLTNIX_PROTOCOL}://oauth${rawHash.startsWith("#") ? rawHash : `#${rawHash}`}`;
       setHandedToDesktop(true);
       return;
     }
