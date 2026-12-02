@@ -37,6 +37,7 @@ import { ReservedInvitesPanel } from "./ReservedInvitesPanel";
 import { FeaturesPanel } from "./FeaturesPanel";
 import { EventPromosPanel } from "./EventPromosPanel";
 import { SalesPanel } from "./SalesPanel";
+import { OnlineMapPanel } from "./OnlineMapPanel";
 import { SocketIdlePanel } from "./SocketIdlePanel"; // HOTFIX socket-limit
 import { translate } from "@/lib/i18n";
 import type { AdminPermission } from "@/lib/adminPermissions";
@@ -97,6 +98,15 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     needs: ["sales"],
     wide: true,
     Panel: () => <SalesPanel />,
+  },
+  {
+    // Where the people online right now are, by city, and who is in each.
+    // Its own permission: it locates identifiable people.
+    id: "online-map",
+    get label() { return translate("admin.dashboardPanel.onlineMap"); },
+    needs: ["online_map"],
+    wide: true,
+    Panel: () => <OnlineMapPanel />,
   },
   {
     id: "broadcast",

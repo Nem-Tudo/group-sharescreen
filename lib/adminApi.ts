@@ -2330,3 +2330,43 @@ export async function uploadAdminDecorationPicture(dataUrl: string): Promise<str
   });
   return data.url;
 }
+
+// The online map (permission online_map; API: onlineMap.ts).
+export interface OnlineMapCity {
+  key: string;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  people: number;
+  accounts: number;
+}
+
+export interface OnlineMapSummary {
+  people: number;
+  withCity: number;
+  unknown: number;
+  cities: OnlineMapCity[];
+  countries: { country: string; people: number }[];
+  generatedAt: number;
+}
+
+export interface OnlineMapAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  platforms: string[];
+}
+
+export async function fetchOnlineMap(): Promise<OnlineMapSummary> {
+  return adminFetch<OnlineMapSummary>("/admin/online-map");
+}
+
+/** Who is in one city right now. Each call is written to the admin log. */
+export async function fetchOnlineMapCity(
+  key: string
+): Promise<{ key: string; accounts: OnlineMapAccount[]; guests: number }> {
+  return adminFetch(`/admin/online-map/city?key=${encodeURIComponent(key)}`);
+}

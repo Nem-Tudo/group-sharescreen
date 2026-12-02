@@ -7266,5 +7266,18 @@
   "store.how.realText": "“Lowest price in 30 days” and “usually” come from the price history we keep for each product, not from the store's struck-through price. And a clock only shows up when the deal has a set end time.",
   "store.how.affiliateTitle": "Affiliate links",
   "store.how.affiliateText": "When you buy through a link here, Go Live may earn a commission from the store. You pay nothing extra, and it helps keep Go Live free.",
-  "store.manage": "Manage store"
+  "store.manage": "Manage store",
+  "admin.dashboardPanel.onlineMap": "Online map",
+  "admin.permissions.online_map": "Online map",
+  "admin.permissions.online_map.hint": "See where the people online right now are, by city, and who is in each (every look-up is logged).",
+  "admin.onlineMap.title": "Who is online now, by city",
+  "admin.onlineMap.description": "City approximated from each connection's IP (mobile data often lands on the state capital). Counts people, not tabs. Refreshes every 30 s and nothing is stored.",
+  "admin.onlineMap.refresh": "Refresh",
+  "admin.onlineMap.totals": "{people} people online · {withCity} with a city · {unknown} without location",
+  "admin.onlineMap.noCityHint": "No connection came with a city. Turn on \"Add visitor location headers\" in Cloudflare (Rules → Settings → Managed Transforms) and new connections will have one.",
+  "admin.onlineMap.filterPlaceholder": "Filter city",
+  "admin.onlineMap.pickCity": "Click a city on the map or in the list to see who is there.",
+  "admin.onlineMap.loggedNotice": "This look-up is recorded in the admin log.",
+  "admin.onlineMap.cityCounts": "{accounts} accounts and {guests} guests",
+  "admin.onlineMap.resetView": "Back to Brazil"
 }

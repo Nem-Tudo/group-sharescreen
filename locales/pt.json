@@ -7266,5 +7266,18 @@
   "store.how.realText": "“Menor preço em 30 dias” e “costuma custar” saem do histórico que a gente guarda de cada produto, não do preço riscado da loja. E relógio só aparece quando a oferta tem hora marcada pra acabar.",
   "store.how.affiliateTitle": "Link de afiliado",
   "store.how.affiliateText": "Comprando por um link daqui, o Go Live pode ganhar uma comissão da loja. Você não paga nada a mais, e isso ajuda a manter o Go Live de graça.",
-  "store.manage": "Gerenciar loja"
+  "store.manage": "Gerenciar loja",
+  "admin.dashboardPanel.onlineMap": "Mapa online",
+  "admin.permissions.online_map": "Mapa online",
+  "admin.permissions.online_map.hint": "Ver onde está quem está online agora, por cidade, e quem está em cada uma (cada consulta vai para o log).",
+  "admin.onlineMap.title": "Quem está online agora, por cidade",
+  "admin.onlineMap.description": "Cidade aproximada pelo IP de cada conexão (o 4G costuma cair na capital). Conta pessoas, não abas. Atualiza a cada 30 s e nada fica guardado.",
+  "admin.onlineMap.refresh": "Atualizar",
+  "admin.onlineMap.totals": "{people} pessoas online · {withCity} com cidade · {unknown} sem localização",
+  "admin.onlineMap.noCityHint": "Nenhuma conexão veio com cidade. Ligue \"Add visitor location headers\" no Cloudflare (Rules → Settings → Managed Transforms) e as conexões novas passam a ter cidade.",
+  "admin.onlineMap.filterPlaceholder": "Filtrar cidade",
+  "admin.onlineMap.pickCity": "Clique numa cidade no mapa ou na lista para ver quem está lá.",
+  "admin.onlineMap.loggedNotice": "Esta consulta fica registrada no log do admin.",
+  "admin.onlineMap.cityCounts": "{accounts} contas e {guests} convidados",
+  "admin.onlineMap.resetView": "Voltar ao Brasil"
 }
