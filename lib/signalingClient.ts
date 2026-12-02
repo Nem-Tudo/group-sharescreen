@@ -8,7 +8,7 @@ import { readEmbeds, type MessageEmbed } from "./messageEmbeds";
 import type { Partner } from "./partner";
 import type { Supporter } from "./supporter";
 import type { EventPromo } from "./eventPromo";
-import { getAccountToken } from "./accountApi";
+import { getAccountToken, isAccountSessionToken } from "./accountApi";
 import {
   getCaptchaToken,
   isCaptchaScriptUnavailable,
@@ -3349,6 +3349,13 @@ class SignalingClient {
   }
 
   private sendRegister(name: string) {
+    // An account's session token is renewed in the background (accountApi's
+    // short sessions), so the one handed to register() may have been
+    // replaced since: a reconnect always registers with the current one.
+    if (isAccountSessionToken(this.desiredToken)) {
+      const current = getAccountToken();
+      if (current && current !== this.desiredToken) this.desiredToken = current;
+    }
     this.rawSend({
       type: "register",
       name,

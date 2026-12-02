@@ -199,6 +199,7 @@ export function getAccountToken(): string | null {
   if (!initialized) {
     cachedToken = readStoredToken();
     initialized = true;
+    startRenewal();
   }
   return cachedToken;
 }
@@ -235,6 +236,145 @@ function getAccountTokenServer(): string | null {
 
 export function useAccountToken(): string | null {
   return useSyncExternalStore(subscribeAccountToken, getAccountToken, getAccountTokenServer);
+}
+// ---------------------------------------------------------------------------
+// Short sessions (the API's sessionStore.ts)
+//
+// A session token is short-lived and this module swaps it for a fresh one
+// (POST /auth/session/refresh) long before it runs out: once it is a day old,
+// checked on load, every half hour, when the tab comes back and when the
+// network does. A token that ran out while the app was closed is renewed
+// before anything decides the session is over, so nobody is signed out by
+// time passing. The only answer that ends a session here is the API saying
+// so (`sessionEnded`): a reset password, "sign out everywhere", half a year
+// without opening Go Live, a ban or a deleted account. A network error, a
+// timeout or a 5xx keeps the token and tries again later.
+//
+// A token from before sessions (no `sid`) is traded for one on the first
+// check. An API that does not have the route yet answers 404, and then
+// everything behaves exactly as before.
+
+type TokenClaims = { sid?: string; iat?: number; exp?: number; guest?: boolean };
+
+/** The token's payload, read without checking it (the API checks). */
+function tokenClaims(token: string): TokenClaims | null {
+  const part = token.split(".")[1];
+  if (!part) return null;
+  try {
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    const claims = JSON.parse(json) as unknown;
+    return claims && typeof claims === "object" ? (claims as TokenClaims) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether `token` is a person's session token (not a guest's). */
+export function isAccountSessionToken(token: string | null | undefined): boolean {
+  if (!token) return false;
+  const claims = tokenClaims(token);
+  return Boolean(claims && !claims.guest);
+}
+
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+const RENEW_WHEN_LEFT_MS = 2 * 24 * 60 * 60 * 1000;
+const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
+const REFRESH_TIMEOUT_MS = 15_000;
+const CHECK_EVERY_MS = 30 * 60 * 1000;
+
+function tokenExpired(token: string, now = Date.now()): boolean {
+  const exp = tokenClaims(token)?.exp;
+  return typeof exp === "number" && exp * 1000 <= now + 60_000;
+}
+
+function tokenNeedsRenewal(token: string, now = Date.now()): boolean {
+  const claims = tokenClaims(token);
+  if (!claims || claims.guest) return false;
+  if (!claims.sid) return true; // from before sessions: trade it for one
+  if (typeof claims.exp === "number" && claims.exp * 1000 - now < RENEW_WHEN_LEFT_MS) return true;
+  return typeof claims.iat === "number" && now - claims.iat * 1000 >= RENEW_AFTER_MS;
+}
+
+export type SessionRefreshResult = "renewed" | "ended" | "unavailable" | "missing";
+
+let refreshing: Promise<SessionRefreshResult> | null = null;
+let lastRefreshFailureAt = 0;
+
+/**
+ * Trades the current token for a fresh one. One request at a time; after a
+ * failure, waits RETRY_AFTER_FAILURE_MS unless `force`. Only "ended" (the API
+ * said the session is over) clears the stored token.
+ */
+export function refreshAccountToken(options: { force?: boolean } = {}): Promise<SessionRefreshResult> {
+  if (refreshing) return refreshing;
+  const token = getAccountToken();
+  if (!token || !isAccountSessionToken(token)) return Promise.resolve("ended");
+  if (!options.force && Date.now() - lastRefreshFailureAt < RETRY_AFTER_FAILURE_MS) {
+    return Promise.resolve("unavailable");
+  }
+  const failed = (result: SessionRefreshResult): SessionRefreshResult => {
+    lastRefreshFailureAt = Date.now();
+    return result;
+  };
+  refreshing = (async (): Promise<SessionRefreshResult> => {
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), REFRESH_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${getSignalingHttpBase()}/auth/session/refresh`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: abort.signal,
+      });
+      if (res.ok) {
+        const data = (await res.json().catch(() => null)) as { token?: unknown } | null;
+        if (!data || typeof data.token !== "string") return failed("unavailable");
+        // Only if nobody logged out or in meanwhile.
+        if (getAccountToken() === token) setAccountToken(data.token);
+        lastRefreshFailureAt = 0;
+        return "renewed";
+      }
+      if (res.status === 404) return failed("missing");
+      if (res.status === 401) {
+        const body = (await res.json().catch(() => null)) as { sessionEnded?: unknown } | null;
+        if (body?.sessionEnded === true) {
+          if (getAccountToken() === token) setAccountToken(null);
+          return "ended";
+        }
+      }
+      return failed("unavailable");
+    } catch {
+      return failed("unavailable");
+    } finally {
+      clearTimeout(timeout);
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+/** Renews the token if it is due; never throws, never waits on a failure. */
+export function renewAccountTokenIfDue(): void {
+  const token = getAccountToken();
+  if (token && tokenNeedsRenewal(token)) void refreshAccountToken();
+}
+
+let renewalStarted = false;
+
+function startRenewal(): void {
+  if (renewalStarted || typeof window === "undefined") return;
+  renewalStarted = true;
+  // Global timers, and unref'd where that exists, so a test that loads this
+  // module with a partial `window` neither breaks nor stays alive on them.
+  const first = setTimeout(renewAccountTokenIfDue, 3_000) as unknown as { unref?: () => void };
+  const every = setInterval(renewAccountTokenIfDue, CHECK_EVERY_MS) as unknown as { unref?: () => void };
+  first.unref?.();
+  every.unref?.();
+  window.addEventListener?.("online", renewAccountTokenIfDue);
+  if (typeof document !== "undefined") {
+    document.addEventListener?.("visibilitychange", () => {
+      if (document.visibilityState === "visible") renewAccountTokenIfDue();
+    });
+  }
 }
 
 async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
@@ -385,6 +525,19 @@ export async function linkOAuthToExistingAccount(
 }
 
 export function logoutAccount() {
+  // Ends the session on the server too (short sessions), so a copy of this
+  // token stops working everywhere at once. Best effort and not waited on:
+  // signing out must work offline.
+  const token = getAccountToken();
+  const sid = token ? tokenClaims(token)?.sid : undefined;
+  if (token && sid) {
+    void fetch(`${getSignalingHttpBase()}/auth/sessions/revoke`, {
+      method: "POST",
+      keepalive: true,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ sid }),
+    }).catch(() => {});
+  }
   setAccountToken(null);
 }
 
@@ -399,12 +552,38 @@ export function logoutAccount() {
 // Ceiling on the one request the whole app start-up waits for — see fetchMe.
 const ME_TIMEOUT_MS = 10_000;
 
-export async function fetchMe(): Promise<{
-  account: Account;
-  connections: AccountConnections;
-} | null> {
-  const token = getAccountToken();
+type MeResult = { account: Account; connections: AccountConnections };
+
+export async function fetchMe(): Promise<MeResult | null> {
+  let token = getAccountToken();
   if (!token) return null;
+  // Ran out while the app was closed: renew first rather than show a 401.
+  if (tokenExpired(token)) {
+    const renewed = await refreshAccountToken({ force: true });
+    if (renewed === "ended") return null;
+    token = getAccountToken();
+    if (!token) return null;
+  }
+  const first = await fetchMeWith(token);
+  if (first !== "unauthorized") return first;
+  // A 401 is only believed once a refresh agrees: the token may simply be
+  // stale (another tab renewed it, the clock was off).
+  const renewed = await refreshAccountToken({ force: true });
+  if (renewed === "renewed") {
+    const again = getAccountToken();
+    const second = again ? await fetchMeWith(again) : "unauthorized";
+    if (second !== "unauthorized") return second;
+  } else if (renewed === "unavailable") {
+    // Could not ask: keep the token and let AuthContext try again shortly.
+    throw new Error(translate("accountApi.authMeUnavailableStatus", { status: 401 }));
+  }
+  // "ended", or an API without sessions ("missing"), where 401 is the
+  // verdict it always was.
+  if (getAccountToken() === token || renewed === "renewed") setAccountToken(null);
+  return null;
+}
+
+async function fetchMeWith(token: string): Promise<MeResult | "unauthorized"> {
   // Bounded, because the whole app waits on this one request: until it settles
   // AuthContext reports `loading`, and every page that gates on that shows a
   // restoring state with nothing to press. A fetch with no timeout can hang for
@@ -439,10 +618,7 @@ export async function fetchMe(): Promise<{
     // So those throw instead, joining the timeout on the path that keeps the
     // token and retries a few seconds later (see AuthContext's resolve
     // effect) — which is where they belonged all along.
-    if (res.status === 401 || res.status === 403) {
-      setAccountToken(null);
-      return null;
-    }
+    if (res.status === 401 || res.status === 403) return "unauthorized";
     throw new Error(translate("accountApi.authMeUnavailableStatus", { status: res.status }));
   }
   const data = (await res.json()) as { account: Account; connections?: AccountConnections };
