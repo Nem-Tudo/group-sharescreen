@@ -65,6 +65,7 @@ export const ParticipantRow = memo(function ParticipantRow({
   mobileAppOS = null,
   desktopAppOS = null,
   isLiteApp = false,
+  isNativeApp = false,
   handRaised = false,
   tools,
   presence = { state: "online" },
@@ -163,6 +164,8 @@ export const ParticipantRow = memo(function ParticipantRow({
   desktopAppOS?: "windows" | "macos" | "linux" | null;
   /** No Go Live - Lite (cliente nativo): o mesmo computador do app, com um raio. */
   isLiteApp?: boolean;
+  /** On the Rust desktop rewrite: the same icon, in green. */
+  isNativeApp?: boolean;
   // A raised hand (see components/roomTools/HandRaise) — shown by the name.
   handRaised?: boolean;
   // The room tools this person opened that are still open (see
@@ -353,7 +356,7 @@ export const ParticipantRow = memo(function ParticipantRow({
             )}
           >
             <span className="flex shrink-0 items-center self-center">
-              <AppDeviceIcon device={isLiteApp ? "lite" : "pc"} os={desktopAppOS} />
+              <AppDeviceIcon device={isLiteApp ? "lite" : "pc"} os={desktopAppOS} native={isNativeApp} />
             </span>
           </Tooltip>
         ) : (
@@ -515,14 +518,16 @@ export const ParticipantRow = memo(function ParticipantRow({
 function AppDeviceIcon({
   device,
   os,
+  native = false,
 }: {
   device: "phone" | "pc" | "lite";
   os: "ios" | "android" | "windows" | "macos" | "linux" | null;
+  native?: boolean;
 }) {
   const Logo =
     os === "ios" || os === "macos" ? FaApple : os === "android" ? FaAndroid : os === "windows" ? FaWindows : null;
   return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden className={`h-4 w-4 shrink-0 ${native ? "text-emerald-500 dark:text-emerald-400" : "text-indigo-500 dark:text-indigo-400"}`}>
       {device === "phone" ? (
         <>
           <rect x="3.4" y="0.9" width="9.2" height="14.2" rx="2.1" stroke="currentColor" strokeWidth="1.4" />

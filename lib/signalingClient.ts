@@ -186,6 +186,8 @@ export type PeerInfo = {
   desktopAppOS?: "windows" | "macos" | "linux" | null;
   /** Conectado pelo Go Live - Lite (cliente nativo em Rust); vem junto com `app`. */
   liteApp?: boolean;
+  /** No app desktop reescrito em Rust (golive-voltnix); vem junto com `app`. */
+  nativeApp?: boolean;
   // This peer's own presence — in front of them, in a tab they are not
   // looking at, or an installed app left running behind something (see the
   // server's connectionPresence and the "peer-presence" message). Drives the
