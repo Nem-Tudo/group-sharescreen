@@ -10,6 +10,7 @@ vêm de lá. O que é nativo está em `App/App/`:
 | `GoLiveViewController.swift` | Põe a página dentro da área segura (fora do notch e da barra de início) e pinta as faixas em volta com a cor da barra do site. Registra os plugins abaixo. |
 | `AppChromePlugin.swift` | Gêmeo do Android: `setColors` (cor das faixas e da barra de status), `haptic` (Taptic Engine), `share` (folha de compartilhar do iOS). |
 | `WebAuthPlugin.swift` | Login social com `ASWebAuthenticationSession`: usa os cookies do Safari, pega o retorno `golive://` sozinho e fecha. |
+| `AppStorePlugin.swift` | Compras com StoreKit 2 (`lib/appleStore.ts`): produtos, compra com `appAccountToken`, `Transaction.updates` repassado ao site, restaurar, gerenciar assinatura. Sem ele (build antigo) o app não vende nada. |
 | `InAppReviewPlugin.swift` | Gêmeo do Android: o pedido de avaliação nativo (`lib/appReview.ts` decide quando). |
 | `AppDelegate.swift` | Repassa o token do APNs para o `@capacitor/push-notifications`. |
 | `ScreenBroadcastPlugin.swift` | "Compartilhar tela": deixa as instruções para a extensão no App Group, abre a janela "Iniciar transmissão" do iOS e repassa o estado da extensão para o site (`lib/iosScreenBroadcast.ts`). |
@@ -28,15 +29,24 @@ nítido em 1024 px, sem transparência — a Apple recusa ícone com alfa).
 
 ## O que mudou no site e na API por causa da App Store
 
-- **O app iOS não vende nada** (`lib/storePolicy.ts`). Regra 3.1.1: plano digital
-  vendido dentro de app iOS tem que ser compra da Apple. A saída é a regra
-  3.1.3(f) — app gratuito que acompanha um serviço pago na web (VoIP é o próprio
-  exemplo da Apple) — com a condição de não ter compra nem botão/link que leve a
-  comprar. Então, só no app iOS: os botões "Pro" somem (`data-sells` + CSS desde o
-  primeiro quadro), links para `/pro`, `/gift`, `/redeem`, `/partner/new` somem,
-  essas páginas mostram "Indisponível no app", e as travas abrem um aviso neutro
-  ("Este recurso faz parte do GoLive Pro") no lugar dos planos. Quem já assina
-  pelo site continua com o Pro no app. Android e navegador não mudam.
+- **O app iOS vende pela Apple** (regra 3.1.1, dez/2026). Os planos, os presentes
+  e os anúncios de parceiro são compras da App Store (StoreKit 2,
+  `AppStorePlugin.swift` → `lib/appleStore.ts` → API `server/appleIap*.ts`). Pix,
+  cartão e qualquer preço do site ficam escondidos no app (`data-sells-web`);
+  `/pro` vira a vitrine da Apple (`components/AppleStorePanel.tsx`).
+  - A API confere cada compra pela assinatura da Apple (`server/appleJws.ts`,
+    cadeia presa na Apple Root CA G3) e aplica no plano. Renovação, cancelamento,
+    reembolso e cobrança falhada chegam pelas **App Store Server Notifications V2**
+    em `POST /premium/apple/notifications`.
+  - Uma assinatura da Apple nunca é sobrescrita pelo site e vice-versa: o site
+    recusa comprar/trocar plano enquanto a da Apple renova (`appleManaged`), e a
+    Apple não é oferecida a quem tem assinatura de cartão ativa.
+  - Experiment `ios-price-up` (target user, só `ios-app`, 0%): quem está nele
+    recebe os produtos `.p15`, 15% mais caros, para compensar a taxa. A API decide
+    a lista; o app só mostra.
+  - Build antigo, sem o plugin, continua sem vender nada (regra 3.1.3(f)): o CSS só
+    mostra as vendas quando o `<html>` tem `data-iap`.
+  - Fora do app ninguém muda.
 - **"Continuar com a Apple"** (regra 4.8, obrigatória porque o app tem login com
   Google/Discord). No app iOS aparece sempre; no resto é o experiment
   `apple-login` (0%). Excluir a conta ou desconectar a Apple revoga o acesso na
@@ -99,6 +109,23 @@ A mesma chave serve para os dois (a API usa `APNS_KEY`/`APNS_KEY_ID`/`APNS_TEAM_
 para o login também). Sem elas, o push no iPhone e o botão da Apple ficam
 desligados, sem quebrar nada.
 
+Compras pela Apple (`server/appleIap.ts`):
+
+```
+APPLE_BUNDLE_ID=me.nemtudo.golive          # padrão; só mude se o Bundle ID mudar
+APPLE_IAP_TOKEN_SECRET=<texto aleatório longo>  # liga compra à conta; sem ele usa o JWT_SECRET. Nunca troque depois de lançar.
+APPLE_IAP_KEY_ID=<Key ID da chave "In-App Purchase">
+APPLE_IAP_ISSUER_ID=<Issuer ID>
+APPLE_IAP_PRIVATE_KEY=<conteúdo do .p8; uma linha com \n, ou base64>
+APPLE_IAP_ALLOW_SANDBOX=1                  # TestFlight e a revisão da Apple compram em sandbox; "0" recusa
+APPLE_IAP_ANNOUNCE_SANDBOX=0               # "1" avisa compras sandbox no Discord como venda
+```
+
+Sem as três `APPLE_IAP_KEY_ID/ISSUER_ID/PRIVATE_KEY` as compras funcionam (o app
+manda a transação assinada), mas a API não consegue reconsultar uma assinatura
+na Apple quando uma notificação se perde. A chave é criada em **App Store Connect
+→ Usuários e acesso → Integrações → Compra dentro do app → +**.
+
 ### 4. App Store Connect (appstoreconnect.apple.com)
 
 1. **Apps → + → Novo app**: iOS, nome (se "Go Live" estiver ocupado, algo como
@@ -107,6 +134,23 @@ desligados, sem quebrar nada.
 2. **Usuários e acesso → Integrações → App Store Connect API → +**: função
    **Admin** (precisa ser Admin para o build criar o certificado de distribuição
    sozinho). Baixe o `.p8`, anote Key ID e Issuer ID.
+3. **Negócios (Acordos, impostos e bancos)**: aceite o **Paid Applications
+   Agreement** e preencha banco e impostos. Sem isso nenhum produto fica à venda.
+   Inscreva-se no **App Store Small Business Program** (taxa de 15% em vez de 30%;
+   no Brasil, 10% + 5% de processamento).
+4. **Produtos**: `node scripts/apple-iap-products.mjs` (na pasta `web/`) lista os
+   38 produtos com o preço de hoje do site e o +15%. No app → **Monetização**:
+   - **Assinaturas → Grupo** "Go Live Pro": as 12 assinaturas. Níveis: Ultra = 1,
+     Max = 2, Pro = 3 (o `.p15` no mesmo nível do seu par). Duração 1 mês / 1 ano.
+   - **Compras dentro do app → Consumível**: os 12 presentes (`gift.*`) e os 14
+     anúncios (`partner.*`).
+   - Em cada um: nome exibido e descrição em pt-BR (e en/es se quiser), preço com o
+     Brasil como país base no ponto mais perto do preço alvo, e uma captura de
+     tela para a revisão (a vitrine do `/pro` no app serve).
+   - Os produtos vão para revisão junto com a primeira versão que vende: marque-os
+     na página da versão, em "Compras dentro do app e assinaturas".
+5. **Informações do app → App Store Server Notifications**: URL de produção e de
+   sandbox = `https://apigolive.nemtudo.me/premium/apple/notifications`, versão 2.
 
 ### 5. Segredos do GitHub (repositório → Settings → Secrets and variables → Actions)
 
@@ -131,7 +175,7 @@ desligados, sem quebrar nada.
 ## O que preencher na ficha da App Store (primeira vez)
 
 - **Capturas de tela**: iPhone 6,9" (1320 × 2868). Pelo menos 3: lista de salas,
-  uma chamada com câmera, o chat/grupo. Nenhuma pode mostrar preço ou "Pro".
+  uma chamada com câmera, o chat/grupo. Preço que aparecer tem que ser o da Apple.
 - **URL de suporte** e **URL da política de privacidade**: as páginas do site
   (`/terms`).
 - **Privacidade do app** (as mesmas respostas do `PrivacyInfo.xcprivacy`):
@@ -142,9 +186,8 @@ desligados, sem quebrar nada.
   chat/comunicação entre usuários.
 - **Notas para a revisão** (importante — a maioria das recusas vem daqui):
   - Uma **conta de teste** (usuário e senha) que já tenha um grupo e uma sala.
-  - Explicar: "GoLive é um app de chamadas de vídeo e chat (VoIP). Os planos
-    GoLive Pro são vendidos só no nosso site; o app não oferece compra nem links
-    de compra, conforme a regra 3.1.3(f)."
+  - Explicar onde comprar no app (Você → Go Live Pro) e que a conta de teste
+    compra em sandbox. Veja o texto em `APP_STORE_LISTING.md`.
   - Onde estão denunciar/bloquear usuário (exigência da regra 1.2 para apps com
     chat) e a exclusão de conta (Você → Excluir conta).
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProPanel } from "./ProPanel";
 import { SalesPageGate } from "@/components/NotSoldInApp";
+import { AppleStorePanel } from "@/components/AppleStorePanel";
 import { pageMetadata } from "@/lib/seo";
 import { translate } from "@/lib/i18n";
 
@@ -39,7 +40,13 @@ export default function ProPage() {
   return (
     <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
       <SiteHeader />
-      <SalesPageGate>
+      <SalesPageGate
+        apple={
+          <main className="mx-auto w-full max-w-5xl">
+            <AppleStorePanel />
+          </main>
+        }
+      >
         <ProPanel />
       </SalesPageGate>
     </div>

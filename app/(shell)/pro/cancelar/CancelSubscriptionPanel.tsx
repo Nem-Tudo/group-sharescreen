@@ -19,6 +19,8 @@ import { useT } from "@/lib/useI18n";
 import { proHref } from "@/lib/proSourceAttribution";
 import { trackFeatureEvent } from "@/lib/features";
 import { BILLING_RESCUE_EVENTS, CANCEL_SAVE_FEATURE } from "@/lib/billingRescue";
+import { useAppStoreBilling } from "@/components/NotSoldInApp";
+import { manageAppleSubscriptions } from "@/lib/appleStore";
 
 // The cancellation page: sign in again, answer the survey, cancel.
 //
@@ -86,6 +88,7 @@ export function CancelSubscriptionPanel() {
   }, []);
 
   const premium = account?.premium ?? null;
+  const appleBilling = useAppStoreBilling();
   // The same test /pro uses for "a card mandate that is still charging" — the
   // only thing there is to cancel. Pix, a gift and a comped grant all simply
   // end on their date, and the API says so if asked; this says it first.
@@ -156,6 +159,39 @@ export function CancelSubscriptionPanel() {
           className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100"
         />
         <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("common.loading")}</p>
+      </main>
+    );
+  }
+
+  // Billed by the App Store: only the person can cancel it, in the iPhone's
+  // subscription settings (the API refuses with appleManaged). Inside the iOS
+  // app the button opens that sheet; anywhere else the page says where it is.
+  if (premium?.provider === "apple" && isPremiumActive(premium) && premium.status !== "cancelled") {
+    return (
+      <main className="mx-auto w-full max-w-md px-4 py-10">
+        <div className="rounded-2xl border border-black/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-zinc-950 sm:p-8">
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+            {t("appleStore.cancelTitle")}
+          </h1>
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{t("appleStore.cancelBody")}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {appleBilling && (
+              <button
+                type="button"
+                onClick={() => void manageAppleSubscriptions()}
+                className="rounded-lg bg-zinc-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              >
+                {t("appleStore.manage")}
+              </button>
+            )}
+            <Link
+              href={proHref("cancel_page")}
+              className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+            >
+              {t("cancelPage.backToPro")}
+            </Link>
+          </div>
+        </div>
       </main>
     );
   }

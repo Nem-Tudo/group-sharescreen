@@ -29,6 +29,8 @@ import { holdPaymentShake, useShake } from "@/lib/useShake";
 import { proHref } from "@/lib/proSourceAttribution";
 import { ProSaleBanner } from "@/components/ProSaleBanner";
 import { saleOf } from "@/lib/proSale";
+import { useAppStoreBilling } from "@/components/NotSoldInApp";
+import { buyAppleGift, planEntry, productFor, trackAppleStoreView, useAppleStore } from "@/lib/appleStore";
 
 // "Presentear": buy a plan for somebody else.
 //
@@ -257,6 +259,24 @@ export function GiftPlanDialog({
   // at all: a link is shown once, and without somewhere to read it again a
   // closed tab is money gone.
   const [myGifts, setMyGifts] = useState<PurchasedGift[]>([]);
+  // Inside the iOS app with in-app purchase the present is paid through Apple
+  // (lib/appleStore.ts): Apple's price on the cards, no Pix, no email.
+  const billing = useAppStoreBilling();
+  const apple = useAppleStore(billing);
+  // Keyed by what was bought: a different present is a new purchase, so the
+  // success view only stands while the same choice is on screen.
+  const [appleDoneFor, setAppleDoneFor] = useState<{ key: string; code: string | null } | null>(null);
+  const appleKey = [selectedPlanId, cycle, mode, recipient?.id ?? ""].join("|");
+  const appleDone = appleDoneFor?.key === appleKey ? appleDoneFor : null;
+  const appleViewed = useRef(false);
+  useEffect(() => {
+    if (billing && apple.status === "ready" && !appleViewed.current) {
+      appleViewed.current = true;
+      trackAppleStoreView("gift");
+    }
+  }, [billing, apple.status]);
+  const applePrice = (planId: string) =>
+    productFor(apple, planEntry(apple, planId, cycle)?.giftProductId)?.displayPrice ?? null;
 
   // Derived rather than stored, so the picker cannot end up naming a plan the
   // list no longer has.
@@ -345,7 +365,33 @@ export function GiftPlanDialog({
   // row that should not be there.
   const choices = people.filter((user) => user.id !== account?.id);
 
+  async function payWithApple() {
+    if (!plan || busy || !ready) return;
+    setBusy(true);
+    setError(null);
+    const result = await buyAppleGift({ planId: plan.id, cycle, ...(addressed ? { toUserId: addressed.id } : {}) });
+    setBusy(false);
+    if (result.ok) {
+      const status = result.giftId ? await fetchGiftStatus(result.giftId) : null;
+      setAppleDoneFor({ key: appleKey, code: status?.code ?? null });
+      void fetchMyGifts().then(setMyGifts);
+      return;
+    }
+    if (result.reason === "cancelled") return;
+    setError(
+      result.reason === "pending"
+        ? t("appleStore.pending")
+        : result.error && result.reason === "failed" && !result.error.startsWith("HTTP")
+          ? result.error
+          : t("appleStore.failed")
+    );
+  }
+
   async function pay() {
+    if (billing) {
+      await payWithApple();
+      return;
+    }
     if (!plan || busy || !ready) return;
     const startedAt = Date.now();
     setBusy(true);
@@ -613,7 +659,7 @@ export function GiftPlanDialog({
 
                 {/* Black Friday, while it runs (see lib/proSale). Not once a
                     code is on screen: by then the price is settled. */}
-                {saleOf(plans) && !charge && <ProSaleBanner sale={saleOf(plans)!} compact gift />}
+                {saleOf(plans) && !charge && !billing && <ProSaleBanner sale={saleOf(plans)!} compact gift />}
 
                 {/* Cards side by side, one per plan, each in its own colour.
                     Only with something to choose between, exactly as on /pro. */}
@@ -649,13 +695,15 @@ export function GiftPlanDialog({
                             </span>
                             {/* The regular price struck above the sale's, so the
                                 discount is visible on the card being picked. */}
-                            {entry.sale && entry.cycles?.find((c) => c.cycle === cycle)?.fullPriceLabel && (
+                            {!billing && entry.sale && entry.cycles?.find((c) => c.cycle === cycle)?.fullPriceLabel && (
                               <span className="block text-xs text-zinc-400 line-through dark:text-zinc-500">
                                 {entry.cycles.find((c) => c.cycle === cycle)!.fullPriceLabel}
                               </span>
                             )}
                             <span className="mt-0.5 block text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-                              {entry.cycles?.find((c) => c.cycle === cycle)?.priceLabel ?? entry.priceLabel}
+                              {billing
+                                ? applePrice(entry.id) ?? "—"
+                                : entry.cycles?.find((c) => c.cycle === cycle)?.priceLabel ?? entry.priceLabel}
                             </span>
                           </span>
                           {chosen && (
@@ -719,7 +767,30 @@ export function GiftPlanDialog({
                 </p>
                 {/* Hidden while a code is on screen rather than disabled:
                     pressing it again would mint a second charge. */}
-                {!charge && (
+                {billing && appleDone ? (
+                  // Paid through Apple. A link is shown here once, and stays in
+                  // the list below for later.
+                  <div className="flex flex-col gap-2">
+                    <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                      {addressed
+                        ? t("giftPlanDialog.giftDeliveredDisplaynameAlreadyHasValue", { displayName: addressed.displayName, value: plan.title })
+                        : t("giftPlanDialog.paymentConfirmedNowJustSendThe")}
+                    </p>
+                    {!addressed && appleDone.code && <CodeRow code={appleDone.code} />}
+                  </div>
+                ) : billing && !charge ? (
+                  <button
+                    type="button"
+                    onClick={() => void pay()}
+                    disabled={busy || !plan.available || !applePrice(plan.id)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-emerald-600/30 transition hover:bg-emerald-500 disabled:opacity-60"
+                  >
+                    <MdCardGiftcard className="h-4 w-4 shrink-0" />
+                    {busy
+                      ? t("appleStore.buying")
+                      : t("giftPlanDialog.giftItForValue", { value: applePrice(plan.id) ?? "" })}
+                  </button>
+                ) : !charge && (
                   <button
                     type="button"
                     onClick={() => void pay()}

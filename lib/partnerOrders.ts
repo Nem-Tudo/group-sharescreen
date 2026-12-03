@@ -5,6 +5,7 @@ import { trackFeatureEvent } from "./features";
 import type { PartnerClickRewardPlacement, PartnerSchedule } from "./partner";
 import type { PartnerStats } from "./adminApi";
 import type { PixCharge } from "./premiumApi";
+import { applePartnerPrice, appStoreBilling, loadStore } from "./appleStore";
 
 // The self-serve ad dashboard (/partner): buy a slot, build the card, pay,
 // wait for an admin, then watch it run. Talks to the API's
@@ -183,8 +184,16 @@ async function call<T>(path: string, init?: RequestInit & { auth?: boolean; orde
   return data as T;
 }
 
-export function fetchPartnerOrderConfig(): Promise<PartnerOrderConfig> {
-  return call("/partner-orders/config");
+export async function fetchPartnerOrderConfig(): Promise<PartnerOrderConfig> {
+  const config = await call<PartnerOrderConfig>("/partner-orders/config");
+  // In the iOS app the ad is paid through Apple, at Apple's price for the
+  // package (lib/appleStore.ts) — that is the label every screen should show.
+  if (!appStoreBilling()) return config;
+  await loadStore();
+  return {
+    ...config,
+    packages: config.packages.map((pkg) => ({ ...pkg, priceLabel: applePartnerPrice(pkg.id) ?? pkg.priceLabel })),
+  };
 }
 
 /**

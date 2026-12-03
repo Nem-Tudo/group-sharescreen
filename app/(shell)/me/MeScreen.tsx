@@ -73,7 +73,7 @@ import {
   PARTNER_ADS_MODE_FEATURE,
 } from "@/lib/partnerAdsMode";
 import { ACCOUNT_DELETE_FEATURE } from "@/lib/accountDelete";
-import { useSellsHere } from "@/lib/storePolicy";
+import { useBuysHere, useSellsHere } from "@/lib/storePolicy";
 import {
   NOTIFICATION_SETTINGS_BADGE,
   NOTIFICATION_SETTINGS_FEATURE,
@@ -105,6 +105,8 @@ export function MeScreen() {
   const state = useSignalingSelector(selectAccountMenu, shallow);
   const { account, points, logout } = useAuth();
   const pro = useProOffer("me_screen");
+  // Pro row: wherever something can be bought, Apple in the iOS app included.
+  const buys = useBuysHere();
   const sells = useSellsHere();
   const [mode, setMode] = useState<Mode>("home");
   const [nameInput, setNameInput] = useState("");
@@ -299,7 +301,7 @@ export function MeScreen() {
           )
         )}
         {/* Not in the iOS app, which sells nothing (lib/storePolicy.ts). */}
-        {sells && (
+        {buys && (
           <div data-sells className="contents">
             <Row href={pro.href} onClick={pro.onClick} icon={pro.Icon} iconClassName={pro.iconClassName} label={pro.label} />
           </div>

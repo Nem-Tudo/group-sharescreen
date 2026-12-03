@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { useT } from "@/lib/useI18n";
 import { useSellsHere } from "@/lib/storePolicy";
+import { appStoreBilling } from "@/lib/appleStore";
+import { useSyncExternalStore } from "react";
 
 // What the iOS app shows where the site would sell something (see
-// lib/storePolicy.ts). Deliberately says nothing about where or how to buy:
-// App Store rule 3.1.3(f) allows the app to skip Apple's in-app purchase only
-// while it has no purchase and no call to action for one.
+// lib/storePolicy.ts). In an app build with Apple in-app purchase the sale
+// comes back, paid through Apple (`apple` below); in an older build it is
+// this card, which deliberately says nothing about where or how to buy: App
+// Store rule 3.1.3(f) allows an app without in-app purchase only while it has
+// no purchase and no call to action for one.
 
 /** A whole page: /pro, /gift/…, /redeem and /partner/new inside the iOS app. */
 export function NotSoldInAppPage() {
@@ -46,23 +50,60 @@ export function NotSoldInAppNotice({ onClose }: { onClose: () => void }) {
   );
 }
 
+const noopSubscribe = () => () => {};
+
+/** appStoreBilling() for a component: false on the server and during hydration. */
+export function useAppStoreBilling(): boolean {
+  return useSyncExternalStore(noopSubscribe, appStoreBilling, () => false);
+}
+
 /**
- * Wraps a page that sells. Outside the iOS app it is just the page. Inside it,
- * CSS swaps the page for NotSoldInAppPage from the first paint (data-sells /
- * data-ios-only, see app/globals.css), and once hydrated the page is not even
- * mounted — so none of its checkout effects run.
+ * Wraps a page that sells. Outside the iOS app it is just the page. Inside it:
+ *
+ *   - with Apple in-app purchase, `apple` — the same sale, paid through Apple
+ *     (the Pro page's AppleStorePanel; for a page whose own checkout already
+ *     knows Apple, `apple` is the page itself);
+ *   - without it, NotSoldInAppPage.
+ *
+ * CSS picks the right one from the first paint (data-sells-web / data-ios-only
+ * / data-iap-only, see app/globals.css), and once hydrated only that one is
+ * mounted — so none of the web checkout's effects run in the app.
  */
-export function SalesPageGate({ children }: { children: React.ReactNode }) {
+export function SalesPageGate({
+  children,
+  apple,
+}: {
+  children: React.ReactNode;
+  /** What the iOS app with in-app purchase shows; "page" when the page itself handles Apple. */
+  apple?: React.ReactNode | "page";
+}) {
   const sells = useSellsHere();
-  if (!sells) return <NotSoldInAppPage />;
+  const billing = useAppStoreBilling();
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const samePage = apple === "page";
+  if (!sells) {
+    if (billing && samePage) return <>{children}</>;
+    return billing && apple ? <>{apple}</> : <NotSoldInAppPage />;
+  }
+  // Past hydration outside the iOS app, the page alone (same wrapper, so the
+  // page is not remounted).
   return (
     <>
-      <div data-sells className="contents">
-        {children}
-      </div>
-      <div data-ios-only>
-        <NotSoldInAppPage />
-      </div>
+      {samePage ? (
+        <div data-sells className="contents">
+          {children}
+        </div>
+      ) : (
+        <div data-sells-web className="contents">
+          {children}
+        </div>
+      )}
+      {!hydrated && (
+        <div data-ios-only>
+          <NotSoldInAppPage />
+        </div>
+      )}
+      {!hydrated && apple && !samePage && <div data-iap-only>{apple}</div>}
     </>
   );
 }

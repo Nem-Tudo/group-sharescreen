@@ -22,7 +22,7 @@ import { useGroupsSlice, useMyGroups } from "@/lib/useGroups";
 import { getSignalingHttpBase, isCallRoomHandle, splitPrivateRoomHandle } from "@/lib/roomsApi";
 import { selectRoom } from "@/lib/signalingSelectors";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
-import { useSellsHere } from "@/lib/storePolicy";
+import { useBuysHere } from "@/lib/storePolicy";
 import { useI18n } from "@/lib/useI18n";
 import { trackFeatureEvent } from "@/lib/features";
 import { EMBED_KIND_VALUE, GOLIVE_EMBEDS_FEATURE, embedKey, goLiveLinksIn, type GoLiveLink } from "@/lib/goliveEmbeds";
@@ -333,7 +333,7 @@ function giftAmount(gift: GiftCodeInfo, t: ReturnType<typeof useI18n>["t"]): str
 function GiftEmbed({ code }: { code: string }) {
   const { t } = useI18n();
   const { openPopup } = useNtPopups();
-  const sells = useSellsHere();
+  const sells = useBuysHere();
   const gift = useRead(sells ? `gift:${code}` : null, () => fetchGiftByCode(code));
 
   // Where nothing may be sold (the iOS app), a present is not something to open.

@@ -172,6 +172,8 @@ export type PremiumState = {
    */
   carriedPlan?: string | null;
   carriedUntil?: number | null;
+  /** Monthly or yearly, for a subscription. */
+  cycle?: "monthly" | "yearly" | null;
   updatedAt: number;
 };
 

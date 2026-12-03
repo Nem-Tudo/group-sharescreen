@@ -1633,25 +1633,33 @@ html[data-app-shell] :is(input, textarea, [contenteditable="true"], [contentedit
   -webkit-touch-callout: default;
 }
 
-/* The iOS app sells nothing (App Store rule 3.1.1 — see lib/storePolicy.ts):
-   every button or link that sells or leads to a sale carries data-sells. Set
-   by an inline script before the first paint, so it never flashes. */
-html[data-app-shell="ios"] [data-sells],
-html[data-app-shell="ios"] a[href="/pro"],
-html[data-app-shell="ios"] a[href^="/pro?"],
-html[data-app-shell="ios"] a[href^="/pro#"],
-html[data-app-shell="ios"] a[href^="/pro/"],
-html[data-app-shell="ios"] a[href^="/gift/"],
-html[data-app-shell="ios"] a[href^="/redeem"],
-html[data-app-shell="ios"] a[href^="/partner/new"] {
+/* In the iOS app every sale goes through Apple (App Store rule 3.1.1 — see
+   lib/storePolicy.ts). An app build with Apple in-app purchase marks
+   <html data-iap> (lib/storePolicyInit.ts) and the sales come back, paid with
+   Apple; an older build without it sells nothing, so everything marked
+   data-sells is hidden there. data-sells-web is a web checkout (Pix, card,
+   a card update) and is hidden in the iOS app either way. Set by an inline
+   script before the first paint, so nothing flashes. */
+html[data-app-shell="ios"]:not([data-iap]) [data-sells],
+html[data-app-shell="ios"]:not([data-iap]) a[href="/pro"],
+html[data-app-shell="ios"]:not([data-iap]) a[href^="/pro?"],
+html[data-app-shell="ios"]:not([data-iap]) a[href^="/pro#"],
+html[data-app-shell="ios"]:not([data-iap]) a[href^="/pro/"],
+html[data-app-shell="ios"]:not([data-iap]) a[href^="/gift/"],
+html[data-app-shell="ios"]:not([data-iap]) a[href^="/redeem"],
+html[data-app-shell="ios"]:not([data-iap]) a[href^="/partner/new"],
+html[data-app-shell="ios"] [data-sells-web] {
   display: none !important;
 }
 
-/* What the iOS app shows in their place (components/NotSoldInApp). */
-[data-ios-only] {
+/* What the iOS app shows in their place: the "not sold here" card in a build
+   without in-app purchase, the Apple store in one with it (NotSoldInApp). */
+[data-ios-only],
+[data-iap-only] {
   display: none;
 }
-html[data-app-shell="ios"] [data-ios-only] {
+html[data-app-shell="ios"]:not([data-iap]) [data-ios-only],
+html[data-app-shell="ios"][data-iap] [data-iap-only] {
   display: contents;
 }
 

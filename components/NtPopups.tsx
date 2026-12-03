@@ -19,7 +19,7 @@ import { GiftPlanDialog } from "@/components/GiftPlanDialog";
 import { GiftClaimDialog } from "@/components/GiftClaimDialog";
 import { PlanUnlockPopup } from "@/components/PlanUnlockGuide";
 import { NotSoldInAppNotice } from "@/components/NotSoldInApp";
-import { useSellsHere } from "@/lib/storePolicy";
+import { useBuysHere } from "@/lib/storePolicy";
 import { ThemeEditorDialog } from "@/components/ThemeEditorDialog";
 import { ThemeHubDialog } from "@/components/ThemeHubDialog";
 import { RoomThemePicker } from "@/components/RoomThemePicker";
@@ -51,7 +51,8 @@ import { AddBotDialog, BotAddLinkInterceptor, InviteDialog } from "@/components/
  */
 function notInIOSApp(Popup: ComponentType<Record<string, unknown>>): ComponentType {
   function Gated(props: Record<string, unknown>) {
-    const sells = useSellsHere();
+    // With Apple in-app purchase the iOS app sells again (lib/appleStore.ts).
+    const sells = useBuysHere();
     if (sells) return <Popup {...props} />;
     const close = props.closePopup as ((hasAction?: boolean) => void) | undefined;
     return <NotSoldInAppNotice onClose={() => close?.(true)} />;

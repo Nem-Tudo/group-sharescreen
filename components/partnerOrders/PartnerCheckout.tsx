@@ -9,10 +9,13 @@ import { useT } from "@/lib/useI18n";
 import { useSellsHere } from "@/lib/storePolicy";
 import { useAuth } from "@/lib/AuthContext";
 import { holdPaymentShake } from "@/lib/useShake";
+import { useAppStoreBilling } from "@/components/NotSoldInApp";
+import { applePartnerPrice, buyApplePartnerOrder, trackAppleStoreView, useAppleStore } from "@/lib/appleStore";
 import {
   PartnerOrderError,
   SELF_SERVE_PARTNER_EVENTS,
   fetchPartnerOrder,
+  partnerOrderKey,
   startPartnerCheckout,
   trackPartnerOrderEvent,
   type PartnerOrder,
@@ -202,12 +205,75 @@ function PartnerCheckoutInner({
 }
 
 /**
- * Pays for a partner order — but never inside the iOS app, which sells nothing
- * (lib/storePolicy.ts). There the order can still be read; it just has no
- * pay button.
+ * The iOS app's checkout: paid through Apple's in-app purchase
+ * (lib/appleStore.ts), at Apple's price for the package. The API settles the
+ * order from Apple's signed transaction; this only asks again once it is done.
+ */
+function AppleCheckoutInner({
+  order,
+  amountLabel,
+  prepare,
+  onPaid,
+}: Parameters<typeof PartnerCheckoutInner>[0]) {
+  const t = useT();
+  const store = useAppleStore(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const viewed = useRef(false);
+  const label = (order && applePartnerPrice(order.packageId)) ?? amountLabel;
+  useEffect(() => {
+    if (store.status === "ready" && !viewed.current) {
+      viewed.current = true;
+      trackAppleStoreView("partner");
+    }
+  }, [store.status]);
+
+  async function pay() {
+    setError(null);
+    setBusy(true);
+    try {
+      const target = await prepare();
+      if (!target) return;
+      const result = await buyApplePartnerOrder(target.id, partnerOrderKey(target.id));
+      if (result.ok) {
+        const fresh = await fetchPartnerOrder(target.id).catch(() => null);
+        trackPartnerOrderEvent(SELF_SERVE_PARTNER_EVENTS.paid, target.amountCents);
+        if (fresh) onPaid(fresh);
+        return;
+      }
+      if (result.reason === "cancelled") return;
+      setError(result.reason === "pending" ? t("appleStore.pending") : result.error ?? t("partnerOrders.checkout.failed"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("partnerOrders.checkout.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {error && <p className="text-sm text-red-500">{error}</p>}
+      <button
+        type="button"
+        onClick={() => void pay()}
+        disabled={busy || store.status !== "ready"}
+        className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {busy ? t("appleStore.buying") : t("partnerOrders.checkout.pay", { amount: label })}
+      </button>
+      <p className="text-xs text-zinc-500 dark:text-zinc-400">{t("appleStore.partnerNote")}</p>
+    </div>
+  );
+}
+
+/**
+ * Pays for a partner order: Pix or card on the web, Apple in-app purchase in
+ * the iOS app (lib/storePolicy.ts). An older iOS build without in-app purchase
+ * still shows the order, with no pay button.
  */
 export function PartnerCheckout(props: Parameters<typeof PartnerCheckoutInner>[0]) {
   const sells = useSellsHere();
-  if (!sells) return null;
+  const billing = useAppStoreBilling();
+  if (!sells) return billing ? <AppleCheckoutInner {...props} /> : null;
   return <PartnerCheckoutInner {...props} />;
 }

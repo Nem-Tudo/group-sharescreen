@@ -23,6 +23,8 @@ import {
   PartnerStatusPill,
 } from "@/components/partnerOrders/PartnerOrderParts";
 import { useAuth } from "@/lib/AuthContext";
+import { useAppStoreBilling } from "@/components/NotSoldInApp";
+import { applePartnerPrice, useAppleStore } from "@/lib/appleStore";
 import { formatLocale } from "@/lib/i18n";
 import { useT } from "@/lib/useI18n";
 import {
@@ -67,6 +69,9 @@ export function PartnerOrderDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  // In the iOS app an unpaid order costs what Apple charges for its package.
+  const billing = useAppStoreBilling();
+  useAppleStore(billing);
 
   useEffect(() => {
     fetchPartnerOrderConfig().then(setConfig).catch(() => undefined);
@@ -193,6 +198,8 @@ export function PartnerOrderDetail({ id }: { id: string }) {
     }
   }
 
+  const amountLabel =
+    (billing && current.status === "awaiting_payment" ? applePartnerPrice(current.packageId) : null) ?? current.amountLabel;
   const ended = current.status === "approved" && !current.live;
   const editLabel =
     current.status === "approved" ? t("partnerOrders.detail.sendEdit") : current.status === "rejected" ? t("partnerOrders.detail.resubmit") : t("common.saveChanges");
@@ -211,7 +218,7 @@ export function PartnerOrderDetail({ id }: { id: string }) {
         <PartnerStatusPill order={current} />
       </div>
       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-        {packageDurationLabel(current.hours)} · {current.amountLabel} · {t("partnerOrders.detail.createdAt", { date: when(current.createdAt) })}
+        {packageDurationLabel(current.hours)} · {amountLabel} · {t("partnerOrders.detail.createdAt", { date: when(current.createdAt) })}
       </p>
 
       {/* Bought without an account: this link is the only way back. */}
@@ -392,7 +399,7 @@ export function PartnerOrderDetail({ id }: { id: string }) {
                   <h2 className="mb-3 text-lg font-semibold text-zinc-950 dark:text-zinc-50">{t("partnerOrders.wizard.payTitle")}</h2>
                   <PartnerCheckout
                     order={current}
-                    amountLabel={current.amountLabel}
+                    amountLabel={amountLabel}
                     methods={config.methods}
                     prepare={async () => current}
                     onPaid={(paid) => setOrder(paid)}

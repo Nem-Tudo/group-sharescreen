@@ -587,7 +587,10 @@ export function BroadcastAdGateModal({
               </button>
             )}
 
-            <div className="flex flex-col items-stretch gap-1 sm:items-end">
+            {/* An older iOS build sells nothing: no Pro button there. The
+                site's price stays off iOS altogether, where Pro costs what
+                Apple says (lib/storePolicy.ts). */}
+            <div data-sells="" className="flex flex-col items-stretch gap-1 sm:items-end">
               <button
                 type="button"
                 onClick={handlePro}
@@ -600,7 +603,7 @@ export function BroadcastAdGateModal({
                   in this popup that must never be a placeholder, so a plan
                   list that has not loaded simply renders nothing. */}
               {proPrice && (
-                <span className="text-center text-xs font-medium text-emerald-600 dark:text-emerald-400 sm:text-right">
+                <span data-sells-web="" className="text-center text-xs font-medium text-emerald-600 dark:text-emerald-400 sm:text-right">
                   {t("broadcastAdGate.forOnlyPrice", { price: proPrice })}
                 </span>
               )}

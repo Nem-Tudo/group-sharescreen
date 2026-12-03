@@ -31,7 +31,7 @@ import {
 } from "@/lib/planUnlockGuide";
 import { fetchPremiumPlans, type PremiumPlan } from "@/lib/premiumApi";
 import { useOpenPro } from "@/lib/proModal";
-import { useSellsHere } from "@/lib/storePolicy";
+import { useBuysHere } from "@/lib/storePolicy";
 import { useT } from "@/lib/useI18n";
 
 // "O que você desbloqueou": the guide that follows a plan landing.
@@ -109,7 +109,7 @@ function GuideBody({
   onNavigate?: () => void;
 }) {
   const t = useT();
-  const sells = useSellsHere();
+  const sells = useBuysHere();
   const openPro = useOpenPro();
   const [expanded, setExpanded] = useState(false);
   const { unlocked, beyond } = unlocks;

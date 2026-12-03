@@ -8,7 +8,8 @@ import { useShake } from "@/lib/useShake";
 import { useFeature } from "@/lib/features";
 import { PRO_COMPARE_FEATURE, PRO_MODAL_LAYOUT_FEATURE } from "@/app/(shell)/pro/PlanComparison";
 import { useSellsHere } from "@/lib/storePolicy";
-import { NotSoldInAppNotice } from "@/components/NotSoldInApp";
+import { NotSoldInAppNotice, useAppStoreBilling } from "@/components/NotSoldInApp";
+import { AppleStorePanel } from "@/components/AppleStorePanel";
 
 export interface ProModalProps {
   open: boolean;
@@ -25,6 +26,7 @@ export function ProModal({ open, planId, source, onClose }: ProModalProps) {
   const t = useT();
   const onClient = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const sells = useSellsHere();
+  const billing = useAppStoreBilling();
   // Held while the panel inside is creating a payment (see ProPanel's
   // onCheckoutLockChange): the dialog shakes and every way out — Escape, the
   // backdrop, the × — is refused until the API answers.
@@ -74,6 +76,27 @@ export function ProModal({ open, planId, source, onClose }: ProModalProps) {
 
   // The iOS app sells nothing (lib/storePolicy.ts): a lock still opens this,
   // and gets a plain "this is part of Pro" instead of plans and prices.
+  // The iOS app with in-app purchase: the same plans, bought through Apple.
+  if (!sells && billing) {
+    return createPortal(
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm"
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("common.golivePro")}
+      >
+        <div
+          className="relative flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-y-auto rounded-2xl border border-zinc-200 bg-zinc-50 shadow-2xl dark:border-zinc-800 dark:bg-black"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <AppleStorePanel initialPlanId={planId} onClose={onClose} />
+        </div>
+      </div>,
+      document.body
+    );
+  }
+
   if (!sells) {
     return createPortal(
       <div

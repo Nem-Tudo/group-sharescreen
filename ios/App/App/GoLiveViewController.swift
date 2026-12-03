@@ -38,6 +38,7 @@ class GoLiveViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WebAuthPlugin())
         bridge?.registerPluginInstance(ScreenBroadcastPlugin())
         bridge?.registerPluginInstance(BackgroundCallPlugin())
+        bridge?.registerPluginInstance(AppStorePlugin())
     }
 
     override func viewDidLoad() {

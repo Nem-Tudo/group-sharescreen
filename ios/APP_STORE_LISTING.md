@@ -41,7 +41,7 @@ de terceiros" — o que aparece nas salas é transmitido pelos próprios usuári
 - Mensagens e chat entre usuários
 
 e **Não / Nenhum** para todo o resto (violência, conteúdo sexual, jogos de
-azar, compras, acesso irrestrito à web — o app só abre o próprio site, etc.).
+azar, acesso irrestrito à web — o app só abre o próprio site, etc.).
 Os termos já exigem 13 anos (seção 15); a Apple deve sugerir 13+.
 
 ---
@@ -50,7 +50,8 @@ Os termos já exigem 13 anos (seção 15); a Apple deve sugerir 13+.
 
 - Preço: **Grátis**
 - Disponibilidade: todos os países (ou só Brasil no começo, se preferir)
-- Não marque compras dentro do app — o app não vende nada.
+- O app tem compras dentro do app (assinaturas Go Live Pro, presentes e anúncios),
+  todas pela Apple. Configuração: `README.md` → "App Store Connect", passos 3 a 5.
 
 ---
 
@@ -176,8 +177,12 @@ GoLive is a free group video-call and chat app (VoIP): people join rooms, talk b
 TEST ACCOUNT
 The demo account above is already a member of a group with messages and has a room. You can also create a new account or use Sign in with Apple.
 
-PURCHASES (Guideline 3.1.3(f))
-The app does not sell anything and has no purchase buttons or links. GoLive Pro is an optional plan sold only on our website, and the iOS app neither mentions its price nor links to it. People who already subscribe on the web keep their benefits in the app.
+IN-APP PURCHASES (Guideline 3.1.1 / 3.1.2)
+Everything sold in the app uses Apple in-app purchase:
+- Go Live Pro, Pro Max and Pro Ultra: auto-renewable subscriptions (monthly or yearly) in one subscription group. Open the "Você" tab > "Go Live Pro". Restore Purchases and Manage Subscription are on the same screen, with the renewal terms, Terms of Use / Privacy and Apple's EULA.
+- Gifts: consumable purchases that give a plan to another person (a link or a friend).
+- Partner ads: consumable purchases that pay for an ad shown on Go Live (reviewed by our team before it runs).
+The demo account can buy with a sandbox Apple Account. People who subscribed on our website before keep their benefits in the app (Guideline 3.1.3(b)); the app shows no other payment method and no link to buy elsewhere.
 
 USER-GENERATED CONTENT (Guideline 1.2)
 - Block a user: open their profile and tap "Bloquear".
@@ -201,7 +206,11 @@ The "audio" background mode keeps a call going when the app goes to the backgrou
 - [ ] App criado no App Store Connect (Bundle ID `me.nemtudo.golive`, SKU `golive-ios`)
 - [ ] Chave "GitHub CI" (Admin) gerada e secrets no GitHub
 - [ ] Build enviado pelo workflow "Release iOS app" e testado no TestFlight
-- [ ] Capturas de iPhone 6,9" (1320 × 2868) ou 6,7" (1290 × 2796), pelo menos 3, sem "Pro" nem preço
+- [ ] Capturas de iPhone 6,9" (1320 × 2868) ou 6,7" (1290 × 2796), pelo menos 3 (preço, se aparecer, só o da Apple)
+- [ ] Paid Applications Agreement aceito, banco e impostos preenchidos, Small Business Program
+- [ ] 38 produtos criados (`node scripts/apple-iap-products.mjs`) e marcados na versão
+- [ ] App Store Server Notifications V2 apontando para a API (produção e sandbox)
+- [ ] Chave "In-App Purchase" gerada e `APPLE_IAP_*` no `.env` da API
 - [ ] Textos acima colados, revisados contra o que existe de fato no app
 - [ ] Privacidade e classificação etária respondidas
 - [ ] Conta de teste criada e preenchida nas notas

@@ -5,6 +5,9 @@ import { initCapacitorBridge } from "@/lib/capacitorBridge";
 import { isIOSApp, isMobileApp } from "@/lib/desktop";
 import { setSystemBarColors } from "@/lib/nativeApp";
 import { noteAppOpen } from "@/lib/appReview";
+import { useAuth } from "@/lib/AuthContext";
+import { useAccountToken } from "@/lib/accountApi";
+import { appStoreBilling, useAppleStoreSync } from "@/lib/appleStore";
 
 // Mounted once in the root layout, next to PresenceReporter — same pattern,
 // same reason: a component with no UI of its own whose only job is to run a
@@ -21,6 +24,16 @@ import { noteAppOpen } from "@/lib/appReview";
 const BAR_COLOR = { light: "#ffffff", dark: "#1a1a1f" } as const;
 
 export function CapacitorBridge() {
+  // Apple in-app purchase: delivers to the API whatever StoreKit holds, for
+  // the whole session (lib/appleStore.ts). Nothing outside the iOS app.
+  const { refresh } = useAuth();
+  const token = useAccountToken();
+  useAppleStoreSync(token, refresh);
+
+  useEffect(() => {
+    if (appStoreBilling()) document.documentElement.setAttribute("data-iap", "");
+  }, []);
+
   useEffect(() => {
     void initCapacitorBridge();
     // A day the app was used, for when to ask for a review (lib/appReview).

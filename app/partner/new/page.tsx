@@ -15,7 +15,8 @@ export default function NewPartnerOrderPage() {
     <div className="flex min-h-dvh flex-col bg-zinc-50 dark:bg-black">
       <SiteHeader />
       {/* useSearchParams (?from=, ?package=) needs a boundary to render statically. */}
-      <SalesPageGate>
+      {/* In the iOS app, the wizard itself: its checkout pays through Apple. */}
+      <SalesPageGate apple="page">
         <Suspense>
           <PartnerWizard />
         </Suspense>

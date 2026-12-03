@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { isIOSApp } from "./desktop";
+import { appStoreBilling } from "./appleStore";
 
 // What the iOS app may not show: anything that sells.
 //
@@ -22,6 +23,13 @@ import { isIOSApp } from "./desktop";
 //   - the Pro modal and the checkout popups render the same neutral card.
 //
 // Android and every browser are untouched: sellsHere() is true there.
+//
+// Since the App Store build with in-app purchase (lib/appleStore.ts), the iOS
+// app sells again, but only through Apple: sellsHere() stays false (no Pix,
+// no card, no link to them) and buysHere() says whether *some* way to buy
+// exists here. A button that only opens Pro asks buysHere(); a web checkout
+// asks sellsHere(); and the Pro page, the Pro modal, the gift popup and the
+// ad checkout show the Apple purchase in place of theirs.
 
 // The inline script that marks <html> lives in lib/storePolicyInit.ts: the
 // root layout is a server component and cannot import from this client file.
@@ -43,4 +51,14 @@ const noopSubscribe = () => () => {};
  */
 export function useSellsHere(): boolean {
   return useSyncExternalStore(noopSubscribe, sellsHere, () => true);
+}
+
+/** True where something can be bought at all: the web checkouts, or Apple in-app purchase in the iOS app. */
+export function buysHere(): boolean {
+  return sellsHere() || appStoreBilling();
+}
+
+/** buysHere() for a component, with the same hydration rule as useSellsHere. */
+export function useBuysHere(): boolean {
+  return useSyncExternalStore(noopSubscribe, buysHere, () => true);
 }

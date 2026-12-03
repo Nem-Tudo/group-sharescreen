@@ -190,7 +190,7 @@ export function StreamEndSummaryModal({
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold leading-tight">{t(titleKey)}</span>
                   {priceLabels[id] && (
-                    <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">
+                    <span data-sells-web="" className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">
                       {t("streamSummary.perMonth", { price: priceLabels[id] })}
                     </span>
                   )}

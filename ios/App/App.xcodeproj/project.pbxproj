@@ -13,6 +13,7 @@
 		60A1D000000000000000003C /* GoLiveWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D000000000000000003B /* GoLiveWidgets.swift */; };
 		60A1D0000000000000000040 /* Widgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 60A1D000000000000000003F /* Widgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		60A1D0000000000000000035 /* BackgroundCallPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D0000000000000000034 /* BackgroundCallPlugin.swift */; };
+		60A1D00000000000000000A1 /* AppStorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D00000000000000000A0 /* AppStorePlugin.swift */; };
 		60A1D0000000000000000018 /* BroadcastShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D0000000000000000017 /* BroadcastShared.swift */; };
 		60A1D0000000000000000019 /* BroadcastShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D0000000000000000017 /* BroadcastShared.swift */; };
 		60A1D000000000000000001B /* ScreenBroadcastPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D000000000000000001A /* ScreenBroadcastPlugin.swift */; };
@@ -77,6 +78,7 @@
 		60A1D000000000000000003D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		60A1D000000000000000003F /* Widgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Widgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		60A1D0000000000000000034 /* BackgroundCallPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundCallPlugin.swift; sourceTree = "<group>"; };
+		60A1D00000000000000000A0 /* AppStorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStorePlugin.swift; sourceTree = "<group>"; };
 		60A1D0000000000000000017 /* BroadcastShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadcastShared.swift; sourceTree = "<group>"; };
 		60A1D000000000000000001A /* ScreenBroadcastPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenBroadcastPlugin.swift; sourceTree = "<group>"; };
 		60A1D000000000000000001C /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 				60A1D0000000000000000015 /* WebAuthPlugin.swift */,
 				60A1D000000000000000001A /* ScreenBroadcastPlugin.swift */,
 				60A1D0000000000000000034 /* BackgroundCallPlugin.swift */,
+				60A1D00000000000000000A0 /* AppStorePlugin.swift */,
 				60A1D0000000000000000039 /* LiveActivityPlugin.swift */,
 				60A1D0000000000000000036 /* FriendLiveAttributes.swift */,
 				60A1D0000000000000000017 /* BroadcastShared.swift */,
@@ -381,6 +384,7 @@
 				60A1D0000000000000000016 /* WebAuthPlugin.swift in Sources */,
 				60A1D000000000000000001B /* ScreenBroadcastPlugin.swift in Sources */,
 				60A1D0000000000000000035 /* BackgroundCallPlugin.swift in Sources */,
+				60A1D00000000000000000A1 /* AppStorePlugin.swift in Sources */,
 				60A1D000000000000000003A /* LiveActivityPlugin.swift in Sources */,
 				60A1D0000000000000000037 /* FriendLiveAttributes.swift in Sources */,
 				60A1D0000000000000000018 /* BroadcastShared.swift in Sources */,
