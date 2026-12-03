@@ -29,9 +29,11 @@ concurrency:
 
 jobs:
   build:
-    # Apple only accepts uploads built with a current Xcode/SDK, so the newest
-    # macOS image and the newest stable Xcode on it.
-    runs-on: macos-26
+    # Apple only accepts uploads built with a current Xcode/SDK: setup-xcode
+    # below picks the newest stable one on the image. macos-15 carries Xcode 26
+    # too, and has far more machines than macos-26, whose queue gave up after
+    # 15 minutes without a runner (2026-12-03).
+    runs-on: macos-15
 
     env:
       TAG: ${{ inputs.tag }}
