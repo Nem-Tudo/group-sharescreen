@@ -7307,5 +7307,8 @@
   "appleStore.eula": "Termos da Apple (EULA)",
   "appleStore.partnerNote": "Pago pela sua conta da Apple. Depois do pagamento, o anúncio entra na fila de revisão.",
   "appleStore.cancelTitle": "Sua assinatura é cobrada pela Apple",
-  "appleStore.cancelBody": "Ela foi feita no app do iPhone, então só dá para cancelar ou trocar nos Ajustes do iPhone: toque no seu nome, depois em Assinaturas."
+  "appleStore.cancelBody": "Ela foi feita no app do iPhone, então só dá para cancelar ou trocar nos Ajustes do iPhone: toque no seu nome, depois em Assinaturas.",
+  "watch.watchRoom.iosScreenAudio": "Som da tela",
+  "watch.watchRoom.iosScreenAudioHint": "Quando você compartilhar a tela, quem assiste ouve também o som dos apps (vídeos, músicas, jogos). Sua voz continua indo pelo microfone.",
+  "watch.watchRoom.iosScreenAudioNextShare": "Vale a partir da próxima vez que você compartilhar a tela."
 }

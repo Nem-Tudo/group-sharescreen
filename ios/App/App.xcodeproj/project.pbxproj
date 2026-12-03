@@ -19,6 +19,7 @@
 		60A1D000000000000000001B /* ScreenBroadcastPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D000000000000000001A /* ScreenBroadcastPlugin.swift */; };
 		60A1D000000000000000001D /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D000000000000000001C /* SampleHandler.swift */; };
 		60A1D000000000000000001F /* ScreenSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D000000000000000001E /* ScreenSession.swift */; };
+		60A1D00000000000000000A3 /* ReplayAudioDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1D00000000000000000A2 /* ReplayAudioDevice.swift */; };
 		60A1D0000000000000000024 /* Broadcast.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 60A1D0000000000000000023 /* Broadcast.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		60A1D0000000000000000031 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 60A1D0000000000000000030 /* WebRTC */; };
 		60A1D0000000000000000033 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 60A1D0000000000000000032 /* WebRTC */; };
@@ -83,6 +84,7 @@
 		60A1D000000000000000001A /* ScreenBroadcastPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenBroadcastPlugin.swift; sourceTree = "<group>"; };
 		60A1D000000000000000001C /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
 		60A1D000000000000000001E /* ScreenSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSession.swift; sourceTree = "<group>"; };
+		60A1D00000000000000000A2 /* ReplayAudioDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplayAudioDevice.swift; sourceTree = "<group>"; };
 		60A1D0000000000000000020 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		60A1D0000000000000000021 /* Broadcast.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Broadcast.entitlements; sourceTree = "<group>"; };
 		60A1D0000000000000000023 /* Broadcast.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Broadcast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -150,6 +152,7 @@
 			children = (
 				60A1D000000000000000001C /* SampleHandler.swift */,
 				60A1D000000000000000001E /* ScreenSession.swift */,
+				60A1D00000000000000000A2 /* ReplayAudioDevice.swift */,
 				60A1D0000000000000000020 /* Info.plist */,
 				60A1D0000000000000000021 /* Broadcast.entitlements */,
 			);
@@ -368,6 +371,7 @@
 			files = (
 				60A1D000000000000000001D /* SampleHandler.swift in Sources */,
 				60A1D000000000000000001F /* ScreenSession.swift in Sources */,
+				60A1D00000000000000000A3 /* ReplayAudioDevice.swift in Sources */,
 				60A1D0000000000000000019 /* BroadcastShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

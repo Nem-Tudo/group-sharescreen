@@ -52,6 +52,24 @@ export const IOS_SCREEN_EVENTS = {
 } as const;
 
 /**
+ * The screen's sound: the extension sends what the phone's apps are playing
+ * (ReplayKit's app audio, ios/App/Broadcast/ReplayAudioDevice.swift) with the
+ * picture. Target: user. Off until the person turns its switch on in the
+ * room's "⋯" menu: it costs the phone more, and nobody has heard it yet.
+ */
+export const IOS_SCREEN_AUDIO_FEATURE = "ios-screen-audio";
+
+export const IOS_SCREEN_AUDIO_EVENTS = {
+  /** The switch turned on / off. */
+  on: "ios_screen_audio_on",
+  off: "ios_screen_audio_off",
+  /** A broadcast asked to start with sound. */
+  start: "ios_screen_audio_start",
+  /** A broadcast with sound reached the room. */
+  live: "ios_screen_audio_live",
+} as const;
+
+/**
  * "paused": the server stopped the broadcast for an ad (lib/broadcastAdGate.ts),
  * exactly as it does a computer's share. The popup comes up in this page —
  * see the apply() below — and the broadcast resumes when it is answered.
@@ -110,6 +128,63 @@ function noopSubscribe() {
 }
 
 /**
+ * Whether this build's extension can send sound: a build that has it lists
+ * the plugin's "screenAudio" method. An older build would ignore the request
+ * and share silently, so the switch is not offered there.
+ */
+export function isIOSScreenAudioSupported(): boolean {
+  if (!isIOSScreenBroadcastAvailable()) return false;
+  const headers = (Capacitor as unknown as {
+    PluginHeaders?: { name?: string; methods?: { name?: string }[] }[];
+  }).PluginHeaders;
+  return Boolean(headers?.some((h) => h?.name === "ScreenBroadcast" && h.methods?.some((m) => m?.name === "screenAudio")));
+}
+
+export function useIOSScreenAudioSupported(): boolean {
+  return useSyncExternalStore(noopSubscribe, isIOSScreenAudioSupported, () => false);
+}
+
+// The switch, kept in this browser. Off unless turned on.
+const SCREEN_AUDIO_KEY = "golive.iosScreenAudio";
+let screenAudioPref: boolean | null = null;
+const screenAudioListeners = new Set<() => void>();
+
+function readScreenAudio(): boolean {
+  if (screenAudioPref === null) {
+    try {
+      screenAudioPref = window.localStorage.getItem(SCREEN_AUDIO_KEY) === "1";
+    } catch {
+      screenAudioPref = false;
+    }
+  }
+  return screenAudioPref;
+}
+
+function subscribeScreenAudio(listener: () => void) {
+  screenAudioListeners.add(listener);
+  return () => screenAudioListeners.delete(listener);
+}
+
+/** Takes effect on the next share: a running broadcast keeps what it started with. */
+export function setIOSScreenAudio(on: boolean) {
+  screenAudioPref = on;
+  try {
+    window.localStorage.setItem(SCREEN_AUDIO_KEY, on ? "1" : "0");
+  } catch {
+    // Still on for this visit.
+  }
+  trackFeatureEvent(on ? IOS_SCREEN_AUDIO_EVENTS.on : IOS_SCREEN_AUDIO_EVENTS.off, { feature: IOS_SCREEN_AUDIO_FEATURE });
+  screenAudioListeners.forEach((listener) => listener());
+}
+
+export function useIOSScreenAudio(): boolean {
+  return useSyncExternalStore(subscribeScreenAudio, readScreenAudio, () => false);
+}
+
+/** Whether the broadcast running now was started with sound (for the "live" event). */
+let startedWithAudio = false;
+
+/**
  * isIOSScreenBroadcastAvailable as a hook: false on the server and in the
  * first client render, so the markup a page hydrates with never depends on it.
  */
@@ -128,7 +203,10 @@ function setSnapshot(next: Snapshot) {
   if (next.state === snapshot.state && next.message === snapshot.message) return;
   const wasLive = snapshot.state === "live";
   snapshot = next;
-  if (next.state === "live" && !wasLive) trackFeatureEvent(IOS_SCREEN_EVENTS.live, { feature: IOS_SCREEN_FEATURE });
+  if (next.state === "live" && !wasLive) {
+    trackFeatureEvent(IOS_SCREEN_EVENTS.live, { feature: IOS_SCREEN_FEATURE });
+    if (startedWithAudio) trackFeatureEvent(IOS_SCREEN_AUDIO_EVENTS.live, { feature: IOS_SCREEN_AUDIO_FEATURE });
+  }
   if (next.state === "error") trackFeatureEvent(IOS_SCREEN_EVENTS.fail, { feature: IOS_SCREEN_FEATURE });
   listeners.forEach((listener) => listener());
 }
@@ -244,9 +322,14 @@ export async function startIOSScreenBroadcast(
      * computer's share (lib/streamPreview.ts).
      */
     preview?: { groupId: string; channelId: string } | null;
+    /** Send the screen's sound too — the caller checks the experiment and the switch. */
+    audio?: boolean;
   } = {}
 ): Promise<void> {
   trackFeatureEvent(IOS_SCREEN_EVENTS.start, { feature: IOS_SCREEN_FEATURE });
+  const audio = Boolean(options.audio) && isIOSScreenAudioSupported();
+  startedWithAudio = audio;
+  if (audio) trackFeatureEvent(IOS_SCREEN_AUDIO_EVENTS.start, { feature: IOS_SCREEN_AUDIO_FEATURE });
   let companion: Awaited<ReturnType<typeof signalingClient.requestScreenCompanion>>;
   try {
     companion = await signalingClient.requestScreenCompanion(room);
@@ -273,6 +356,7 @@ export async function startIOSScreenBroadcast(
         }
       : null,
     version: BUILD_VERSION,
+    audio,
     createdAt: Date.now(),
   };
   try {

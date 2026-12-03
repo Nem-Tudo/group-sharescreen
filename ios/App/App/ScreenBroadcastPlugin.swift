@@ -22,6 +22,7 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "adGate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSelfPreview", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "screenAudio", returnType: CAPPluginReturnPromise),
     ]
 
     private var lastSent: (String, String?)?
@@ -114,6 +115,13 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
             payload["adGate"] = gate
         }
         return payload
+    }
+
+    /// Does nothing: its presence in the plugin's method list is how the site
+    /// knows this build's extension can send the screen's sound
+    /// (BroadcastConfig.audio, lib/iosScreenBroadcast.ts).
+    @objc func screenAudio(_ call: CAPPluginCall) {
+        call.resolve(["supported": true])
     }
 
     /// The ad gate popup's answer, for the extension to send on its own

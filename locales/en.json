@@ -7307,5 +7307,8 @@
   "appleStore.eula": "Apple's terms (EULA)",
   "appleStore.partnerNote": "Paid through your Apple account. Once paid, the ad goes into the review queue.",
   "appleStore.cancelTitle": "Your subscription is billed by Apple",
-  "appleStore.cancelBody": "It was bought in the iPhone app, so it can only be cancelled or changed in iPhone Settings: tap your name, then Subscriptions."
+  "appleStore.cancelBody": "It was bought in the iPhone app, so it can only be cancelled or changed in iPhone Settings: tap your name, then Subscriptions.",
+  "watch.watchRoom.iosScreenAudio": "Screen sound",
+  "watch.watchRoom.iosScreenAudioHint": "When you share your screen, viewers also hear your apps' sound (videos, music, games). Your voice still goes through the microphone.",
+  "watch.watchRoom.iosScreenAudioNextShare": "Takes effect the next time you share your screen."
 }

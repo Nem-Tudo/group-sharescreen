@@ -297,8 +297,12 @@ import {
 } from "@/lib/phoneCamera";
 import { trackFeatureEvent, useFeature } from "@/lib/features";
 import {
+  IOS_SCREEN_AUDIO_FEATURE,
   IOS_SCREEN_FEATURE,
   dismissIOSScreenError,
+  setIOSScreenAudio,
+  useIOSScreenAudio,
+  useIOSScreenAudioSupported,
   isIOSScreenActive,
   startIOSScreenBroadcast,
   stopIOSScreenBroadcast,
@@ -395,6 +399,7 @@ import {
   MdShare,
   MdMenu,
   MdVolumeUp,
+  MdVolumeOff,
   MdOutlineOndemandVideo,
   MdOutlineMap,
   MdPalette,
@@ -2148,6 +2153,15 @@ function WatchRoomView({
   const iosScreenOn = useFeature(IOS_SCREEN_FEATURE, { track: iosScreenAvailable }).enabled && iosScreenAvailable;
   const iosScreen = useIOSScreenBroadcast();
   const iosScreenActive = iosScreenOn && isIOSScreenActive(iosScreen.state);
+  // The screen's sound (ios-screen-audio): an app build whose extension can
+  // send it, the experiment, and the person's switch in the "⋯" menu, which
+  // is where the exposure counts.
+  const iosScreenAudioSupported = useIOSScreenAudioSupported();
+  const iosScreenAudioOn =
+    useFeature(IOS_SCREEN_AUDIO_FEATURE, { track: iosScreenOn && iosScreenAudioSupported }).enabled &&
+    iosScreenOn &&
+    iosScreenAudioSupported;
+  const iosScreenAudio = useIOSScreenAudio();
   const toggleIOSScreen = () => {
     // Being taken down: iOS has not let go of the capture yet, and a sheet
     // opened now would still show the old broadcast.
@@ -2157,6 +2171,7 @@ function WatchRoomView({
     if (iosScreen.state !== "pending" && iosScreenActive) void stopIOSScreenBroadcast();
     else
       void startIOSScreenBroadcast(handle, {
+        audio: iosScreenAudioOn && iosScreenAudio,
         // The rooms list's hover picture, which the extension sends itself
         // (see useStreamPreviewUploader below for a computer's share).
         preview:
@@ -7785,6 +7800,24 @@ function WatchRoomView({
     />
   ) : null;
 
+  // The iPhone's screen sound (see iosScreenAudioOn). Only ever on the phone
+  // app, so in the "⋯" menu: its screen button is a plain button, with no
+  // panel to hold a switch.
+  const iosScreenAudioToggle = iosScreenAudioOn ? (
+    <MenuToggleRow
+      label={translate("watch.watchRoom.iosScreenAudio")}
+      active={iosScreenAudio}
+      onToggle={() => {
+        if (!iosScreenAudio) markFeatureUsed(IOS_SCREEN_AUDIO_FEATURE);
+        setIOSScreenAudio(!iosScreenAudio);
+      }}
+      hint={translate(iosScreenActive ? "watch.watchRoom.iosScreenAudioNextShare" : "watch.watchRoom.iosScreenAudioHint")}
+      badge={<NewBadge id={IOS_SCREEN_AUDIO_FEATURE} />}
+      activeIcon={<MdVolumeUp className="h-4 w-4" />}
+      inactiveIcon={<MdVolumeOff className="h-4 w-4" />}
+    />
+  ) : null;
+
   const autoJoinToggle = (
     <MenuToggleRow
       label={translate("watch.watchRoom.joinBroadcastsAutomatically")}
@@ -8344,6 +8377,7 @@ function WatchRoomView({
         <div data-tour="noise" className="contents">{noiseSuppressionToggle}</div>
       )}
       {!isDesktopLayout && mediaSourcesToggle}
+      {iosScreenAudioToggle}
       {!settingsHub && (
         <>
           {autoJoinToggle}

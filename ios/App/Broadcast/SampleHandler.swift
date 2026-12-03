@@ -59,11 +59,18 @@ class SampleHandler: RPBroadcastSampleHandler {
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
-        // Video only. App and microphone audio arrive here too, but feeding
-        // them into WebRTC needs a custom audio device in this process — left
-        // for later; the screen goes out silent.
-        guard sampleBufferType == .video else { return }
-        session?.push(sampleBuffer)
+        switch sampleBufferType {
+        case .video:
+            session?.push(sampleBuffer)
+        case .audioApp:
+            // The sound the phone's apps are playing, when the site asked for
+            // it (ReplayAudioDevice); otherwise the session drops it.
+            session?.pushAudio(sampleBuffer)
+        default:
+            // The microphone: the person's voice already goes out from the
+            // app itself, and twice would be an echo.
+            break
+        }
     }
 
     /// Ended from outside — the red pill, Control Center. iOS ends this

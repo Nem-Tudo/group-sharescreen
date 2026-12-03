@@ -195,9 +195,12 @@ na Apple quando uma notificação se perde. A chave é criada em **App Store Con
 
 - **Compartilhar tela** passa pela extensão `Broadcast/`, não pela página (o
   WKWebView não tem `getDisplayMedia`). Está atrás do experiment
-  `ios-screen-share` (0%); sem ele, o botão cai na câmera como antes. Limites
-  da primeira versão: sem som da tela, até 8 espectadores ao mesmo tempo, imagem
-  limitada a 1280×720 e 24 fps (a extensão morre acima de ~50 MB de memória).
+  `ios-screen-share` (0%); sem ele, o botão cai na câmera como antes. Limites:
+  até 8 espectadores ao mesmo tempo, imagem limitada a 1280×720 e 24 fps (a
+  extensão morre acima de ~50 MB de memória). **Som da tela**: experiment
+  `ios-screen-audio` (0%) + o switch "Som da tela" no menu ⋯; a extensão manda o
+  som dos apps (`.audioApp`, nunca o microfone) por um audio device próprio do
+  WebRTC (`Broadcast/ReplayAudioDevice.swift`), no mesmo stream da imagem.
   Para testar: ligue o experiment para a sua conta no admin e instale pelo
   TestFlight — só dá para testar num iPhone de verdade.
 - **A transmissão da tela morre com o app.** A extensão é outro processo, e o

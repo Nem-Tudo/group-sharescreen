@@ -55,6 +55,9 @@ struct BroadcastConfig: Decodable {
     /// with that experiment on (the site's lib/streamPreview.ts) — else nil.
     let preview: Preview?
     let version: String?
+    /// Send the screen's sound too (the `ios-screen-audio` experiment, with
+    /// its switch on). Missing from older sites: no sound, as before.
+    let audio: Bool?
 
     struct Preview: Decodable {
         let url: String
@@ -142,6 +145,8 @@ final class ScreenSession: NSObject {
     private static let maxPixels = 1280 * 720
     private static let maxFps: Int32 = 24
     private static let maxBitrateBps = 2_500_000
+    /// The sound's ceiling: music, not a voice, so well above Opus's default.
+    private static let audioBitrateBps = 96_000
     /// Viewers served at once. Past this, later arrivals wait for a slot.
     private static let maxViewers = 8
     private static let connectTimeout: TimeInterval = 20
@@ -155,6 +160,9 @@ final class ScreenSession: NSObject {
     private let videoSource: RTCVideoSource
     private let videoTrack: RTCVideoTrack
     private let capturer: RTCVideoCapturer
+    /// The screen's sound (see ReplayAudioDevice) — nil unless config.audio.
+    private let audioDevice: ReplayAudioDevice?
+    private let audioTrack: RTCAudioTrack?
 
     private var urlSession: URLSession?
     private var socket: URLSessionWebSocketTask?
@@ -228,7 +236,28 @@ final class ScreenSession: NSObject {
         RTCInitializeSSL()
         let encoders = RTCDefaultVideoEncoderFactory()
         let decoders = RTCDefaultVideoDecoderFactory()
-        factory = RTCPeerConnectionFactory(encoderFactory: encoders, decoderFactory: decoders)
+        if config.audio == true {
+            // WebRTC "records" from ReplayKit's app audio instead of a mic.
+            // Its voice processing is turned off: echo cancellation, noise
+            // suppression and gain control are made for a voice, and they
+            // chew music and game sound up.
+            let device = ReplayAudioDevice()
+            let audioFactory = RTCPeerConnectionFactory(encoderFactory: encoders, decoderFactory: decoders, audioDevice: device)
+            let off = [
+                "googEchoCancellation": "false",
+                "googAutoGainControl": "false",
+                "googNoiseSuppression": "false",
+                "googHighpassFilter": "false",
+            ]
+            let source = audioFactory.audioSource(with: RTCMediaConstraints(mandatoryConstraints: off, optionalConstraints: nil))
+            audioDevice = device
+            audioTrack = audioFactory.audioTrack(with: source, trackId: "golive-ios-screen-audio")
+            factory = audioFactory
+        } else {
+            audioDevice = nil
+            audioTrack = nil
+            factory = RTCPeerConnectionFactory(encoderFactory: encoders, decoderFactory: decoders)
+        }
         videoSource = factory.videoSource(forScreenCast: true)
         videoTrack = factory.videoTrack(with: videoSource, trackId: "golive-ios-screen")
         capturer = RTCVideoCapturer(delegate: videoSource)
@@ -451,6 +480,13 @@ final class ScreenSession: NSObject {
                 self?.writeSelfPreview(of: pixelBuffer, orientation: imageOrientation)
             }
         }
+    }
+
+    /// ReplayKit's `.audioApp` buffer, on its thread. Silent while paused for
+    /// an ad, like the picture, and before the room is joined.
+    func pushAudio(_ sampleBuffer: CMSampleBuffer) {
+        guard let audioDevice, !stopped, !adPaused, live else { return }
+        audioDevice.push(sampleBuffer)
     }
 
     /// The frame as a small JPEG, `width` pixels wide at most, upright.
@@ -845,6 +881,18 @@ final class ScreenSession: NSObject {
                 encoding.maxFramerate = NSNumber(value: Self.maxFps)
             }
             sender.parameters = parameters
+        }
+        // Same stream id as the picture: the viewer's tile plays the one
+        // stream, sound included, as it does a computer's share with audio.
+        if let audioTrack {
+            let audioSender: RTCRtpSender? = pc.add(audioTrack, streamIds: ["golive-ios-screen"])
+            if let audioSender {
+                let parameters = audioSender.parameters
+                for encoding in parameters.encodings {
+                    encoding.maxBitrateBps = NSNumber(value: Self.audioBitrateBps)
+                }
+                audioSender.parameters = parameters
+            }
         }
 
         pc.offer(for: constraints) { [weak self] offer, _ in

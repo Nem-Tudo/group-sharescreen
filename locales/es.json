@@ -7308,5 +7308,8 @@
   "appleStore.eula": "Términos de Apple (EULA)",
   "appleStore.partnerNote": "Se paga con tu cuenta de Apple. Una vez pagado, el anuncio entra en la cola de revisión.",
   "appleStore.cancelTitle": "Tu suscripción la cobra Apple",
-  "appleStore.cancelBody": "Se compró en la app del iPhone, así que solo se puede cancelar o cambiar en los Ajustes del iPhone: toca tu nombre y luego Suscripciones."
+  "appleStore.cancelBody": "Se compró en la app del iPhone, así que solo se puede cancelar o cambiar en los Ajustes del iPhone: toca tu nombre y luego Suscripciones.",
+  "watch.watchRoom.iosScreenAudio": "Sonido de la pantalla",
+  "watch.watchRoom.iosScreenAudioHint": "Cuando compartas la pantalla, quienes miran también oyen el sonido de las apps (videos, música, juegos). Tu voz sigue yendo por el micrófono.",
+  "watch.watchRoom.iosScreenAudioNextShare": "Se aplica la próxima vez que compartas la pantalla."
 }
