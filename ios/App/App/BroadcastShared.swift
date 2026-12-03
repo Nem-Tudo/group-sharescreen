@@ -27,11 +27,42 @@ enum BroadcastShared {
     /// The popup's answer (JSON), left by the app for the extension to send.
     static let adGateReplyKey = "screenBroadcast.adGateReply"
 
+    /// The app's process id, written with the config. A broadcast lives only
+    /// as long as that process: the extension checks every second that it
+    /// still exists and ends the share the moment it does not — the app
+    /// swiped away, crashed or killed by iOS. Nothing else can tell those
+    /// apart from the app merely being suspended behind another app, which
+    /// is the normal way to share a screen.
+    static let hostPidKey = "screenBroadcast.hostPid"
+
+    /// The app asking for its own preview: the time (seconds since 1970) it
+    /// last said so, refreshed every second while the room shows it. Older
+    /// than selfPreviewStaleAfter reads as nobody looking, and the extension
+    /// stops making pictures nobody sees.
+    static let selfPreviewWantedKey = "screenBroadcast.selfPreviewWanted"
+    static let selfPreviewStaleAfter: TimeInterval = 3
+    /// The latest picture of the screen for that preview, a small JPEG in the
+    /// App Group's folder, replaced whole each time.
+    static var selfPreviewURL: URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+            .appendingPathComponent("screen-preview.jpg")
+    }
+
     static let stateChanged = "me.nemtudo.golive.broadcast.state"
     static let stopRequested = "me.nemtudo.golive.broadcast.stop"
     static let adGateReplied = "me.nemtudo.golive.broadcast.adGateReply"
+    static let selfPreviewUpdated = "me.nemtudo.golive.broadcast.selfPreview"
 
     static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
+
+    /// Ends whatever broadcast is running, and makes sure a system sheet still
+    /// open cannot start one: the config it would read is taken away first.
+    /// From the app only — "Parar", leaving the room, the app closing.
+    static func requestStop() {
+        defaults?.removeObject(forKey: configKey)
+        post(stopRequested)
+    }
 
     static func post(_ name: String) {
         CFNotificationCenterPostNotification(

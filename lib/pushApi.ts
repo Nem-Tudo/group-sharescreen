@@ -34,8 +34,7 @@ export type NotifyKind =
   | "profile-comment"
   | "friend-request"
   | "gift"
-  | "billing"
-  | "friend-live";
+  | "billing";
 
 /** One device this account receives notifications on. */
 export interface PushDevice {

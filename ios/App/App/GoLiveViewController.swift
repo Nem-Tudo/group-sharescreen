@@ -38,7 +38,6 @@ class GoLiveViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WebAuthPlugin())
         bridge?.registerPluginInstance(ScreenBroadcastPlugin())
         bridge?.registerPluginInstance(BackgroundCallPlugin())
-        bridge?.registerPluginInstance(LiveActivityPlugin())
     }
 
     override func viewDidLoad() {
@@ -73,7 +72,28 @@ class GoLiveViewController: CAPBridgeViewController {
         center.addObserver(self, selector: #selector(willResignActive), name: UIApplication.willResignActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(willEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(willTerminate), name: UIApplication.willTerminateNotification, object: nil)
         if let web = webView { InputAccessoryRemover.remove(from: web) }
+    }
+
+    /// The app is being closed while it still runs (swiped away from the app
+    /// switcher right after use, for one). The page is killed with it and
+    /// never sees a pagehide, so it is told here and gets a moment to say
+    /// "leave" on its socket (lib/signalingClient.ts) — the room drops this
+    /// person, and anything they shared, now instead of after the server's
+    /// departure hold. Bounded: iOS allows willTerminate a few seconds and
+    /// this takes well under one.
+    @objc private func willTerminate() {
+        guard let web = webView else { return }
+        var ran = false
+        web.evaluateJavaScript("window.dispatchEvent(new Event('golive-app-terminating'))") { _, _ in ran = true }
+        let deadline = Date().addingTimeInterval(0.6)
+        while !ran && Date() < deadline {
+            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.02))
+        }
+        // The socket's write goes out from WebKit's network process; a beat
+        // for it before this process (and that one with it) is gone.
+        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.15))
     }
 
     // A call in the room keeps going behind other apps: the "audio" background

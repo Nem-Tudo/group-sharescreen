@@ -302,8 +302,10 @@ import {
   isIOSScreenActive,
   startIOSScreenBroadcast,
   stopIOSScreenBroadcast,
+  stopIOSScreenBroadcastOnLeave,
   useIOSScreenBroadcast,
   useIOSScreenBroadcastAvailable,
+  useIOSScreenSelfPreview,
 } from "@/lib/iosScreenBroadcast";
 import { useIOSBackgroundCall } from "@/lib/iosBackgroundCall";
 import { STREAM_PREVIEW_FEATURE, useStreamPreviewUploader } from "@/lib/streamPreview";
@@ -2163,6 +2165,14 @@ function WatchRoomView({
             : null,
       });
   };
+  // Leaving this room — "Sair", walking to another room, the page going away —
+  // ends the iPhone's screen broadcast started from it, then and there. The
+  // server also ends it on a leave, but not while another device of the same
+  // person is still in the room, and a share must never carry on from a phone
+  // that has left the call.
+  useEffect(() => {
+    return () => stopIOSScreenBroadcastOnLeave();
+  }, [handle]);
 
   // Start minting a captcha token now rather than when the join fires. There
   // is real time between this page mounting and a join — resolving the
@@ -2507,6 +2517,9 @@ function WatchRoomView({
       localStorage.setItem("sharescreen:ownPreviewHidden", String(ownPreviewHidden));
     } catch {}
   }, [ownPreviewHidden]);
+  // The picture of the iPhone's screen going out, for this phone's own tile
+  // (IOSScreenSelfTile) — asked of the extension only while that tile is up.
+  const iosScreenPreview = useIOSScreenSelfPreview(iosScreenOn && iosScreen.state === "live" && !ownPreviewHidden);
   // room-declutter: the whole-screen shares whose preview was asked for
   // anyway ("Mostrar prévia" on WholeScreenSelfTile). Per share — the stream
   // itself is the key, so the next share starts back on the card.
@@ -4607,9 +4620,21 @@ function WatchRoomView({
   // from this list; visiblePeers — the people — leaves it out while its person
   // is here (see isAttachedScreenCompanion), so it is never listed, counted
   // or numbered "(2)".
+  //
+  // Except on the phone it comes from: the broadcast never sends to its own
+  // person's phone app (that phone would only be watching itself — see the
+  // extension's ScreenSession.isViewer), so a tile for it there could only
+  // ever say "Conectando…". IOSScreenSelfTile stands for it on that phone.
+  const onPhoneApp = mounted && isMobileApp();
   const tilePeers = useMemo(
-    () => state.peers.filter((p) => p.role !== "moderator" && !isObsPeer(p)),
-    [state.peers]
+    () =>
+      state.peers.filter(
+        (p) =>
+          p.role !== "moderator" &&
+          !isObsPeer(p) &&
+          !(onPhoneApp && p.screenOf && p.userId && p.userId === state.selfUserId)
+      ),
+    [state.peers, onPhoneApp, state.selfUserId]
   );
   // Experiment "connecting-peer-tile" (see lib/connectingTile): who is
   // transmitting with nothing of it arriving here, and not because we chose
@@ -6602,6 +6627,7 @@ function WatchRoomView({
         <IOSScreenSelfTile
           state={iosState}
           message={iosScreen.message}
+          preview={iosScreenPreview}
           fill={fill}
           onStop={() => void stopIOSScreenBroadcast()}
         />

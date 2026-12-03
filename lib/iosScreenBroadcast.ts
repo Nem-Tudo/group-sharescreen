@@ -26,7 +26,7 @@
 // a real device.
 
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { isIOSApp } from "./desktop";
 import { signalingClient } from "./signalingClient";
 import { getSignalingHttpBase, getSignalingWsUrl } from "./roomsApi";
@@ -85,7 +85,14 @@ interface ScreenBroadcastPlugin {
   getState(): Promise<StateEvent>;
   /** Hands the ad gate popup's answer to the extension, which sends it as its own. */
   adGate(options: { message: string }): Promise<void>;
+  /**
+   * The room shows this iPhone's own screen (on) or stops showing it. While
+   * on, "selfPreview" brings a fresh picture of it a few times a second.
+   * Missing on app builds older than the preview; the promise rejects there.
+   */
+  setSelfPreview(options: { on: boolean }): Promise<void>;
   addListener(event: "stateChange", listener: (event: StateEvent) => void): Promise<PluginListenerHandle>;
+  addListener(event: "selfPreview", listener: (event: { image?: string }) => void): Promise<PluginListenerHandle>;
 }
 
 const ScreenBroadcast = registerPlugin<ScreenBroadcastPlugin>("ScreenBroadcast");
@@ -305,6 +312,58 @@ export async function stopIOSScreenBroadcast(): Promise<void> {
   } catch {
     // Nothing running, or the extension already gone: the timeout ends it.
   }
+}
+
+/**
+ * Leaving the room ends the broadcast started from it — on this phone, at
+ * once, whatever the server decides (it keeps the screen up while another
+ * device of the same person is still in the room). Not counted as a press of
+ * "Parar". Safe to call when nothing runs.
+ */
+export function stopIOSScreenBroadcastOnLeave() {
+  if (!isIOSScreenBroadcastAvailable() || !isIOSScreenActive(snapshot.state)) return;
+  clearLocalTimer();
+  if (snapshot.state === "pending") {
+    setSnapshot({ state: "idle", message: null });
+  } else {
+    stoppingSince = Date.now();
+    setSnapshot({ state: "stopping", message: null });
+    localTimer = setTimeout(() => setSnapshot({ state: "idle", message: null }), STOPPING_MAX_MS);
+  }
+  void ScreenBroadcast.stop().catch(() => {});
+}
+
+/**
+ * A picture of this iPhone's screen while it is being shared, for the room's
+ * own tile — a few frames a second, made by the extension. null until the
+ * first one arrives, while `active` is false, and on an app build without it
+ * (the tile then says what is going on instead of showing it).
+ */
+export function useIOSScreenSelfPreview(active: boolean): string | null {
+  const [image, setImage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active || !isIOSScreenBroadcastAvailable()) return;
+    let disposed = false;
+    let handle: PluginListenerHandle | null = null;
+    void ScreenBroadcast.addListener("selfPreview", (event) => {
+      if (!disposed && typeof event.image === "string" && event.image.startsWith("data:image/jpeg;base64,")) {
+        setImage(event.image);
+      }
+    })
+      .then((h) => {
+        if (disposed) void h.remove();
+        else handle = h;
+      })
+      .catch(() => {});
+    void ScreenBroadcast.setSelfPreview({ on: true }).catch(() => {});
+    return () => {
+      disposed = true;
+      void handle?.remove();
+      void ScreenBroadcast.setSelfPreview({ on: false }).catch(() => {});
+      setImage(null);
+    };
+  }, [active]);
+  return active ? image : null;
 }
 
 /** Forgets an error once it has been read (the ✕ on the notice). */

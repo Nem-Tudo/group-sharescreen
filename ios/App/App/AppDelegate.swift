@@ -7,10 +7,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // From launch, not from the page: iOS wakes the app in the background
-        // to hand over a live card's token, with no page loaded to ask for it.
-        LiveActivityRegistrar.shared.start()
+        // The "fulano está ao vivo" cards were removed; this takes down any
+        // still on the phone and forgets the tokens that brought them.
+        LiveActivityCleanup.run()
         return true
+    }
+
+    // The app is being closed (swiped away, or iOS ending it while it still
+    // runs): the screen broadcast, a separate process, must not outlive it.
+    // The extension also checks on its own that this process still exists
+    // (see SampleHandler's watchdog), which covers the kills nobody announces;
+    // this is the faster path when there is time to say it.
+    func applicationWillTerminate(_ application: UIApplication) {
+        BroadcastShared.requestStop()
     }
 
     func application(_ application: UIApplication,

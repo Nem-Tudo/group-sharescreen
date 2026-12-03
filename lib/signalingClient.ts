@@ -1528,6 +1528,14 @@ class SignalingClient {
       window.addEventListener("pagehide", (event) => {
         if (!event.persisted && this.state.room) this.rawSend({ type: "leave" });
       });
+      // The iPhone app being closed (ios/App/App/GoLiveViewController.swift
+      // raises this from applicationWillTerminate). A page whose process is
+      // killed never gets a pagehide, so without this the room kept the
+      // person — and whatever they were sharing, frozen — for the server's
+      // whole departure hold.
+      window.addEventListener("golive-app-terminating", () => {
+        if (this.state.room) this.rawSend({ type: "leave" });
+      });
     }
     // A stored account token takes over identity entirely — page.tsx
     // resolves it to the account's display name (via accountApi.fetchMe)

@@ -7,9 +7,11 @@ import Capacitor
 ///
 /// The share itself runs in the Broadcast extension (ios/App/Broadcast), a
 /// separate process iOS starts once the person confirms the system's
-/// broadcast sheet. This plugin only does the three things the page cannot:
-/// leaves the extension its instructions in the App Group, opens that sheet,
-/// and relays the extension's state back to the page as "stateChange" events.
+/// broadcast sheet. This plugin only does what the page cannot: leaves the
+/// extension its instructions in the App Group (with this process's id — the
+/// broadcast ends when this process does), opens that sheet, relays the
+/// extension's state back to the page as "stateChange" events, and passes on
+/// the pictures of the screen the room's own tile shows ("selfPreview").
 @objc(ScreenBroadcastPlugin)
 public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ScreenBroadcastPlugin"
@@ -19,12 +21,19 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "adGate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setSelfPreview", returnType: CAPPluginReturnPromise),
     ]
 
     private var lastSent: (String, String?)?
     /// While a broadcast runs: catches the one ending the extension cannot
     /// announce — iOS killing it outright — by watching its heartbeat go stale.
     private var staleTimer: Timer?
+
+    /// The room is showing this iPhone's own screen (see setSelfPreview).
+    private var selfPreviewOn = false
+    private var selfPreviewTimer: Timer?
+    private let selfPreviewReadQueue = DispatchQueue(label: "me.nemtudo.golive.selfPreview.read", qos: .userInitiated)
+    private var selfPreviewReading = false
 
     override public func load() {
         let observer = Unmanaged.passUnretained(self).toOpaque()
@@ -40,6 +49,28 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
             nil,
             .deliverImmediately
         )
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            observer,
+            { _, observer, _, _, _ in
+                guard let observer else { return }
+                let plugin = Unmanaged<ScreenBroadcastPlugin>.fromOpaque(observer).takeUnretainedValue()
+                DispatchQueue.main.async { plugin.relaySelfPreview() }
+            },
+            BroadcastShared.selfPreviewUpdated as CFString,
+            nil,
+            .deliverImmediately
+        )
+        // Off screen the "wanted" mark is not renewed, so the extension stops
+        // making pictures nobody sees; back on screen it is renewed at once
+        // rather than at the timer's next tick.
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.markSelfPreviewWanted()
+        }
         // A suspended app hears none of the above. Coming back to it is the
         // moment the page has to catch up — above all with an ad pause, whose
         // popup is waiting for exactly this.
@@ -97,6 +128,56 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
+    /// The room shows (on: true) or stops showing this iPhone's own screen.
+    /// While on, the extension is told every second that somebody is looking
+    /// and leaves a fresh picture in the App Group a few times a second; each
+    /// one is handed to the page as a "selfPreview" event.
+    @objc func setSelfPreview(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            self.selfPreviewOn = on
+            self.selfPreviewTimer?.invalidate()
+            self.selfPreviewTimer = nil
+            if on {
+                self.markSelfPreviewWanted()
+                self.selfPreviewTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                    self?.markSelfPreviewWanted()
+                }
+                self.relaySelfPreview()
+            } else {
+                BroadcastShared.defaults?.removeObject(forKey: BroadcastShared.selfPreviewWantedKey)
+            }
+            call.resolve()
+        }
+    }
+
+    private func markSelfPreviewWanted() {
+        guard selfPreviewOn, UIApplication.shared.applicationState == .active else { return }
+        BroadcastShared.defaults?.set(Date().timeIntervalSince1970, forKey: BroadcastShared.selfPreviewWantedKey)
+    }
+
+    /// Reads the extension's latest picture off the main thread and passes it
+    /// on — unless it is old (left over from a moment ago) or one is already
+    /// on its way.
+    private func relaySelfPreview() {
+        guard selfPreviewOn, !selfPreviewReading, let url = BroadcastShared.selfPreviewURL else { return }
+        selfPreviewReading = true
+        selfPreviewReadQueue.async { [weak self] in
+            var image: String?
+            if let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
+               Date().timeIntervalSince(modified) < BroadcastShared.selfPreviewStaleAfter,
+               let data = try? Data(contentsOf: url), !data.isEmpty {
+                image = "data:image/jpeg;base64," + data.base64EncodedString()
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.selfPreviewReading = false
+                guard self.selfPreviewOn, let image else { return }
+                self.notifyListeners("selfPreview", data: ["image": image])
+            }
+        }
+    }
+
     @objc func getState(_ call: CAPPluginCall) {
         let (state, message) = BroadcastShared.readState()
         call.resolve(Self.payload(state, message))
@@ -109,6 +190,9 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         defaults.set(config, forKey: BroadcastShared.configKey)
+        // Which process the broadcast belongs to: it ends the moment this one
+        // no longer exists (see the extension's SampleHandler).
+        defaults.set(Int(ProcessInfo.processInfo.processIdentifier), forKey: BroadcastShared.hostPidKey)
         // A previous share's error must not be what the page reads next.
         if BroadcastShared.readState().state == "error" { BroadcastShared.writeState("idle") }
 
@@ -138,8 +222,10 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Ends a running broadcast — and one about to start: with the config
+    /// gone, a system sheet still open has nothing to start into.
     @objc func stop(_ call: CAPPluginCall) {
-        BroadcastShared.post(BroadcastShared.stopRequested)
+        BroadcastShared.requestStop()
         call.resolve()
     }
 

@@ -2017,23 +2017,55 @@ export function StoppedPeerTile({
 }
 
 // This iPhone's own screen, while its broadcast extension sends it (see
-// lib/iosScreenBroadcast.ts). Not a picture of it: the screen *is* this app
-// while you look at the room, and a mirror of it inside itself would be a
-// hall of mirrors that costs an encoder for nothing. What a computer's own
-// preview tells you — that it is going out, and how to stop it — is said here.
+// lib/iosScreenBroadcast.ts). Once it is out, the picture itself: a few
+// still frames a second the extension leaves for the app (no encoder, no
+// connection), with "Parar" over it — the same thing a computer's own
+// preview shows. Before that, and on an app build that does not make the
+// pictures, what is going on is said instead.
 export function IOSScreenSelfTile({
   state,
   message,
+  preview = null,
   fill = false,
   onStop,
 }: {
   state: "pending" | "connecting" | "live" | "paused" | "stopping";
   /** The extension's own words, for "paused" (the ad pause). */
   message?: string | null;
+  /** The latest picture of the screen (a data: URL), while live. */
+  preview?: string | null;
   fill?: boolean;
   onStop: () => void;
 }) {
   const t = useT();
+  if (state === "live" && preview) {
+    return (
+      <div
+        className={`relative w-full overflow-hidden rounded-xl border border-white/10 bg-black ${
+          fill ? "h-full" : "aspect-video"
+        }`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL from the app, replaced a few times a second */}
+        <img
+          src={preview}
+          alt={t("videoTile.iosScreenSharing")}
+          draggable={false}
+          className="h-full w-full select-none object-contain"
+        />
+        <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white">
+          <span className="h-2 w-2 rounded-full bg-red-500" aria-hidden />
+          {t("videoTile.iosScreenPreviewLabel")}
+        </span>
+        <button
+          type="button"
+          onClick={onStop}
+          className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-red-500/90 px-3 py-1.5 text-sm font-medium text-white shadow transition hover:bg-red-500"
+        >
+          {t("videoTile.iosScreenStop")}
+        </button>
+      </div>
+    );
+  }
   return (
     <PlaceholderTile fill={fill}>
       {state === "pending" || state === "connecting" || state === "stopping" ? (

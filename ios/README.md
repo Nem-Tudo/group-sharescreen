@@ -14,11 +14,10 @@ vêm de lá. O que é nativo está em `App/App/`:
 | `AppDelegate.swift` | Repassa o token do APNs para o `@capacitor/push-notifications`. |
 | `ScreenBroadcastPlugin.swift` | "Compartilhar tela": deixa as instruções para a extensão no App Group, abre a janela "Iniciar transmissão" do iOS e repassa o estado da extensão para o site (`lib/iosScreenBroadcast.ts`). |
 | `BackgroundCallPlugin.swift` | Voz em segundo plano: registra a sala como uma chamada no CallKit enquanto a pessoa está nela (`lib/iosBackgroundCall.ts`). |
-| `LiveActivityPlugin.swift` | Card "fulano está ao vivo": entrega ao servidor o token de push-to-start do aparelho e o token de cada card aberto (`LiveActivityRegistrar`, iniciado no `AppDelegate`). O login vem do site (`lib/iosLiveActivities.ts`). |
-| `FriendLiveAttributes.swift` | Os dados do card; compilado no app e em `Widgets/`. O nome do tipo e dos campos tem que bater com o `friendLive.ts` da API. |
-| `../Widgets/` | Extensão de widget (`me.nemtudo.golive.widgets`, iOS 16.2+) que desenha o card na Dynamic Island e na tela bloqueada. |
+| `LiveActivityPlugin.swift` | Só a limpeza do card "fulano está ao vivo", que foi removido (dez/2026): ao abrir, o app encerra algum card que ainda esteja no celular e apaga os tokens guardados (`LiveActivityCleanup`, chamado no `AppDelegate`). |
+| `FriendLiveAttributes.swift` + `../Widgets/` | Restos do card removido, parados: nada mais inicia um card. Ficaram porque tirar um target do `project.pbxproj` editado à mão é mais arriscado do que deixá-lo quieto. |
 | `BroadcastShared.swift` | Chaves do App Group e notificações que o app e a extensão usam; compilado nos dois. |
-| `../Broadcast/` | A extensão ReplayKit (Broadcast Upload Extension, `me.nemtudo.golive.broadcast`): entra na sala como outro aparelho da pessoa e envia a tela inteira com WebRTC nativo (pacote `stasel/WebRTC`). Veja `ScreenSession.swift`. |
+| `../Broadcast/` | A extensão ReplayKit (Broadcast Upload Extension, `me.nemtudo.golive.broadcast`): entra na sala como outro aparelho da pessoa e envia a tela inteira com WebRTC nativo (pacote `stasel/WebRTC`). Veja `ScreenSession.swift`. **Nunca sobrevive ao app**: veja "A transmissão da tela morre com o app" abaixo. |
 | `Info.plist` + `*.lproj/InfoPlist.strings` | Textos de permissão (câmera, microfone, fotos) em pt/en/es, esquema `golive://`, áudio em segundo plano, `ITSAppUsesNonExemptEncryption = false`. |
 | `App.entitlements` | Push (`production`) e Sign in with Apple. |
 | `PrivacyInfo.xcprivacy` | O manifesto de privacidade que a Apple exige. |
@@ -158,6 +157,25 @@ desligados, sem quebrar nada.
   limitada a 1280×720 e 24 fps (a extensão morre acima de ~50 MB de memória).
   Para testar: ligue o experiment para a sua conta no admin e instale pelo
   TestFlight — só dá para testar num iPhone de verdade.
+- **A transmissão da tela morre com o app.** A extensão é outro processo, e o
+  iOS deixa ela rodando depois que o app é fechado — com a pessoa já fora da
+  sala. Isso não pode acontecer, então são quatro travas: o app pede para parar
+  ao fechar (`applicationWillTerminate` e `sceneDidDisconnect` →
+  `BroadcastShared.requestStop`); sair da sala no app para a transmissão
+  (`stopIOSScreenBroadcastOnLeave`), mesmo com outro aparelho da pessoa na sala;
+  a extensão confere a cada meio segundo se o processo do app ainda existe
+  (`kill(pid, 0)` com o PID que o app deixou junto da configuração) e encerra
+  na hora se não existir; e, ao encerrar, ela avisa a sala ("leave") antes de
+  fechar a conexão, e o servidor não segura a saída de uma transmissão de
+  iPhone (`shouldHoldDeparture`). O app só suspenso atrás de outro app (o uso
+  normal) continua vivo e não encerra nada. Se o iOS matar o app suspenso para
+  liberar memória, a transmissão acaba junto — de propósito.
+- **Prévia da própria tela**: com a transmissão no ar, o quadro do próprio
+  iPhone na sala mostra a tela de verdade — umas 3 fotos por segundo que a
+  extensão deixa no App Group só enquanto o app está na frente pedindo
+  (`setSelfPreview`), sem codificador nem conexão a mais. O quadro
+  "Conectando à transmissão…" da própria extensão não aparece mais no celular
+  de onde ela sai (ela nunca manda vídeo para ele).
 - **Segundo plano**: com o experiment `ios-background-call` (0%), estar numa
   sala registra uma chamada no sistema (CallKit, `BackgroundCallPlugin.swift`):
   o iOS mantém o app vivo atrás de outros apps e na tela bloqueada, com

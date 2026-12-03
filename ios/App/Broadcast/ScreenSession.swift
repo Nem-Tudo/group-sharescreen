@@ -124,6 +124,11 @@ enum Strings {
              "You moved to another room. Tap Share screen again to show your screen there.",
              "Cambiaste de sala. Toca Compartir pantalla de nuevo para mostrarla en la sala nueva.")
     }
+    static var appClosed: String {
+        pick("O Go Live foi fechado, então a transmissão da tela foi encerrada.",
+             "Go Live was closed, so the screen share ended.",
+             "Go Live se cerró, así que se terminó de compartir la pantalla.")
+    }
 }
 
 final class ScreenSession: NSObject {
@@ -180,6 +185,9 @@ final class ScreenSession: NSObject {
     /// In the room and announced as sharing — when a preview picture is
     /// worth sending. Same cross-thread rule as adPaused.
     private var live = false
+    /// Set the moment this session is told to end, from whichever thread:
+    /// not one more frame goes out after it. Same cross-thread rule.
+    private var stopped = false
 
     // The hover picture (see BroadcastConfig.preview): one small JPEG every
     // so often, made off the frame path on a queue of its own.
@@ -187,11 +195,32 @@ final class ScreenSession: NSObject {
     private static let previewEveryNs: Int64 = 15_000_000_000
     private static let previewRetryNs: Int64 = 4_000_000_000
     private let previewQueue = DispatchQueue(label: "me.nemtudo.golive.broadcast.preview", qos: .utility)
-    private lazy var previewContext = CIContext()
+    /// Shared by both pictures; a CIContext may be used from several threads.
+    private let previewContext = CIContext(options: [.cacheIntermediates: false])
     private var previewDueNs: Int64 = 0
     private var previewBusy = false
     private var previewUploaded = false
     private var observingAdGateReplies = false
+
+    // The app's own preview of this screen, for the room's self tile (see
+    // BroadcastShared.selfPreviewWantedKey): a few small JPEGs a second, and
+    // only while the app says it is showing them. Its own queue: the hover
+    // picture's waits on the network.
+    private static let selfPreviewWidth: CGFloat = 480
+    private static let selfPreviewEveryNs: Int64 = 300_000_000
+    private let selfPreviewQueue = DispatchQueue(label: "me.nemtudo.golive.broadcast.selfPreview", qos: .utility)
+    private var selfPreviewWanted = false
+    private var selfPreviewCheckedNs: Int64 = 0
+    private var selfPreviewDueNs: Int64 = 0
+    private var selfPreviewBusy = false
+
+    // Who is waiting for the room to have been told this broadcast is over
+    // (see whenLeft). Touched from the socket's callback thread as well as
+    // the session queue, which can be busy for seconds closing connections —
+    // hence a lock of its own rather than the queue.
+    private let leftLock = NSLock()
+    private var leftDone = false
+    private var leftWaiters: [() -> Void] = []
 
     init(config: BroadcastConfig, onEnd: @escaping (String) -> Void) {
         self.config = config
@@ -248,11 +277,18 @@ final class ScreenSession: NSObject {
         send(reply)
     }
 
-    /// Returns at once. Closing every viewer's connection can take seconds
-    /// (WebRTC closes them one by one), and the caller is iOS waiting to call
-    /// the broadcast over — the system sheet spun until it was. The block
-    /// keeps this object alive until the teardown is done.
-    func stop() {
+    /// Ends the session. Frames stop at once; `then` (on any thread) runs once
+    /// the room has been told this screen is gone — at most about a second
+    /// later — which is what the caller waits for before ending the broadcast
+    /// itself: iOS ends this process soon after, and a "leave" still unsent
+    /// then left the last frame frozen on everyone's screen.
+    ///
+    /// Closing every viewer's connection can take seconds (WebRTC closes them
+    /// one by one); that part is not waited for. The queued block keeps this
+    /// object alive until it is done.
+    func stop(then done: (() -> Void)? = nil) {
+        stopped = true
+        if let done { whenLeft(done) }
         queue.async {
             guard !self.ended else { return }
             self.ended = true
@@ -263,18 +299,68 @@ final class ScreenSession: NSObject {
     private func fail(_ message: String) {
         guard !ended else { return }
         ended = true
+        stopped = true
         teardown()
         BroadcastShared.writeState("error", message: message)
         let onEnd = self.onEnd
         DispatchQueue.main.async { onEnd(message) }
     }
 
+    /// Runs `done` once the room has been told (see stop), at once if it
+    /// already has been.
+    private func whenLeft(_ done: @escaping () -> Void) {
+        leftLock.lock()
+        if leftDone {
+            leftLock.unlock()
+            done()
+            return
+        }
+        leftWaiters.append(done)
+        leftLock.unlock()
+    }
+
+    private func finishLeaving() {
+        leftLock.lock()
+        if leftDone {
+            leftLock.unlock()
+            return
+        }
+        leftDone = true
+        let waiters = leftWaiters
+        leftWaiters = []
+        leftLock.unlock()
+        waiters.forEach { $0() }
+    }
+
     private func teardown() {
-        // Said before the socket goes, so the room drops this screen at once
-        // rather than after the server's hold on a vanished connection.
-        if joined { send(["type": "leave"]) }
+        stopped = true
         live = false
+        // First, before anything slow: the room is told this screen is over,
+        // and only then is the socket closed. Sent and closed in one go, the
+        // close could overtake the "leave" — and then the room kept the
+        // frozen screen up until the server gave up on the connection.
+        let socket = self.socket
+        let urlSession = self.urlSession
+        self.socket = nil
+        self.urlSession = nil
+        let close = {
+            socket?.cancel(with: .normalClosure, reason: nil)
+            urlSession?.invalidateAndCancel()
+            self.finishLeaving()
+        }
+        if joined, let socket,
+           let data = try? JSONSerialization.data(withJSONObject: ["type": "leave"]),
+           let text = String(data: data, encoding: .utf8) {
+            socket.send(.string(text)) { _ in close() }
+            // A send that never completes (a socket already half dead) must
+            // not hold the end of the broadcast hostage.
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 1, execute: close)
+        } else {
+            close()
+        }
+        joined = false
         removePreview()
+        removeSelfPreview()
         heartbeat?.cancel()
         heartbeat = nil
         if observingAdGateReplies {
@@ -288,10 +374,6 @@ final class ScreenSession: NSObject {
         }
         BroadcastShared.defaults?.removeObject(forKey: BroadcastShared.adGateKey)
         for id in Array(connections.keys) { closeConnection(id) }
-        socket?.cancel(with: .normalClosure, reason: nil)
-        socket = nil
-        urlSession?.invalidateAndCancel()
-        urlSession = nil
     }
 
     private func startHeartbeat() {
@@ -323,7 +405,7 @@ final class ScreenSession: NSObject {
     }
 
     func push(_ sampleBuffer: CMSampleBuffer) {
-        if adPaused { return }
+        if stopped || adPaused { return }
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         fitOutputFormat(width: CVPixelBufferGetWidth(pixelBuffer), height: CVPixelBufferGetHeight(pixelBuffer))
         let seconds = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
@@ -355,19 +437,56 @@ final class ScreenSession: NSObject {
                 self?.uploadPreview(of: pixelBuffer, orientation: imageOrientation, at: timeNs)
             }
         }
+
+        // Asked about once a second, not per frame: a read of the App Group.
+        if timeNs - selfPreviewCheckedNs >= 1_000_000_000 {
+            selfPreviewCheckedNs = timeNs
+            let askedAt = BroadcastShared.defaults?.double(forKey: BroadcastShared.selfPreviewWantedKey) ?? 0
+            selfPreviewWanted = Date().timeIntervalSince1970 - askedAt < BroadcastShared.selfPreviewStaleAfter
+        }
+        if selfPreviewWanted, live, !selfPreviewBusy, timeNs >= selfPreviewDueNs {
+            selfPreviewBusy = true
+            selfPreviewDueNs = timeNs + Self.selfPreviewEveryNs
+            selfPreviewQueue.async { [weak self] in
+                self?.writeSelfPreview(of: pixelBuffer, orientation: imageOrientation)
+            }
+        }
+    }
+
+    /// The frame as a small JPEG, `width` pixels wide at most, upright.
+    private func jpeg(of pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, width: CGFloat, quality: Double) -> Data? {
+        var image = CIImage(cvPixelBuffer: pixelBuffer).oriented(orientation)
+        let scale = width / max(image.extent.width, 1)
+        if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
+        return previewContext.jpegRepresentation(
+            of: image,
+            colorSpace: CGColorSpaceCreateDeviceRGB(),
+            options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): quality]
+        )
+    }
+
+    /// Replaces the self preview's picture and tells the app it changed.
+    private func writeSelfPreview(of pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation) {
+        defer { selfPreviewBusy = false }
+        guard !stopped, let url = BroadcastShared.selfPreviewURL,
+              let jpeg = jpeg(of: pixelBuffer, orientation: orientation, width: Self.selfPreviewWidth, quality: 0.55) else { return }
+        guard (try? jpeg.write(to: url, options: .atomic)) != nil, !stopped else { return }
+        BroadcastShared.post(BroadcastShared.selfPreviewUpdated)
+    }
+
+    /// The last picture goes with the broadcast, so the next one never opens
+    /// on a frame of this one.
+    private func removeSelfPreview() {
+        selfPreviewQueue.async {
+            guard let url = BroadcastShared.selfPreviewURL else { return }
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     private func uploadPreview(of pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, at timeNs: Int64) {
         defer { previewBusy = false }
-        guard let preview = config.preview, let url = URL(string: preview.url) else { return }
-        var image = CIImage(cvPixelBuffer: pixelBuffer).oriented(orientation)
-        let scale = Self.previewWidth / max(image.extent.width, 1)
-        if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
-        guard let jpeg = previewContext.jpegRepresentation(
-            of: image,
-            colorSpace: CGColorSpaceCreateDeviceRGB(),
-            options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.6]
-        ) else { return }
+        guard let preview = config.preview, let url = URL(string: preview.url),
+              let jpeg = jpeg(of: pixelBuffer, orientation: orientation, width: Self.previewWidth, quality: 0.6) else { return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
