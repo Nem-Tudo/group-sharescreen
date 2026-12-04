@@ -460,7 +460,10 @@ export const SHARE_RESOLUTION_OPTIONS: {
   { value: "576p", label: "576p" },
   { value: "720p", label: "720p" },
   { value: "1080p", get label() { return translate("useRoomMedia.fullHd1080p"); } },
-  { value: "1440p", label: "2K (1440p)", feature: "quality_2160p" },
+  // Its own key since the `share-2k-free` experiment (lib/share2kFree.ts),
+  // which grants 2K and not 4K. Every plan carries both keys (the API gives a
+  // tier all of its rung's features), so for a subscriber nothing changed.
+  { value: "1440p", label: "2K (1440p)", feature: "quality_1440p" },
   { value: "2160p", label: "4K (2160p)", feature: "quality_2160p" },
 ];
 
@@ -470,9 +473,7 @@ export const SHARE_FPS_OPTIONS: { value: ShareFps; label: string; feature?: Feat
   { value: 30, label: "30 fps" },
   { value: 60, label: "60 fps" },
   { value: 120, label: "120 fps", feature: "fps_120" },
-  // Gated by the same key as 120 rather than a new one, matching what the
-  // resolution list above already does with quality_2160p for both 1440p and
-  // 2160p: these keys name a *rung on the ladder*, not a literal ceiling, and
+  // Gated by the same key as 120 rather than a new one: these keys name a *rung on the ladder*, not a literal ceiling, and
   // both of these are the same rung — anyone who may send 120 may send 240.
   // A separate fps_240 would buy nothing today and would need a second line
   // on /pro saying almost the same thing. It is worth adding the day a plan

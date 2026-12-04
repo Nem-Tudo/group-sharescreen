@@ -77,7 +77,9 @@ import {
   SHARE_FPS_OPTIONS,
   SHARE_BITRATE_OPTIONS,
   SHARE_PROFILE_OPTIONS,
+  type ShareResolution,
 } from "@/lib/useRoomMedia";
+import { SHARE_2K_FREE_FEATURE, isFree2k, trackFree2k, withFree2k } from "@/lib/share2kFree";
 import { trackEvent } from "@/lib/analytics";
 import { copyText } from "@/lib/clipboard";
 import { createObsSecurityToken } from "@/lib/obsToken";
@@ -724,6 +726,7 @@ function QualityControls({
   shareBitrate,
   setShareBitrate,
   features,
+  share2kFree,
   isSharing,
   meshCapacity,
 }: Pick<
@@ -746,8 +749,15 @@ function QualityControls({
   | "setShareBitrate"
   | "isSharing"
   | "meshCapacity"
-> & { features: readonly string[] }) {
+> & { features: readonly string[]; share2kFree: boolean }) {
   const t = useT();
+  // The exposure of `share-2k-free` (lib/share2kFree.ts): the resolution
+  // picker, where 2K is locked or not, is where the experiment shows.
+  useFeature(SHARE_2K_FREE_FEATURE, { track: true });
+  const pickResolution = (value: ShareResolution) => {
+    if (value === "1440p" && value !== shareResolution && share2kFree) trackFree2k("pick");
+    setShareResolution(value);
+  };
   return (
     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
       <div className="flex flex-col gap-3">
@@ -885,7 +895,7 @@ function QualityControls({
           value={shareResolution}
           options={SHARE_RESOLUTION_OPTIONS}
           features={features}
-          onChange={setShareResolution}
+          onChange={pickResolution}
         />
 
         <QualitySelect
@@ -1092,7 +1102,7 @@ function ShareControls({
     | "setShareBitrate"
     | "isSharing"
     | "meshCapacity"
-  > & { hasAccount: boolean; features: readonly string[] };
+  > & { hasAccount: boolean; features: readonly string[]; share2kFree: boolean };
   onOpenShortcutQuick?: (action: ShortcutAction) => void;
   quickShortcutAction?: ShortcutAction | null;
   onCloseShortcutQuick?: () => void;
@@ -4058,9 +4068,30 @@ function WatchRoomView({
   // account", which is what makes this keep working as perks are added: a
   // future paid option needs nothing here, because the option already knows
   // which feature it needs and this only asks whether that feature is held.
+  //
+  // 2K without a plan (lib/share2kFree.ts) counts as held, and the check waits
+  // for that experiment's answer too, or a stored 2K would be demoted in the
+  // moment before it arrives.
+  const share2kFeature = useFeature(SHARE_2K_FREE_FEATURE, { track: false });
+  const shareFeatures = useMemo(
+    () => withFree2k(account?.features ?? GUEST_FEATURES, share2kFeature.enabled),
+    [account?.features, share2kFeature.enabled]
+  );
+  const share2kFree = isFree2k(account?.features ?? GUEST_FEATURES, share2kFeature.enabled);
+  // Counted once per share, when one starts at 2K that only the experiment allowed.
+  const share2kCountedRef = useRef(false);
   useEffect(() => {
-    if (!mounted || resolvingAccount) return;
-    const features = account?.features ?? GUEST_FEATURES;
+    if (!isSharing) {
+      share2kCountedRef.current = false;
+      return;
+    }
+    if (share2kCountedRef.current || !share2kFree || shareResolution !== "1440p") return;
+    share2kCountedRef.current = true;
+    trackFree2k("share");
+  }, [isSharing, share2kFree, shareResolution]);
+  useEffect(() => {
+    if (!mounted || resolvingAccount || !share2kFeature.ready) return;
+    const features = shareFeatures;
     const resolution = SHARE_RESOLUTION_OPTIONS.find((o) => o.value === shareResolution);
     if (!hasFeature(resolution?.feature, features)) setShareResolution("1080p");
     const fps = SHARE_FPS_OPTIONS.find((o) => o.value === shareFps);
@@ -4068,7 +4099,7 @@ function WatchRoomView({
     const bitrate = SHARE_BITRATE_OPTIONS.find((o) => o.value === shareBitrate);
     if (!hasFeature(bitrate?.feature, features)) setShareBitrate("high");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, resolvingAccount, account, shareResolution, shareFps, shareBitrate]);
+  }, [mounted, resolvingAccount, account, shareFeatures, share2kFeature.ready, shareResolution, shareFps, shareBitrate]);
 
   // A permission can be turned off while someone is already using it — and
   // the mic in particular auto-starts from a stored preference the moment a
@@ -7752,8 +7783,9 @@ function WatchRoomView({
     // server's answer, and this end only renders it. Falls back to the guest
     // list while auth is still resolving, which is the safe direction — an
     // option that appears a moment later is better than one that is offered
-    // and then taken away.
-    features: account?.features ?? GUEST_FEATURES,
+    // and then taken away. Plus 2K for the `share-2k-free` experiment.
+    features: shareFeatures,
+    share2kFree,
     isSharing,
     meshCapacity,
   };
