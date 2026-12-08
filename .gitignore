@@ -79,3 +79,6 @@ next-env.d.ts
 /ios/**/*.p8
 /ios/**/*.p12
 /ios/**/*.mobileprovision
+
+# Prompts for the browser agent (App Store Connect): local only, may hold passwords
+/ios/ASC_BROWSER_PROMPT*.md

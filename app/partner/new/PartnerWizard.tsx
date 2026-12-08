@@ -11,7 +11,9 @@ import {
   PartnerDiscordFloating,
   PartnerPackagePicker,
   PartnerPreviewPanel,
+  usePartnerPriceLabel,
 } from "@/components/partnerOrders/PartnerOrderParts";
+import { useSellsHere } from "@/lib/storePolicy";
 import { PartnerCheckout } from "@/components/partnerOrders/PartnerCheckout";
 import { useAuth } from "@/lib/AuthContext";
 import { useFeature } from "@/lib/features";
@@ -76,6 +78,8 @@ function writeDraft(draft: Draft | null) {
 
 export function PartnerWizard() {
   const t = useT();
+  const sells = useSellsHere();
+  const priceOf = usePartnerPriceLabel();
   const router = useRouter();
   const search = useSearchParams();
   const { account, loading } = useAuth();
@@ -223,7 +227,7 @@ export function PartnerWizard() {
       <h1 className="mt-3 text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
         {t("partnerOrders.wizard.title")}
       </h1>
-      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{t("partnerOrders.wizard.subtitle")}</p>
+      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{t(sells ? "partnerOrders.wizard.subtitle" : "partnerOrders.wizard.subtitleApple")}</p>
 
       {/* The steps, clickable backwards and (when the current one is done) forwards. */}
       <ol className="mt-5 grid grid-cols-4 gap-2">
@@ -281,7 +285,7 @@ export function PartnerWizard() {
                 <h2 className="text-lg font-semibold text-zinc-950 dark:text-zinc-50">{t("partnerOrders.wizard.reviewTitle")}</h2>
                 <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                   <SummaryRow label={t("partnerOrders.wizard.summaryDuration")} value={pkg ? packageDurationLabel(pkg.hours) : "—"} />
-                  <SummaryRow label={t("partnerOrders.wizard.summaryPrice")} value={pkg?.priceLabel ?? "—"} strong />
+                  <SummaryRow label={t("partnerOrders.wizard.summaryPrice")} value={pkg ? priceOf(pkg) : "—"} strong />
                   <SummaryRow label={t("common.title")} value={creative.title} />
                   <SummaryRow label={t("common.buttonLink")} value={creative.buttonUrl} />
                   <SummaryRow
@@ -382,7 +386,7 @@ export function PartnerWizard() {
               <p className="text-xs text-zinc-500 dark:text-zinc-400">{t("partnerOrders.wizard.summaryDuration")}</p>
               <p className="flex items-baseline justify-between gap-2 font-semibold text-zinc-950 dark:text-zinc-50">
                 {packageDurationLabel(pkg.hours)}
-                <span className="text-lg tabular-nums">{pkg.priceLabel}</span>
+                <span className="text-lg tabular-nums">{priceOf(pkg)}</span>
               </p>
             </div>
           )}

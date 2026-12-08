@@ -8,6 +8,8 @@ import useNtPopups from "ntpopups";
 import { CustomizerPreview } from "@/components/PartnerAdCustomizer";
 import { partnerRewardPopupSize, type PartnerRewardPopupData } from "@/components/PartnerRewardModal";
 import { useT } from "@/lib/useI18n";
+import { useSellsHere } from "@/lib/storePolicy";
+import { applePartnerPrice, useAppleStore } from "@/lib/appleStore";
 import { useVideoDurationLabel } from "@/lib/useVideoDuration";
 import {
   PARTNER_DISCORD_URL,
@@ -61,6 +63,17 @@ export function PartnerAudienceStats({ compact = false }: { compact?: boolean })
   );
 }
 
+/**
+ * A package's price as this screen may show it. On the site, the till's own
+ * label. In the iOS app only Apple's price exists (App Store rule 3.1.1): it
+ * comes from StoreKit, "…" until the store answers — never the Pix price.
+ */
+export function usePartnerPriceLabel(): (pkg: Pick<PartnerPackage, "id" | "priceLabel">) => string {
+  const sells = useSellsHere();
+  useAppleStore(!sells);
+  return (pkg) => (sells ? pkg.priceLabel : (applePartnerPrice(pkg.id) ?? "…"));
+}
+
 /** "Quer saber mais, negociar ou falar com alguém? Abra um ticket" — always in sight. */
 export function PartnerDiscordBanner({
   source,
@@ -71,6 +84,10 @@ export function PartnerDiscordBanner({
   stacked?: boolean;
 }) {
   const t = useT();
+  // Not in the iOS app: "negociar" there would point to a purchase outside
+  // Apple's (rule 3.1.1). Support is still on the /suporte page.
+  const sells = useSellsHere();
+  if (!sells) return null;
   return (
     <a
       href={PARTNER_DISCORD_URL}
@@ -102,7 +119,8 @@ export function PartnerDiscordBanner({
 export function PartnerDiscordFloating({ source }: { source: string }) {
   const t = useT();
   const [closed, setClosed] = useState(false);
-  if (closed) return null;
+  const sells = useSellsHere();
+  if (closed || !sells) return null;
   return (
     <div data-source={source} className="fixed bottom-4 right-4 z-40">
       {/* Small screens: just the button. */}
@@ -184,6 +202,8 @@ export function PartnerPackagePicker({
   onChange: (id: string) => void;
 }) {
   const t = useT();
+  const sells = useSellsHere();
+  const priceOf = usePartnerPriceLabel();
   const basePerDay = packages.length ? pricePerDayCents(packages[0]) : 0;
   const bestId = packages.reduce<PartnerPackage | null>(
     (best, pkg) => (!best || pricePerDayCents(pkg) < pricePerDayCents(best) ? pkg : best),
@@ -215,20 +235,24 @@ export function PartnerPackagePicker({
                 {t("partnerOrders.packages.popular")}
               </span>
             )}
-            {pkg.id === bestId && (
+            {sells && pkg.id === bestId && (
               <span className="absolute -top-2 right-2 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                 {t("partnerOrders.packages.bestValue")}
               </span>
             )}
             <span className="text-lg font-bold text-zinc-950 dark:text-zinc-50">{packageDurationLabel(pkg.hours)}</span>
-            <span className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-600 dark:text-zinc-300">{pkg.priceLabel}</span>
-            <span className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              {saving > 0 ? t("partnerOrders.packages.saving", { percent: saving }) : t("partnerOrders.packages.base")}
-            </span>
+            <span className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-600 dark:text-zinc-300">{priceOf(pkg)}</span>
+            {/* The savings are worked out from the site's prices: not Apple's. */}
+            {sells && (
+              <span className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                {saving > 0 ? t("partnerOrders.packages.saving", { percent: saving }) : t("partnerOrders.packages.base")}
+              </span>
+            )}
             {selected && <MdCheck className="absolute bottom-2 right-2 h-5 w-5 text-emerald-600" />}
           </button>
         );
       })}
+      {sells && (
       <a
         href={PARTNER_DISCORD_URL}
         target="_blank"
@@ -239,6 +263,7 @@ export function PartnerPackagePicker({
         <span className="text-sm font-semibold text-[#5865f2]">{t("partnerOrders.packages.moreDays")}</span>
         <span className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{t("partnerOrders.packages.moreDaysHint")}</span>
       </a>
+      )}
     </div>
   );
 }
