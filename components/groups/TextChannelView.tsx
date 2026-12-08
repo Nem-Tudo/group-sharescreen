@@ -31,6 +31,7 @@ import {
   MdLink,
   MdOpenInNew,
   MdOutlineAddReaction,
+  MdOutlinedFlag,
   MdPeopleOutline,
   MdPushPin,
   MdRefresh,
@@ -40,6 +41,8 @@ import {
   MdVolumeUp,
 } from "react-icons/md";
 import { ChatImageModal, type ChatImagePreviewState } from "@/components/ChatImageModal";
+import { useFeature } from "@/lib/features";
+import { CONTENT_REPORT_FEATURE } from "@/lib/contentReport";
 import { DisplayUserName } from "@/components/DisplayUserName";
 import { Popover, Tooltip } from "@/components/Tooltip";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -363,6 +366,8 @@ export const TextChannelView = memo(function TextChannelView({
   const canManageMessages = canManage(detail, "manageMessages");
   // Pins, search and message links — one experiment (see lib/messageFinder).
   const finder = useMessageFinder();
+  // "Denunciar mensagem" (content-report; the exposure counts on the profile).
+  const reportOn = useFeature(CONTENT_REPORT_FEATURE, { track: false }).enabled;
   const [finderPanel, setFinderPanel] = useState<FinderPanel | null>(null);
   // Bumped whenever a message in this room changed, so the pinned list reads
   // itself again: somebody else pinning something arrives as an ordinary
@@ -1599,6 +1604,26 @@ export const TextChannelView = memo(function TextChannelView({
           danger: true,
           onSelect: () => confirmDelete(message),
         },
+        reportOn &&
+          !outgoing &&
+          message.from !== selfId &&
+          message.kind !== "aura" && {
+            label: t("contentReport.reportMessage"),
+            icon: <MdOutlinedFlag className="h-4 w-4" />,
+            danger: true,
+            onSelect: () =>
+              void openPopup("report", {
+                data: {
+                  kind: "group-message",
+                  userId: message.from,
+                  name: author.name,
+                  groupId,
+                  channelId,
+                  messageId: message.id,
+                  preview: preview.slice(0, 200),
+                },
+              }),
+          },
       ],
     });
   }

@@ -141,12 +141,11 @@ assistir junto,chamada,vídeo,chat,grupo,sala,transmissão,amigos,voz,live,câme
 **URL de suporte:**
 
 ```
-https://golive.nemtudo.me/terms
+https://golive.nemtudo.me/suporte
 ```
 
-> A Apple quer um jeito de contato nessa página. Hoje a seção 22 dos termos
-> aponta para o Discord. Um e-mail de suporte lá deixa a revisão mais
-> tranquila.
+> Página de suporte com o Discord (https://discord.gg/nemtudo) como contato,
+> como denunciar, como cancelar a assinatura e excluir a conta.
 
 **URL de marketing** (opcional):
 
@@ -186,8 +185,9 @@ The demo account can buy with a sandbox Apple Account. People who subscribed on 
 
 USER-GENERATED CONTENT (Guideline 1.2)
 - Block a user: open their profile and tap "Bloquear".
-- Report a user or message: [FILL IN once reporting ships — see note below].
-- Moderation: banned-word filter, automatic flood protection, and account/IP bans by our moderators. Contact: [support email].
+- Report a user: open their profile and tap "Denunciar" (in the profile header it sits in the "⋯" menu, next to "Bloquear") (choose a reason, optional details). Report a message: long-press it (or right-click) in a group chat or a direct message and choose "Denunciar mensagem". After reporting, the app offers to block the person too.
+- Reports reach our moderators at once (admin panel + push notification). We review every report within 24 hours, remove the content and ban the account when it breaks the rules.
+- Moderation: banned-word filter, automatic flood protection, and account/IP bans by our moderators. Contact: https://golive.nemtudo.me/suporte (our Discord server).
 
 ACCOUNT DELETION (Guideline 5.1.1(v))
 "Você" tab > Settings > "Excluir conta". It deletes the account and revokes Sign in with Apple.
@@ -214,6 +214,6 @@ The "audio" background mode keeps a call going when the app goes to the backgrou
 - [ ] Textos acima colados, revisados contra o que existe de fato no app
 - [ ] Privacidade e classificação etária respondidas
 - [ ] Conta de teste criada e preenchida nas notas
-- [ ] Denunciar usuário/mensagem disponível (regra 1.2) — **ainda não existe no app**
-- [ ] E-mail de suporte publicado na página de suporte
+- [ ] Denunciar usuário/mensagem (regra 1.2): experiment `content-report` em 100% (pelo menos `ios-app`) antes de enviar
+- [ ] Página `/suporte` no ar (contato pelo Discord)
 - [ ] Build escolhido na versão → Enviar para revisão

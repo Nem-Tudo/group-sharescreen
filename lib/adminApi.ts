@@ -2370,3 +2370,39 @@ export async function fetchOnlineMapCity(
 ): Promise<{ key: string; accounts: OnlineMapAccount[]; guests: number }> {
   return adminFetch(`/admin/online-map/city?key=${encodeURIComponent(key)}`);
 }
+
+// Reports of people and messages (permission bans; API: contentReports.ts).
+export type ContentReportStatus = "open" | "resolved" | "dismissed";
+type ReportPerson = { username: string; displayName: string } | null;
+export interface ContentReport {
+  id: string;
+  kind: "user" | "group-message" | "dm-message";
+  reporterId: string;
+  targetUserId: string;
+  reason: string;
+  details: string;
+  groupId: string | null;
+  channelId: string | null;
+  messageId: string | null;
+  snapshot: { authorName: string; text: string; images: string[]; url: string | null } | null;
+  status: ContentReportStatus;
+  note: string;
+  handledBy: string | null;
+  handledAt: number | null;
+  createdAt: number;
+  reporter: ReportPerson;
+  target: ReportPerson;
+  handler: ReportPerson;
+}
+
+export async function fetchContentReports(status: ContentReportStatus): Promise<{ openCount: number; reports: ContentReport[] }> {
+  return adminFetch(`/admin/reports?status=${status}`);
+}
+
+export async function updateContentReport(id: string, status: ContentReportStatus, note: string): Promise<void> {
+  await adminFetch(`/admin/reports/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, note }),
+  });
+}

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import useNtPopups from "ntpopups";
 import {
   MdBlock,
+  MdOutlinedFlag,
   MdCall,
   MdChatBubbleOutline,
   MdCheck,
@@ -43,6 +45,8 @@ const DISABLED_ACTIONS = [
 import { relationshipWith, useSocialGraph } from "@/lib/useSocialGraph";
 import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
+import { useFeature } from "@/lib/features";
+import { CONTENT_REPORT_FEATURE } from "@/lib/contentReport";
 
 // The friend/block controls for one person, wherever that person is shown.
 //
@@ -110,6 +114,14 @@ export function SocialActions({
   const [error, setError] = useState<string | null>(null);
   const [accountModal, setAccountModal] = useState<AccountModalMode | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { openPopup } = useNtPopups();
+  // "Denunciar" (content-report): the profile is where the exposure counts;
+  // the message menus check it without counting.
+  const reportOn = useFeature(CONTENT_REPORT_FEATURE, { track: Boolean(account && account.id !== userId) }).enabled;
+  const openReport = () => {
+    setMenuOpen(false);
+    void openPopup("report", { data: { kind: "user", userId, name: displayName } });
+  };
 
   // Your own card is the one case with genuinely nothing to show: there is no
   // version of "adicionar" that means anything pointed at yourself.
@@ -265,6 +277,16 @@ export function SocialActions({
                   >
                     <MdBlock className="h-4 w-4 shrink-0" />
                     {t("socialActions.block")}
+                  </button>
+                )}
+                {reportOn && (
+                  <button
+                    type="button"
+                    onClick={openReport}
+                    className={`${menuRow} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40`}
+                  >
+                    <MdOutlinedFlag className="h-4 w-4 shrink-0" />
+                    {t("contentReport.report")}
                   </button>
                 )}
               </div>
@@ -427,6 +449,16 @@ export function SocialActions({
               <MdBlock className="h-4 w-4 shrink-0" />
               {t("socialActions.block")}
             </button>
+            {reportOn && (
+              <button
+                type="button"
+                onClick={openReport}
+                className={`${BUTTON_BASE} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40`}
+              >
+                <MdOutlinedFlag className="h-4 w-4 shrink-0" />
+                {t("contentReport.report")}
+              </button>
+            )}
           </>
         )}
       </div>

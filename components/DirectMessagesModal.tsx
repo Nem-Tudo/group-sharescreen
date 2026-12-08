@@ -36,6 +36,7 @@ import {
   MdNotificationsOff,
   MdOpenInFull,
   MdOutlineAddReaction,
+  MdOutlinedFlag,
   MdRefresh,
   MdReply,
   MdMarkUnreadChatAlt,
@@ -68,7 +69,8 @@ import { CopyMessageButton } from "@/components/CopyMessageButton";
 import { openContextMenu } from "@/lib/contextMenu";
 import { useMessageGestures, useCoarsePointer } from "@/lib/messageGestures";
 import { useNotifyPrefs } from "@/lib/notifyPrefs";
-import { trackFeatureEvent } from "@/lib/features";
+import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { CONTENT_REPORT_FEATURE } from "@/lib/contentReport";
 import { useTypeToFocus } from "@/lib/typeToFocus";
 import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import {
@@ -1192,6 +1194,8 @@ export function DirectMessagesModal({
 }) {
   const t = useT();
   const { openPopup } = useNtPopups();
+  // "Denunciar mensagem" (content-report; the exposure counts on the profile).
+  const reportOn = useFeature(CONTENT_REPORT_FEATURE, { track: false }).enabled;
   const { account } = useAuth();
   const recentDms = useSignalingSelector(selectRecentDms);
   const now = useSyncExternalStore(subscribeClock, getClock, getClockServer);
@@ -2461,6 +2465,24 @@ export function DirectMessagesModal({
           danger: true,
           onSelect: () => activeId && confirmDelete(activeId, bubble.messageId!),
         },
+        reportOn &&
+          !bubble.mine &&
+          bubble.messageId &&
+          activeId && {
+            label: t("contentReport.reportMessage"),
+            icon: <MdOutlinedFlag className="h-4 w-4" />,
+            danger: true,
+            onSelect: () =>
+              void openPopup("report", {
+                data: {
+                  kind: "dm-message",
+                  userId: activeId,
+                  name: active?.displayName ?? "",
+                  messageId: bubble.messageId!,
+                  preview: preview.slice(0, 200),
+                },
+              }),
+          },
       ],
     });
   }

@@ -38,6 +38,7 @@ import { FeaturesPanel } from "./FeaturesPanel";
 import { EventPromosPanel } from "./EventPromosPanel";
 import { SalesPanel } from "./SalesPanel";
 import { OnlineMapPanel } from "./OnlineMapPanel";
+import { ReportsPanel } from "./ReportsPanel";
 import { SocketIdlePanel } from "./SocketIdlePanel"; // HOTFIX socket-limit
 import { translate } from "@/lib/i18n";
 import type { AdminPermission } from "@/lib/adminPermissions";
@@ -215,6 +216,9 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     needs: ["bans", "themes", "banned_words", "antispam", "eval"],
     Panel: ({ can }) => (
       <Group>
+        {/* First: reports are the queue somebody has to answer (Apple's
+            guideline 1.2 expects it within a day). */}
+        {can("bans") && <ReportsPanel />}
         {can("bans") && <BansPanel />}
         {/* Under the bans, because it is one: content taken down and a person
             stopped from posting more, just scoped to themes. */}

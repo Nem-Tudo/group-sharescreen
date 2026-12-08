@@ -16,6 +16,7 @@ import { CameraEffectWorkshopPopup } from "@/components/CameraEffectBrowser";
 import { MemberActionsModal } from "@/components/MemberActionsModal";
 import { CosmeticsStoreDialog } from "@/components/CosmeticsStoreDialog";
 import { GiftPlanDialog } from "@/components/GiftPlanDialog";
+import { ContentReportDialog } from "@/components/ContentReportDialog";
 import { GiftClaimDialog } from "@/components/GiftClaimDialog";
 import { PlanUnlockPopup } from "@/components/PlanUnlockGuide";
 import { NotSoldInAppNotice } from "@/components/NotSoldInApp";
@@ -76,6 +77,8 @@ const customPopups: Record<string, ComponentType> = {
   camera_effect_workshop: CameraEffectWorkshopPopup as ComponentType,
   member_actions: MemberActionsModal as ComponentType,
   cosmetics_store: CosmeticsStoreDialog as ComponentType,
+  // "Denunciar" a person or a message — see lib/contentReport.ts.
+  report: ContentReportDialog as ComponentType,
   gift_plan: notInIOSApp(GiftPlanDialog as ComponentType<Record<string, unknown>>),
   gift_claim: notInIOSApp(GiftClaimDialog as ComponentType<Record<string, unknown>>),
   // What a plan that just arrived unlocked — see components/PlanUnlockGuide.
