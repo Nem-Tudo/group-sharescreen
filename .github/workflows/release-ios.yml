@@ -51,7 +51,11 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "v$version" ]; then
+          # v<version> is the release tag; ios-<version>-<n> rebuilds the same
+          # App Store version from a later commit (e.g. a native-only change)
+          # without a v* tag, which would also start the desktop release.
+          rebuild="${TAG#"ios-$version-"}"
+          if [ "$TAG" != "v$version" ] && { [ "$rebuild" = "$TAG" ] || [[ ! "$rebuild" =~ ^[0-9]+$ ]]; }; then
             echo "::error::Tag $TAG holds package.json version $version"
             exit 1
           fi
