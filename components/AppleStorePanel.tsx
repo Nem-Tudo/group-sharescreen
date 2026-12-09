@@ -12,6 +12,7 @@ import { perksOf, usePerkGates } from "@/lib/planPerks";
 import { planTierOf, tierAtLeast } from "@/lib/entitlements";
 import {
   buyApplePlan,
+  loadStore,
   manageAppleSubscriptions,
   planEntry,
   productFor,
@@ -189,8 +190,19 @@ export function AppleStorePanel({
             ))}
           </div>
 
-          {store.status === "unavailable" && account ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("appleStore.unavailable")}</p>
+          {account && (store.status === "unavailable" || (ready && plans.length > 0 && shownPlans.length === 0)) ? (
+            // The store did not answer, or answered with no prices: say so
+            // and offer a retry, never an empty page.
+            <div className="flex flex-col items-start gap-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("appleStore.unavailable")}</p>
+              <button
+                type="button"
+                onClick={() => void loadStore(true)}
+                className="rounded-xl bg-zinc-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-white"
+              >
+                {t("appleStore.retry")}
+              </button>
+            </div>
           ) : account && !ready ? (
             <div className="grid gap-3 sm:grid-cols-3" aria-busy="true">
               {[0, 1, 2].map((i) => (

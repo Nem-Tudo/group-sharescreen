@@ -7369,5 +7369,6 @@
   "support.legalTitle": "Terms and privacy",
   "support.legal1": "How Go Live works, what we store and the rules of use.",
   "support.legalLink": "Terms of use and privacy",
-  "partnerOrders.wizard.subtitleApple": "Pick the period, build your ad and pay with your Apple Account."
+  "partnerOrders.wizard.subtitleApple": "Pick the period, build your ad and pay with your Apple Account.",
+  "appleStore.retry": "Try again"
 }
