@@ -195,6 +195,8 @@ export function AppleStorePanel({
             // and offer a retry, never an empty page.
             <div className="flex flex-col items-start gap-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("appleStore.unavailable")}</p>
+              {/* For support: which step failed (API catalog or StoreKit). */}
+              {store.diag && <p className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">{store.diag}</p>}
               <button
                 type="button"
                 onClick={() => void loadStore(true)}

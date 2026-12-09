@@ -156,6 +156,11 @@ type StoreState = {
   status: "idle" | "loading" | "ready" | "unavailable";
   catalog: AppleCatalog | null;
   products: Record<string, StoreKitProduct>;
+  /**
+   * What the last load saw, in one short line, for the "store did not
+   * answer" box: which step failed (the API's catalog or StoreKit) and how.
+   */
+  diag?: string;
 };
 
 let state: StoreState = { status: "idle", catalog: null, products: {} };
@@ -187,7 +192,7 @@ export function loadStore(force = false): Promise<void> {
   loading = (async () => {
     const response = await api<AppleCatalog>("/premium/apple/catalog");
     if (!response.ok) {
-      setState({ ...state, status: state.catalog ? "ready" : "unavailable" });
+      setState({ ...state, status: state.catalog ? "ready" : "unavailable", diag: `catalog ${response.status} ${response.error}`.slice(0, 160) });
       return;
     }
     const catalog = response.data;
@@ -196,13 +201,16 @@ export function loadStore(force = false): Promise<void> {
       ...catalog.partner.map((p) => p.productId),
     ].filter((id): id is string => Boolean(id));
     let products = state.products;
+    let diag: string;
     try {
       const listed = await AppStore.products({ ids });
       products = Object.fromEntries(listed.products.map((product) => [product.id, product]));
-    } catch {
+      diag = `storekit ${listed.products.length}/${ids.length} (${catalog.priced})`;
+    } catch (err) {
       // Keep the last prices; a product with no price is simply not offered.
+      diag = `storekit error: ${(err as Error)?.message ?? String(err)}`.slice(0, 160);
     }
-    setState({ status: "ready", catalog, products });
+    setState({ status: "ready", catalog, products, diag });
   })().finally(() => {
     loading = null;
   });
