@@ -4809,6 +4809,7 @@
   "musicBar.importing": "Importando…",
   "musicBar.imported": "{count} músicas na fila.",
   "musicBar.importedWithMissing": "{count} músicas na fila. {missing} não foram achadas no YouTube.",
+  "musicBar.importTruncated": "O Spotify só mostra as primeiras {count} músicas de uma playlist, então só elas entraram.",
   "musicBar.importError.not-configured": "A importação do Spotify não está ativada neste servidor.",
   "musicBar.importError.account-required": "Entre com uma conta do site para importar.",
   "musicBar.importError.bad-url": "Cole o link de uma música, playlist ou álbum do Spotify.",

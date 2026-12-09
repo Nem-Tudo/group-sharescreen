@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { FaYoutube, FaSpotify } from "react-icons/fa";
 import { MdMusicNote, MdFolderOpen } from "react-icons/md";
-import { parseMusicUrl, type MusicControlMode } from "@/lib/musicSource";
+import { MAX_MUSIC_QUEUE, parseMusicUrl, type MusicControlMode } from "@/lib/musicSource";
 import { importSpotifyPlaylist } from "@/lib/musicImportApi";
 import { LocalMediaPicker } from "./LocalMediaPicker";
 import type { LocalMediaSlot } from "@/lib/localMediaSource";
@@ -67,6 +67,9 @@ export function AddMusicSourceModal({
   const spotify = origin === "spotify";
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // A importação entrou, mas com algo a contar (playlist cortada, músicas não
+  // achadas): o popup fica aberto mostrando isso, e o botão só fecha.
+  const [imported, setImported] = useState(false);
   // Who drives the room's soundtrack. Its restricted mode is the room's
   // management rather than one person — an admin who did not choose the
   // playlist can still skip a track — which is why the labels below say that
@@ -76,6 +79,10 @@ export function AddMusicSourceModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const raw = link.trim();
+    if (imported) {
+      closePopup(true);
+      return;
+    }
     if (!raw || busy) return;
 
     // Spotify: o servidor lê a lista de faixas e acha cada música no YouTube.
@@ -93,6 +100,22 @@ export function AddMusicSourceModal({
         return;
       }
       onSubmitTracks(result.tracks, controlMode);
+      // Uma playlist de 315 músicas que vira 100 sem aviso parece defeito;
+      // dito aqui, é um limite.
+      if (result.truncated || result.missing.length > 0) {
+        const done =
+          result.missing.length > 0
+            ? t("musicBar.importedWithMissing", {
+                count: result.tracks.length,
+                missing: result.missing.length,
+              })
+            : t("musicBar.imported", { count: result.tracks.length });
+        setNotice(
+          result.truncated ? `${done} ${t("musicBar.importTruncated", { count: MAX_MUSIC_QUEUE })}` : done
+        );
+        setImported(true);
+        return;
+      }
       closePopup(true);
       return;
     }
@@ -234,7 +257,7 @@ export function AddMusicSourceModal({
             setError(null);
           }}
           autoFocus
-          disabled={busy}
+          disabled={busy || imported}
           placeholder={
             spotify
               ? "https://open.spotify.com/..."
@@ -257,12 +280,14 @@ export function AddMusicSourceModal({
 
       <button
         type="submit"
-        disabled={!link.trim() || busy}
+        disabled={(!link.trim() && !imported) || busy}
         className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy
           ? t("musicBar.importing")
-          : replacing
+          : imported
+            ? t("common.close")
+            : replacing
             ? t("common.changeMusic")
             : t("addMusicSourceModal.playMusic")}
       </button>

@@ -4809,6 +4809,7 @@
   "musicBar.importing": "Importing…",
   "musicBar.imported": "{count} songs queued.",
   "musicBar.importedWithMissing": "{count} songs queued. {missing} were not found on YouTube.",
+  "musicBar.importTruncated": "Spotify only shows the first {count} songs of a playlist, so only those came in.",
   "musicBar.importError.not-configured": "Spotify import is not enabled on this server.",
   "musicBar.importError.account-required": "Sign in with a site account to import.",
   "musicBar.importError.bad-url": "Paste the link of a Spotify song, playlist or album.",

@@ -121,13 +121,17 @@ export function MusicQueuePanel({
       trackTileExperiment(TILE_EXPERIMENT_EVENTS.musicQueue.spotify, result.tracks.length);
       markFeatureUsed("room-music-queue");
       setAdding("");
-      setNotice(
+      const imported =
         result.missing.length > 0
           ? t("musicBar.importedWithMissing", {
               count: result.tracks.length,
               missing: result.missing.length,
             })
-          : t("musicBar.imported", { count: result.tracks.length })
+          : t("musicBar.imported", { count: result.tracks.length });
+      setNotice(
+        result.truncated
+          ? `${imported} ${t("musicBar.importTruncated", { count: MAX_MUSIC_QUEUE })}`
+          : imported
       );
       return;
     }

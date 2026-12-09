@@ -26,6 +26,8 @@ export type SpotifyImport = {
   tracks: ImportedTrack[];
   /** As músicas que não foram achadas no YouTube — mostradas, não escondidas. */
   missing: string[];
+  /** A lista tinha mais músicas do que vieram (o Spotify só mostra as 100 primeiras). */
+  truncated?: boolean;
 };
 
 export type SpotifyImportError =
