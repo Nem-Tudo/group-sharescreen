@@ -237,7 +237,7 @@ export function AddMusicSourceModal({
           disabled={busy}
           placeholder={
             spotify
-              ? "https://open.spotify.com/playlist/..."
+              ? "https://open.spotify.com/..."
               : "https://youtube.com/playlist?list=..."
           }
           aria-label={t("addMusicSourceModal.musicLink")}

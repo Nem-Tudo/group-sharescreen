@@ -35,6 +35,7 @@ export type SpotifyImportError =
   | "not-found"
   | "empty"
   | "upstream"
+  | "search-failed"
   | "rate-limited";
 
 export function looksLikeSpotifyUrl(raw: string): boolean {
