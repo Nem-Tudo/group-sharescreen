@@ -134,6 +134,14 @@ import {
 import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
 import { getDesktopBridge } from "./desktop";
+import {
+  ELEVATED_WINDOW_SHARE_FEATURE,
+  isElevatedWindowSeen,
+  onElevatedWindowSeen,
+  setElevatedWindowShare,
+  takeWindowShareReport,
+  windowCaptureBlockedMessage,
+} from "./elevatedWindowShare";
 import { trackFeatureEvent, useFeature } from "./features";
 import {
   OWN_AUDIO_FILTER_FEATURE,
@@ -682,15 +690,19 @@ function useExtraScreenChannel(
     slot,
     room,
     async () => {
+      let stream: MediaStream;
       try {
-        return await navigator.mediaDevices.getDisplayMedia({
+        stream = await navigator.mediaDevices.getDisplayMedia({
           video: captureConstraints(resolutionRef.current, fpsRef.current, true),
           audio: false,
         });
       } catch (err) {
-        if (isVideoSourceFailure(err)) throw windowCaptureBlocked();
+        const report = await takeWindowShareReport();
+        if (isVideoSourceFailure(err)) throw await windowCaptureBlocked(report);
         throw err;
       }
+      void takeWindowShareReport();
+      return stream;
     },
     () => hasDisplayCapture(),
     t("useRoomMedia.yourBrowserSupportsNeitherScreenSharing"),
@@ -3005,8 +3017,12 @@ function isVideoSourceFailure(err: unknown): boolean {
 // window belonging to a program running as administrator. The miniatures in
 // the picker still work either way, because they are taken another way,
 // which is what makes this look like our bug rather than the OS's.
-function windowCaptureBlocked(): ShareStartError {
-  return new ShareStartError(translate("useRoomMedia.windowCaptureBlocked"));
+//
+// Which of those it was, the desktop shell can tell for the elevated case, and
+// the switch exists only on Windows 11 — so the text depends on both (see
+// lib/elevatedWindowShare.ts).
+async function windowCaptureBlocked(report: Awaited<ReturnType<typeof takeWindowShareReport>>): Promise<ShareStartError> {
+  return new ShareStartError(await windowCaptureBlockedMessage(report));
 }
 
 // "The user dismissed the picker" and "this call no longer has a user gesture
@@ -3270,6 +3286,14 @@ export function useRoomMedia(room: string) {
   useEffect(() => {
     setOffCardCap(offCardCapFeature.enabled);
   }, [offCardCapFeature.enabled]);
+  // Experiment "elevated-window-share" (lib/elevatedWindowShare.ts): counted
+  // from the first elevated window this person picks, the only moment it can
+  // change anything.
+  const elevatedWindowSeen = useSyncExternalStore(onElevatedWindowSeen, isElevatedWindowSeen, () => false);
+  const elevatedWindowShareFeature = useFeature(ELEVATED_WINDOW_SHARE_FEATURE, { track: elevatedWindowSeen });
+  useEffect(() => {
+    setElevatedWindowShare(elevatedWindowShareFeature.enabled);
+  }, [elevatedWindowShareFeature.enabled]);
   const keyPaceFeature = useFeature(KEY_PACE_FEATURE, { track: false });
   useEffect(() => {
     setKeyPace(keyPaceFeature.enabled);
@@ -3747,7 +3771,16 @@ export function useRoomMedia(room: string) {
           video: displayConstraints,
           audio: excluded ? false : audioConstraints,
         })
-        .catch((err) => {
+        .then((stream) => {
+          // Read even when nothing is done with it: it is what counts the
+          // monitor offered (and taken) in place of an elevated window.
+          void takeWindowShareReport();
+          return stream;
+        })
+        .catch(async (err) => {
+          // What the shell learned about the window, if it was one — read on
+          // every outcome, so it never lingers into the next share.
+          const report = await takeWindowShareReport();
           // Requesting system audio can fail for reasons that have nothing
           // to do with the user's choice in the picker: no default loopback
           // device, a driver/backend conflict, an OS that doesn't expose
@@ -3770,7 +3803,7 @@ export function useRoomMedia(room: string) {
           // source"), and there a video-only retry is the identical request
           // failing the identical way — after putting the picker on screen a
           // second time, since every getDisplayMedia is a new pick.
-          if (isVideoSourceFailure(err)) throw windowCaptureBlocked();
+          if (isVideoSourceFailure(err)) throw await windowCaptureBlocked(report);
           if (err instanceof DOMException && err.name === "NotReadableError") {
             if (!excluded) reportShareAudioRefused();
             audioRetried = true;
@@ -3780,15 +3813,19 @@ export function useRoomMedia(room: string) {
               // saved that choice on the way out (see its display-media
               // handler), so this reuses it without asking.
               await getDesktopBridge()?.useSavedShareSource?.();
+              let retried: MediaStream;
               try {
-                return await navigator.mediaDevices.getDisplayMedia({
+                retried = await navigator.mediaDevices.getDisplayMedia({
                   video: displayConstraints,
                   audio: false,
                 });
               } catch (retryErr) {
-                if (isVideoSourceFailure(retryErr)) throw windowCaptureBlocked();
+                const retryReport = await takeWindowShareReport();
+                if (isVideoSourceFailure(retryErr)) throw await windowCaptureBlocked(retryReport);
                 throw retryErr;
               }
+              void takeWindowShareReport();
+              return retried;
             })();
           }
           if (activationLost && isActivationRefusal(err)) {

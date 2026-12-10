@@ -183,7 +183,18 @@ golive-audiocap.exe --list-windows         applications a person has open
   which processes are holding audio streams. The two listings meet at the
   executable name, which is what the mute list is written in.
 
-No mode is the default; without one of the four the tool exits 2.
+golive-audiocap.exe --window-screen <hwnd> one window, for the share picker
+
+  stdout   "WINDOW\t<pid>\t<above>\t<fills>\t<left>\t<top>\t<right>\t<bottom>\t<name>"
+           above = 1 when the program runs above this one (elevated); fills =
+           1 when its frame covers its whole monitor; the rectangle is that
+           monitor in physical pixels
+  exit 3   the window is gone
+
+  Used by electron/elevatedWindow.ts: a window of an elevated program cannot
+  be captured, and in full screen its monitor is offered instead.
+
+No mode is the default; without one of them the tool exits 2.
 ```
 
 The format is fixed rather than negotiated because process loopback is not

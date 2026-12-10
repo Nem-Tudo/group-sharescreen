@@ -318,6 +318,16 @@ contextBridge.exposeInMainWorld("golive", {
     return ipcRenderer.invoke(IPC.shareInterest) as Promise<string | null>;
   },
 
+  /** Experiment "elevated-window-share" (see electron/elevatedWindow.ts). */
+  setElevatedWindowShare(on: boolean): void {
+    ipcRenderer.send(IPC.elevatedWindowShareSet, on === true);
+  },
+
+  /** What the shell learned about the window of the share that just settled. */
+  takeWindowShareReport(): Promise<unknown> {
+    return ipcRenderer.invoke(IPC.windowShareReport);
+  },
+
   /**
    * The push-to-talk key, as an accelerator — "" turns it off. Separate from
    * setGlobalShortcuts because this key is not an action that fires: the

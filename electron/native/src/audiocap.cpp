@@ -33,6 +33,9 @@
 //   --list-windows        the applications a person would say are open
 //   --watch-cover <hwnd>  whether that window is hidden behind another one,
 //                         on every change (see "Whether a window is covered")
+//   --window-screen <hwnd> whether a window's program runs elevated and fills
+//                         its monitor (see "What a window is, for the share
+//                         picker")
 //
 // EXCLUDE is the mode this program was written for. INCLUDE and the listings
 // exist because the exclusion cannot be widened: the activation parameters
@@ -629,6 +632,114 @@ static int CoverState(HWND target) {
 }
 
 // ---------------------------------------------------------------------------
+// What a window is, for the share picker
+// ---------------------------------------------------------------------------
+//
+// --window-screen <hwnd> answers, once, three things the shell cannot ask
+// Electron about a window somebody just picked to share:
+//
+//   - whether its program runs above GoLive (elevated, "como administrador").
+//     Windows Graphics Capture, the API Chromium shares a window with, cannot
+//     capture such a window from an ordinary program, and the share fails
+//     with "Could not start video source". On Windows 10 that is by far the
+//     usual reason — a game, or the launcher that started it, elevated.
+//   - whether it covers its whole monitor (a game in full screen or
+//     borderless). Then capturing that monitor shows the same picture, and
+//     the monitor *can* be captured: the desktop is composed below the
+//     integrity check.
+//   - which monitor, in physical pixels, so the shell can find it among
+//     Electron's screens.
+//
+// One line, tab-separated:
+//   WINDOW <pid> <above 0|1> <fills 0|1> <left> <top> <right> <bottom> <name>
+// Exits EXIT_UNSUPPORTED when the window is gone.
+
+static DWORD TokenIntegrity(HANDLE token) {
+  DWORD size = 0;
+  GetTokenInformation(token, TokenIntegrityLevel, nullptr, 0, &size);
+  if (size == 0) return 0;
+  std::vector<BYTE> buffer(size);
+  if (!GetTokenInformation(token, TokenIntegrityLevel, buffer.data(), size, &size)) return 0;
+  const TOKEN_MANDATORY_LABEL* label = reinterpret_cast<const TOKEN_MANDATORY_LABEL*>(buffer.data());
+  const UCHAR count = *GetSidSubAuthorityCount(label->Label.Sid);
+  if (count == 0) return 0;
+  return *GetSidSubAuthority(label->Label.Sid, count - 1);
+}
+
+// Same rule as golive-input's ProcessAbove: a token that cannot even be read
+// counts as above, because from an ordinary program that is what an elevated
+// one looks like.
+static bool ProcessRunsAbove(DWORD pid) {
+  DWORD self = 0;
+  HANDLE own = nullptr;
+  if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &own)) {
+    self = TokenIntegrity(own);
+    CloseHandle(own);
+  }
+  bool above = true;
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (process) {
+    HANDLE token = nullptr;
+    if (OpenProcessToken(process, TOKEN_QUERY, &token)) {
+      const DWORD level = TokenIntegrity(token);
+      above = level == 0 || level > self;
+      CloseHandle(token);
+    }
+    CloseHandle(process);
+  }
+  return above;
+}
+
+static int WindowScreen(HWND window) {
+  if (!IsWindow(window)) return EXIT_UNSUPPORTED;
+  // Physical pixels for both rectangles. This program has no DPI manifest, so
+  // without this every coordinate is virtualised by the system scale — and on
+  // a second monitor at another scale, by the wrong one. Looked up by name:
+  // the call is Windows 10 1607+, and an older system just keeps the
+  // virtualised numbers, which still agree with each other on one monitor.
+  using SetContext = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
+  if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
+    if (auto set = reinterpret_cast<SetContext>(GetProcAddress(user32, "SetThreadDpiAwarenessContext"))) {
+      set(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+  }
+  DWORD pid = 0;
+  GetWindowThreadProcessId(window, &pid);
+  const bool above = pid != 0 && ProcessRunsAbove(pid);
+
+  MONITORINFO monitor = {sizeof(monitor)};
+  const HMONITOR handle = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+  if (!handle || !GetMonitorInfoW(handle, &monitor)) return EXIT_UNSUPPORTED;
+  const RECT& screen = monitor.rcMonitor;
+
+  bool fills = false;
+  RECT bounds;
+  if (!IsIconic(window) && FrameBounds(window, &bounds)) {
+    fills = bounds.left <= screen.left && bounds.top <= screen.top &&
+            bounds.right >= screen.right && bounds.bottom >= screen.bottom;
+  }
+
+  std::wstring name;
+  std::wstring path;
+  if (pid != 0 && ProcessPath(pid, &path)) {
+    if (!FileDescription(path.c_str(), &name) || name.empty()) {
+      const size_t slash = path.find_last_of(L'\\');
+      name = slash == std::wstring::npos ? path : path.substr(slash + 1);
+    }
+  }
+  SanitizeField(&name);
+
+  wchar_t line[160];
+  swprintf(line, 160, L"WINDOW\t%lu\t%d\t%d\t%ld\t%ld\t%ld\t%ld\t", pid, above ? 1 : 0, fills ? 1 : 0,
+           screen.left, screen.top, screen.right, screen.bottom);
+  WriteUtf8(line);
+  WriteUtf8(name.c_str());
+  WriteUtf8(L"\n");
+  fflush(stdout);
+  return EXIT_OK;
+}
+
+// ---------------------------------------------------------------------------
 // stdout writer
 // ---------------------------------------------------------------------------
 
@@ -795,8 +906,12 @@ int wmain(int argc, wchar_t** argv) {
   bool list_sessions = false;
   bool list_windows = false;
   HWND cover_target = nullptr;
+  HWND screen_of = nullptr;
   for (int i = 1; i < argc; i++) {
-    if (wcscmp(argv[i], L"--watch-cover") == 0 && i + 1 < argc) {
+    if (wcscmp(argv[i], L"--window-screen") == 0 && i + 1 < argc) {
+      screen_of = reinterpret_cast<HWND>(
+          static_cast<uintptr_t>(_wcstoui64(argv[++i], nullptr, 10)));
+    } else if (wcscmp(argv[i], L"--watch-cover") == 0 && i + 1 < argc) {
       cover_target = reinterpret_cast<HWND>(
           static_cast<uintptr_t>(_wcstoui64(argv[++i], nullptr, 10)));
     } else if (wcscmp(argv[i], L"--list-sessions") == 0) {
@@ -822,6 +937,8 @@ int wmain(int argc, wchar_t** argv) {
   if (list_windows) return ListOpenWindows();
   // Nor here: it only asks the window manager.
   if (cover_target) return WatchCover(cover_target);
+  // Nor here: tokens and the window manager.
+  if (screen_of) return WindowScreen(screen_of);
 
   if (list_sessions) {
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -837,7 +954,8 @@ int wmain(int argc, wchar_t** argv) {
              L"       golive-audiocap --include-pid <pid>\n"
              L"       golive-audiocap --list-sessions\n"
              L"       golive-audiocap --list-windows\n"
-             L"       golive-audiocap --watch-cover <hwnd>\n");
+             L"       golive-audiocap --watch-cover <hwnd>\n"
+             L"       golive-audiocap --window-screen <hwnd>\n");
     return EXIT_BAD_ARGS;
   }
 

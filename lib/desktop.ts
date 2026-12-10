@@ -92,6 +92,20 @@ export interface DesktopBackgroundSettings {
   supported: boolean;
 }
 
+/** See DesktopBridge.takeWindowShareReport. Mirrors electron/elevatedWindow.ts. */
+export interface WindowShareReport {
+  /** The window's program runs above Go Live (as administrator). */
+  elevated: boolean;
+  /** The window covers its whole monitor (full screen or borderless). */
+  fills: boolean;
+  /** The shell asked whether to share the monitor instead. */
+  offered: boolean;
+  /** And the person said yes: the share is of the monitor. */
+  accepted: boolean;
+  /** The program's name, for the message ("Valorant"); may be empty. */
+  name: string;
+}
+
 export interface DesktopBridge {
   /** The packaged app's version, for the "about"/diagnostics line. */
   readonly appVersion: string;
@@ -119,6 +133,19 @@ export interface DesktopBridge {
    * itself. Null for a whole screen or an unknown app. Absent on older builds.
    */
   readonly sharedSourceInterest?: () => Promise<string | null>;
+  /**
+   * Experiment "elevated-window-share" (lib/elevatedWindowShare.ts): whether
+   * the shell may offer the whole monitor when the window picked belongs to a
+   * program running as administrator and fills that monitor. Absent on older
+   * builds, which never offer it.
+   */
+  readonly setElevatedWindowShare?: (on: boolean) => void;
+  /**
+   * What the shell learned about the window of the share that just settled
+   * (succeeded, failed or was called off), taken once: null for a screen, a
+   * browser, or a build without it.
+   */
+  readonly takeWindowShareReport?: () => Promise<WindowShareReport | null>;
   /**
    * Opens `startUrl` in the user's *real* browser and resolves with the URL
    * fragment the OAuth flow eventually hands back through the app's custom

@@ -48,7 +48,8 @@ const COMMON_FLAGS = ["/nologo", "/EHsc", "/O2", "/MT", "/W3", "/DUNICODE", "/D_
 // is AvSetMmThreadCharacteristics; version.lib is GetFileVersionInfo, which
 // the listings use to report "Discord" rather than "Discord.exe"; dwmapi.lib
 // is DwmGetWindowAttribute, which tells a suspended Store app's leftover
-// window apart from one somebody actually has open.
+// window apart from one somebody actually has open; advapi32.lib reads the
+// process tokens --window-screen compares integrity levels with.
 //
 // videocap: C++/WinRT (Windows Graphics Capture) wants /permissive-,
 // windowsapp.lib and C++20 — under C++17 it pulls in the experimental
@@ -65,7 +66,7 @@ const HELPERS = [
     name: "golive-audiocap",
     stem: "audiocap",
     flags: ["/std:c++17"],
-    libs: ["ole32.lib", "mmdevapi.lib", "avrt.lib", "version.lib", "dwmapi.lib", "user32.lib"],
+    libs: ["ole32.lib", "mmdevapi.lib", "avrt.lib", "version.lib", "dwmapi.lib", "user32.lib", "advapi32.lib"],
   },
   {
     name: "golive-videocap",

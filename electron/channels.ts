@@ -295,6 +295,17 @@ export const IPC = {
    * never crosses to the page.
    */
   shareInterest: "golive:share:interest",
+  /**
+   * renderer -> main: experiment "elevated-window-share" on or off — whether
+   * a window of an elevated program in full screen may be offered as its
+   * monitor instead (see elevatedWindow.ts).
+   */
+  elevatedWindowShareSet: "golive:share:elevated-window-set",
+  /**
+   * renderer -> main, invoke: what was learned about the window of the share
+   * that just settled, taken once (WindowShareReport), or null.
+   */
+  windowShareReport: "golive:share:window-report",
 
   // ── Desenhar na tela (see screenPen.ts) ────────────────────────────────
   /** renderer -> main: the feature on or off for this person, and its words. */

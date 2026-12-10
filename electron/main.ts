@@ -79,6 +79,7 @@ import {
 import { createScreenPen } from "./screenPen";
 import { createRemoteControl, isRemoteControlAvailable } from "./remoteControl";
 import { createCoverWatch } from "./windowCover";
+import { createElevatedWindowShare } from "./elevatedWindow";
 import { getDiscordRpc, type DiscordActivity } from "./discordRpc";
 import { createStoreDesktopShortcutOnce } from "./storeShortcut";
 import {
@@ -372,6 +373,9 @@ interface PickResult {
  * shortcut cannot silently arm every future share.
  */
 let reuseSavedSourceOnce = false;
+
+// A window of an elevated program cannot be captured; see elevatedWindow.ts.
+const elevatedWindowShare = createElevatedWindowShare();
 
 /**
  * What the window of the latest share is about — "gameplay" for a game,
@@ -723,6 +727,10 @@ function installShareSourceHandlers() {
     return reuseSavedSourceOnce;
   });
   ipcMain.handle(IPC.shareInterest, () => lastShareInterest);
+  ipcMain.on(IPC.elevatedWindowShareSet, (_event, on: unknown) => {
+    elevatedWindowShare.setOfferWanted(on === true);
+  });
+  ipcMain.handle(IPC.windowShareReport, () => elevatedWindowShare.takeReport());
 }
 
 function installDisplayMediaHandler() {
@@ -825,9 +833,16 @@ function installDisplayMediaHandler() {
         if (reuseSaved) {
           const savedSource = await resolveSavedShareSource();
           if (savedSource) {
+            // A saved window of an elevated program gets the same question as
+            // a picked one; saying no calls this share off.
+            const shared = await elevatedWindowShare.resolve(savedSource, mainWindow);
+            if (!shared) {
+              answer({});
+              return;
+            }
             // Nothing about reusing a source changes what the audio may be.
-            noteSharedSource(savedSource);
-            answer(withAudio(savedSource));
+            noteSharedSource(shared);
+            answer(withAudio(shared));
             return;
           }
         }
@@ -871,10 +886,19 @@ function installDisplayMediaHandler() {
           answer({});
           return;
         }
+        // A window of a program running as administrator cannot be captured;
+        // in full screen its monitor can, after asking (elevatedWindow.ts).
+        // The window stays what is saved above: it is what was chosen, and the
+        // question comes back next time rather than the monitor silently.
+        const shared = await elevatedWindowShare.resolve(source, mainWindow);
+        if (!shared) {
+          answer({});
+          return;
+        }
         // The surface a GPU capture would be started on, if the page asks for
         // one next (see nativeVideo.ts).
-        noteSharedSource(source);
-        answer(withAudio(source));
+        noteSharedSource(shared);
+        answer(withAudio(shared));
       })().catch((err) => {
         // Anything that went wrong on the way to an answer — the source list
         // failing, the picker window dying, the saved-source lookup throwing.
