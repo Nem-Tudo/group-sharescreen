@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MdClose, MdTune } from "react-icons/md";
+import { MdClose } from "react-icons/md";
 import Tippy from "@tippyjs/react";
 import useNtPopups from "ntpopups";
 import { useAuth } from "@/lib/AuthContext";
@@ -161,7 +161,7 @@ export function PartnerAdsSettingsButton({ folded = false }: { folded?: boolean 
       title={t("partnerAds.cardSettings")}
       className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-60 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10"
     >
-      <MdTune className="h-3.5 w-3.5" />
+      <MdClose className="h-3.5 w-3.5" />
     </button>
   );
   return (
