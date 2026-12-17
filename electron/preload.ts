@@ -248,6 +248,17 @@ contextBridge.exposeInMainWorld("golive", {
     );
   },
 
+  /** Subscribes to "the machine woke from sleep". Returns an unsubscribe. */
+  onPowerResume(callback: unknown): () => void {
+    if (typeof callback !== "function") return () => {};
+    const emit = callback as () => void;
+    const listener = () => emit();
+    ipcRenderer.on(IPC.powerResume, listener);
+    return () => {
+      ipcRenderer.off(IPC.powerResume, listener);
+    };
+  },
+
   /**
    * Whether the window is minimised or closed to the tray, now and on every
    * change — see IPC.windowBackground for why the page cannot just read

@@ -1,6 +1,7 @@
 "use client";
 
 import { trackEvent } from "./analytics";
+import { getDesktopBridge } from "./desktop";
 import type { VideoSource, VideoSourceKind } from "./videoSource";
 import type { MusicControlMode, MusicSource, MusicSourceKind } from "./musicSource";
 import type { Announcement } from "./announcement";
@@ -1882,6 +1883,7 @@ class SignalingClient {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") wake();
     });
+    getDesktopBridge()?.onPowerResume?.(wake);
   }
 
   private scheduleReconnect() {
