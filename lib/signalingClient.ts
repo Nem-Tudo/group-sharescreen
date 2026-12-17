@@ -31,6 +31,7 @@ import { isUserMentionedInMessage, containsBroadcastMention } from "./chatMentio
 import { showNotification } from "./notifications";
 import { isObsClient } from "./browserEnv";
 import { getSignalingWsUrl } from "./roomsApi";
+import { watchWakeGap } from "./wakeGap";
 import { withLocaleParam } from "./apiLocale";
 import { getGroupVoiceSession, setGroupVoiceSession } from "./groupVoiceSession";
 import { groupVoiceHandle } from "./groupLinks";
@@ -1372,6 +1373,11 @@ class SignalingClient {
   // dead, and the browser may take minutes to notice. Any inbound message
   // proves life; the watchdog pings and closes a socket that stays silent.
   private lastMessageAt = 0;
+  // null: no wake in flight; else whether it was forced (sleep is certain, so
+  // peer connections are suspect too). Flushed once signaling is proven usable.
+  private wakePending: boolean | null = null;
+  private wakeProbing = false;
+  private wakeListeners = new Set<(forced: boolean) => void>();
   private livenessTimer: ReturnType<typeof setInterval> | null = null;
   private revalidateTimer: ReturnType<typeof setTimeout> | null = null;
   // Backoff is only forgiven once a socket has stayed up for a while, so a
@@ -1761,6 +1767,8 @@ class SignalingClient {
       // disable reconnection for a connection that is perfectly healthy.
       if (this.ws !== ws) return;
       this.lastMessageAt = Date.now();
+      // Nothing to repair when we are not in a room.
+      if (!this.desiredRoom) this.wakePending = null;
       this.startLiveness();
       if (this.stableTimer) clearTimeout(this.stableTimer);
       this.stableTimer = setTimeout(() => {
@@ -1782,6 +1790,9 @@ class SignalingClient {
     ws.onmessage = (event) => {
       if (this.ws !== ws) return;
       this.lastMessageAt = Date.now();
+      // Any frame after a wake proves this socket survived the sleep.
+      const proven = this.wakeProbing;
+      this.wakeProbing = false;
       let msg: Record<string, unknown>;
       try {
         msg = JSON.parse(event.data as string);
@@ -1789,11 +1800,14 @@ class SignalingClient {
         return;
       }
       this.handleMessage(msg);
+      if (proven) this.flushWake();
     };
 
     ws.onclose = (event) => {
       if (this.ws !== ws) return;
       this.stopLiveness();
+      this.stopClockSync();
+      this.wakeProbing = false;
       this.clearRegisterAck();
       this.lastCloseCode = event.code;
       // Deliberately keep the last-known room/peers instead of blanking
@@ -1873,15 +1887,44 @@ class SignalingClient {
   private bindWakeListeners() {
     if (this.wakeListenersBound || typeof window === "undefined") return;
     this.wakeListenersBound = true;
-    const wake = () => {
-      if (!this.desiredName && !this.wantsConnection) return;
-      this.revalidate();
-    };
+    const wake = () => this.wake(false);
     window.addEventListener("online", wake);
     window.addEventListener("pageshow", wake);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") wake();
     });
+    watchWakeGap(() => this.wake(true));
+  }
+
+  /** Calls `cb` once a wake has been handled and signaling is usable again. */
+  onWake(cb: (forced: boolean) => void) {
+    this.wakeListeners.add(cb);
+    return () => this.wakeListeners.delete(cb);
+  }
+
+  /**
+   * The machine probably just woke or got its network back: check the socket
+   * (revalidate), then tell onWake listeners once it is alive or reconnected
+   * and the room is re-joined. `forced`: the sleep is certain, so peer
+   * connections are suspect even if they still report "connected".
+   */
+  wake(forced = false) {
+    if (!this.desiredName && !this.wantsConnection) return;
+    this.wakePending = (this.wakePending ?? false) || forced;
+    this.wakeProbing = this.ws?.readyState === WebSocket.OPEN;
+    this.revalidate();
+  }
+
+  private flushWake() {
+    const forced = this.wakePending;
+    if (forced === null) return;
+    this.wakePending = null;
+    this.wakeListeners.forEach((l) => l(forced));
+  }
+
+  private stopClockSync() {
+    if (this.clockSyncTimer) clearInterval(this.clockSyncTimer);
+    this.clockSyncTimer = null;
   }
 
   private scheduleReconnect() {
@@ -2221,6 +2264,7 @@ class SignalingClient {
         this.clearedRefusal = null;
         if (msg.reclaimed === true) this.reassertOwnState();
         this.roomJoinedListeners.forEach((l) => l());
+        this.flushWake();
         break;
       }
       // The server's server/captcha.ts rejected (or never received) a
@@ -3613,6 +3657,9 @@ class SignalingClient {
     this.ws?.close();
     this.ws = null;
     this.stopLiveness();
+    this.stopClockSync();
+    this.wakePending = null;
+    this.wakeProbing = false;
     this.setState({ ...initialState });
   }
 
@@ -3920,7 +3967,7 @@ class SignalingClient {
   // socket has just opened) and a slow trickle afterwards, so a laptop that
   // slept through an NTP correction re-converges on its own.
   private startClockSync() {
-    if (this.clockSyncTimer) clearInterval(this.clockSyncTimer);
+    this.stopClockSync();
     this.clockSampleRttMs = Number.POSITIVE_INFINITY;
     const sample = () => this.rawSend({ type: "time-sync", t0: Date.now() });
     sample();
