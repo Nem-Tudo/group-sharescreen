@@ -19,6 +19,15 @@
 	<!-- Shared with the screen broadcast extension (Broadcast/): where the
 	     app leaves it the room to join and reads back how it is going — see
 	     BroadcastShared.swift. -->
+	<!-- Universal Links: a golive.nemtudo.me link opens the app instead of
+	     Safari. iOS checks the site's /.well-known/apple-app-site-association
+	     (which paths: the site's lib/appLinks.ts); the link arrives as
+	     appUrlOpen in lib/capacitorBridge.ts. CI's automatic signing adds the
+	     Associated Domains capability to the App ID on its own. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:golive.nemtudo.me</string>
+	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.me.nemtudo.golive</string>

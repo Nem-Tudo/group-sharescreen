@@ -10696,7 +10696,11 @@ function WatchRoomView({
             ? translate("watch.watchRoom.systemAudioPermissionBlocked")
             : shareSystemAudioUnavailable === "denied"
               ? translate("watch.watchRoom.systemAudioPermissionDenied")
-              : translate("watch.watchRoom.systemAudioCouldNotBeCaptured")}
+              : shareSystemAudioUnavailable === "refused"
+                ? translate("watch.watchRoom.systemAudioRefused")
+                : shareSystemAudioUnavailable === "filtered"
+                  ? translate("watch.watchRoom.systemAudioFiltered")
+                  : translate("watch.watchRoom.systemAudioCouldNotBeCaptured")}
           {/* Android stops showing the prompt after repeated refusals, so
               asking again from here would do nothing — the settings screen
               is the only place left to grant it. */}

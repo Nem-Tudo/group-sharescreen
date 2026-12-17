@@ -4586,6 +4586,8 @@
   "mobileQualitySheet.quality": "Calidad",
   "mobileQualitySheet.startSharing": "Transmitir pantalla",
   "watch.watchRoom.systemAudioCouldNotBeCaptured": "No se pudo capturar el audio del sistema. La transmisión continúa, pero sin sonido.",
+  "watch.watchRoom.systemAudioRefused": "El navegador no pudo capturar el sonido del ordenador (el driver de los auriculares o de la tarjeta de sonido lo rechazó). La transmisión continúa, pero sin sonido. Prueba a cambiar el dispositivo de salida predeterminado de Windows o usa la app de Go Live.",
+  "watch.watchRoom.systemAudioFiltered": "El sonido del ordenador se envía en modo de compatibilidad: el sonido del propio navegador (otras pestañas) queda fuera de la transmisión.",
   "watch.watchRoom.shareNoFrames": "Tu pantalla no se está capturando: quienes miran solo ven negro. Si elegiste una ventana minimizada, ábrela. Si no, cierra programas anti-cheat o de grabación de pantalla y, si la computadora tiene dos tarjetas gráficas, elige para GoLive (o el navegador) la que está conectada al monitor en Configuración de Windows > Sistema > Pantalla > Gráficos. Después, detén y vuelve a iniciar la transmisión.",
   "watch.watchRoom.systemAudioPermissionBlocked": "El sonido no se está enviando: el micrófono de Go Live está bloqueado en Android. Permítelo en Permisos → Micrófono y vuelve a transmitir.",
   "watch.watchRoom.systemAudioPermissionDenied": "El sonido no se está enviando porque se denegó el permiso de audio. Go Live lo volverá a pedir en la próxima transmisión.",

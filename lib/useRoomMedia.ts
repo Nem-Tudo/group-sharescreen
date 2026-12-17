@@ -150,6 +150,15 @@ import {
   reportShareAudioRefused,
   setOwnAudioFilterEnabled,
 } from "./ownAudioFilter";
+import {
+  SHARE_AUDIO_FALLBACK_EVENTS,
+  SHARE_AUDIO_FALLBACK_FEATURE,
+  countShareAudioFallback,
+  filteredAudioRemembered,
+  rememberFilteredAudio,
+  setShareAudioFallbackEnabled,
+  shouldRetryFiltered,
+} from "./shareAudioFallback";
 import { GPU_SURVEY_FEATURE, noteGpuShareStarted } from "./gpuShareSurvey";
 import { isClassicSend, NEW_SEND_FEATURE, setClassicSend } from "./classicSend";
 import { H264_SEND_FEATURE, setH264Send } from "./h264Send";
@@ -3322,6 +3331,12 @@ export function useRoomMedia(room: string) {
   useEffect(() => {
     setOwnAudioFilterEnabled(ownAudioFilterFeature.enabled);
   }, [ownAudioFilterFeature.enabled]);
+  // Experiment "share-audio-fallback" (see lib/shareAudioFallback): read when
+  // a screen share's system audio is refused; exposure counted while sharing.
+  const shareAudioFallbackFeature = useFeature(SHARE_AUDIO_FALLBACK_FEATURE, { track: false });
+  useEffect(() => {
+    setShareAudioFallbackEnabled(shareAudioFallbackFeature.enabled);
+  }, [shareAudioFallbackFeature.enabled]);
 
   const shareResolutionRef = useRef(shareResolution);
   const shareFpsRef = useRef(shareFps);
@@ -3341,7 +3356,13 @@ export function useRoomMedia(room: string) {
   // error, and it is what stops a ticked box from silently doing nothing.
   // Null while there is nothing to say; otherwise why, so the notice can
   // point somebody whose permission is blocked at the settings screen.
-  const [systemAudioUnavailable, setSystemAudioUnavailable] = useState<SystemAudioUnavailableReason | null>(null);
+  // "refused": the browser could not start the system audio at all (a
+  // driver that refuses the loopback), so the share went out video only.
+  // "filtered": it went out with the filtered capture instead (see
+  // lib/shareAudioFallback.ts), which leaves the browser's own sound out.
+  const [systemAudioUnavailable, setSystemAudioUnavailable] = useState<
+    SystemAudioUnavailableReason | "refused" | "filtered" | null
+  >(null);
   // The share is running but its capture has never produced a picture (see
   // lib/shareFrameWatch.ts) — the room says so instead of a silent black tile.
   const [shareNoFrames, setShareNoFrames] = useState(false);
@@ -3735,14 +3756,23 @@ export function useRoomMedia(room: string) {
       // mangles music/game audio into something that sounds noise-gated.
       // Screen/tab audio isn't a voice call, so it should pass through
       // unprocessed — stereo, uncompressed dynamic range.
-      const audioConstraints = {
+      // Every attempt starts with no notice: one left from the previous
+      // share would be saying something untrue about this one.
+      setSystemAudioUnavailable(null);
+      // Experiment "share-audio-fallback": this browser already learned that
+      // only the filtered capture works here (see lib/shareAudioFallback.ts).
+      const rememberedFiltered = filteredAudioRemembered();
+      const audioConstraints: MediaTrackConstraints & { restrictOwnAudio?: boolean } = {
         echoCancellation: false,
         noiseSuppression: false,
         autoGainControl: false,
         // Experiment "share-own-audio-filter": leave the room's own voices
         // out of the system audio (see lib/ownAudioFilter.ts).
         ...ownAudioConstraints(),
+        ...(rememberedFiltered ? { restrictOwnAudio: true } : {}),
       };
+      const askedFiltered = audioConstraints.restrictOwnAudio === true;
+      if (rememberedFiltered) countShareAudioFallback(SHARE_AUDIO_FALLBACK_EVENTS.remembered);
       // In the desktop app on Windows 11, the system audio comes from
       // somewhere else entirely: a native helper capturing the mix with
       // GoLive's own process tree excluded, so the share does not carry the
@@ -3807,7 +3837,41 @@ export function useRoomMedia(room: string) {
           if (err instanceof DOMException && err.name === "NotReadableError") {
             if (!excluded) reportShareAudioRefused();
             audioRetried = true;
+            // The remembered filtered capture stopped working too (driver
+            // changed, headset unplugged): forget it, the next share asks
+            // for the full mix again.
+            if (rememberedFiltered) rememberFilteredAudio(false);
             return (async () => {
+              // Experiment "share-audio-fallback": before giving up on sound,
+              // ask for the filtered capture, which Chromium takes through a
+              // different Windows path than the default output's loopback
+              // (see lib/shareAudioFallback.ts). In a browser this opens the
+              // picker once more; the next share remembers and skips this.
+              if (!excluded && shouldRetryFiltered(askedFiltered)) {
+                countShareAudioFallback(SHARE_AUDIO_FALLBACK_EVENTS.retry);
+                await getDesktopBridge()?.useSavedShareSource?.();
+                try {
+                  const filtered = await navigator.mediaDevices.getDisplayMedia({
+                    video: displayConstraints,
+                    audio: { ...audioConstraints, restrictOwnAudio: true } as MediaTrackConstraints,
+                  });
+                  void takeWindowShareReport();
+                  if (filtered.getAudioTracks().length > 0) {
+                    countShareAudioFallback(SHARE_AUDIO_FALLBACK_EVENTS.ok);
+                    rememberFilteredAudio(true);
+                    setSystemAudioUnavailable("filtered");
+                  }
+                  return filtered;
+                } catch (filteredErr) {
+                  const filteredReport = await takeWindowShareReport();
+                  if (isVideoSourceFailure(filteredErr)) throw await windowCaptureBlocked(filteredReport);
+                  // Anything but the same refusal (the picker cancelled) ends here.
+                  if (!(filteredErr instanceof DOMException && filteredErr.name === "NotReadableError")) {
+                    throw filteredErr;
+                  }
+                  countShareAudioFallback(SHARE_AUDIO_FALLBACK_EVENTS.fail);
+                }
+              }
               // In the desktop app the retry would otherwise open the picker
               // again, for a choice the person made a second ago. The shell
               // saved that choice on the way out (see its display-media
@@ -3825,6 +3889,9 @@ export function useRoomMedia(room: string) {
                 throw retryErr;
               }
               void takeWindowShareReport();
+              // The share works, but silent: say so, instead of leaving the
+              // person to find out from the room that nobody hears anything.
+              setSystemAudioUnavailable("refused");
               return retried;
             })();
           }
@@ -4851,6 +4918,7 @@ export function useRoomMedia(room: string) {
   useFeature(H264_SEND_FEATURE, { track: screen.active });
   useFeature(STEREO_AUDIO_FEATURE, { track: screen.active });
   useFeature(OWN_AUDIO_FILTER_FEATURE, { track: screen.active });
+  useFeature(SHARE_AUDIO_FALLBACK_FEATURE, { track: screen.active });
   useFeature(AV1_HW_ONLY_FEATURE, { track: Object.keys(screen.remoteStreams).length > 0 });
   useFeature(ADAPT_FIX_FEATURE, { track: screen.active });
   useFeature(OFF_CARD_CAP_FEATURE, { track: screen.active });

@@ -38,6 +38,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { DesktopBridge } from "./desktop";
 import { desktopOAuthNonce } from "./desktop";
 import { closeTopLayer } from "./nativeApp";
+import { APP_LINK_HOST } from "./appLinks";
 
 const PROTOCOL = "golive";
 
@@ -93,6 +94,22 @@ function handleDeepLink(rawUrl: string) {
   } catch {
     return;
   }
+
+  // An App Link / Universal Link: an ordinary https://golive.nemtudo.me/...
+  // link the OS handed to the app instead of the browser (lib/appLinks.ts).
+  // The page it names is this same site, so it opens right here. Only the
+  // path travels: the origin stays the WebView's own.
+  if (parsed.protocol === "https:" && (parsed.host === APP_LINK_HOST || parsed.host === window.location.host)) {
+    const target = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    if (!target.startsWith("/") || target.startsWith("//")) return;
+    // Already there (the app opened on that page anyway): a reload would only
+    // drop whatever the page was doing.
+    if (target === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = target;
+    return;
+  }
+
   if (parsed.protocol !== `${PROTOCOL}:`) return;
 
   // `new URL("golive://oauth#x")` puts "oauth" in `host`, not `pathname` —
@@ -153,6 +170,20 @@ function handleBackButton(canGoBack: boolean, minimize: () => void) {
 
 let initStarted = false;
 
+const LAUNCH_URL_KEY = "golive-launch-url";
+
+/** True if this launch URL was already opened; marks it opened otherwise. */
+function launchUrlHandled(url: string): boolean {
+  try {
+    if (sessionStorage.getItem(LAUNCH_URL_KEY) === url) return true;
+    sessionStorage.setItem(LAUNCH_URL_KEY, url);
+  } catch {
+    // No storage: the same-page check in handleDeepLink still stops a
+    // https link from looping.
+  }
+  return false;
+}
+
 // Fire-and-forget from a top-level effect (see components/CapacitorBridge.tsx).
 // A no-op everywhere that isn't this specific shell: every consumer of
 // `window.golive` already has to tolerate it being absent (an ordinary
@@ -186,8 +217,12 @@ export async function initCapacitorBridge(): Promise<void> {
   // URL already attached rather than firing appUrlOpen into a listener that
   // isn't registered yet — the exact counterpart of electron/main.ts reading
   // its own process.argv before creating a window.
+  //
+  // Once per launch: the OS keeps returning that same URL for the life of the
+  // process, and handleDeepLink's full navigation loads a new page that runs
+  // this again — without the mark it would open the link forever.
   const launch = await App.getLaunchUrl().catch(() => null);
-  if (launch?.url) handleDeepLink(launch.url);
+  if (launch?.url && !launchUrlHandled(launch.url)) handleDeepLink(launch.url);
 
   const info = await App.getInfo().catch(() => null);
 

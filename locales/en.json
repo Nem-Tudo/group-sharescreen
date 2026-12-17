@@ -4586,6 +4586,8 @@
   "mobileQualitySheet.quality": "Quality",
   "mobileQualitySheet.startSharing": "Share screen",
   "watch.watchRoom.systemAudioCouldNotBeCaptured": "System audio could not be captured. The broadcast carries on, but without sound.",
+  "watch.watchRoom.systemAudioRefused": "The browser could not capture your computer's sound (the headset or sound card driver refused it). The broadcast carries on, but without sound. Try changing Windows' default output device or using the Go Live app.",
+  "watch.watchRoom.systemAudioFiltered": "Your computer's sound is going out in compatibility mode: sound from the browser itself (other tabs) is left out of the broadcast.",
   "watch.watchRoom.shareNoFrames": "Your screen is not being captured: viewers only see black. If you picked a minimized window, restore it. Otherwise, close anti-cheat or screen recording programs and, if the computer has two graphics cards, set GoLive (or the browser) to use the one the monitor is plugged into in Windows Settings > System > Display > Graphics. Then stop and start the broadcast again.",
   "watch.watchRoom.systemAudioPermissionBlocked": "Sound is not being sent: Go Live's microphone is blocked on Android. Allow it under Permissions → Microphone and share again.",
   "watch.watchRoom.systemAudioPermissionDenied": "Sound is not being sent because the audio permission was denied. Go Live will ask again on your next share.",

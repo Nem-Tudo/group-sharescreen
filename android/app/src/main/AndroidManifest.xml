@@ -38,6 +38,39 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="golive" />
             </intent-filter>
+
+            <!-- App Links: a golive.nemtudo.me link tapped anywhere (WhatsApp,
+                 Discord, Chrome from another site) opens here instead of the
+                 browser. autoVerify makes Android check the site's
+                 /.well-known/assetlinks.json at install; without a match it
+                 still asks "abrir com", it just doesn't skip the question.
+                 The paths are lib/appLinks.ts's list — keep the two equal.
+                 The URL arrives in lib/capacitorBridge.ts's handleDeepLink. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="golive.nemtudo.me" />
+                <data android:path="/" />
+                <data android:path="/rooms" />
+                <data android:path="/groups" />
+                <data android:path="/friends" />
+                <data android:path="/me" />
+                <data android:path="/pro" />
+                <data android:path="/redeem" />
+                <data android:path="/badges" />
+                <data android:path="/worldmap" />
+                <data android:pathPrefix="/watch/" />
+                <data android:pathPrefix="/invite/" />
+                <data android:pathPrefix="/gift/" />
+                <data android:pathPrefix="/chamado/" />
+                <data android:pathPrefix="/groups/" />
+                <data android:pathPrefix="/user/" />
+                <data android:pathPrefix="/theme/" />
+                <data android:pathPrefix="/workshop" />
+                <data android:pathPrefix="/me/" />
+            </intent-filter>
         </activity>
 
         <!-- Screen sharing's native half — see ScreenCapturePlugin.java and

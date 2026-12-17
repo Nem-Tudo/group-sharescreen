@@ -196,6 +196,16 @@ const nextConfig: NextConfig = {
         source: "/.well-known/openid-configuration",
         destination: "/api/oidc-configuration",
       },
+      // The phone apps' claim on this domain, so a golive.nemtudo.me link
+      // opens the app instead of the browser — see lib/appLinks.ts.
+      {
+        source: "/.well-known/assetlinks.json",
+        destination: "/api/app-links/android",
+      },
+      {
+        source: "/.well-known/apple-app-site-association",
+        destination: "/api/app-links/apple",
+      },
     ];
   },
   async redirects() {
