@@ -193,7 +193,7 @@ export function RecordingModal({
           autoPlay
           onTimeUpdate={onTimeUpdate}
           onLoadedMetadata={onLoadedMetadata}
-          className="max-h-[55vh] w-full rounded-lg bg-black"
+          className="max-h-[55dvh] w-full rounded-lg bg-black"
         />
         {/* What the download will carry, shown where it will be. Lifted above
             the native controls bar. */}

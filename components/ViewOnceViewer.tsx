@@ -136,7 +136,7 @@ export function ViewOnceViewer({
       )}
 
       {phase.kind === "ready" && (
-        <div className="relative flex max-h-[88vh] max-w-[92vw] items-center justify-center overflow-hidden">
+        <div className="relative flex max-h-[88dvh] max-w-[92vw] items-center justify-center overflow-hidden">
           {phase.type.startsWith("video/") ? (
             <video
               src={phase.url}
@@ -146,7 +146,7 @@ export function ViewOnceViewer({
               disablePictureInPicture
               disableRemotePlayback
               controlsList="nodownload noremoteplayback noplaybackrate"
-              className="max-h-[88vh] max-w-[92vw]"
+              className="max-h-[88dvh] max-w-[92vw]"
             />
           ) : phase.type.startsWith("audio/") ? (
             <div className="flex h-48 w-[min(28rem,90vw)] items-center justify-center rounded-2xl bg-zinc-900 px-6">
@@ -154,7 +154,7 @@ export function ViewOnceViewer({
             </div>
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- an in-memory Blob; next/image cannot take one
-            <img src={phase.url} alt="" draggable={false} className="max-h-[88vh] max-w-[92vw] object-contain" />
+            <img src={phase.url} alt="" draggable={false} className="max-h-[88dvh] max-w-[92vw] object-contain" />
           )}
           {phase.watermark && <ViewerWatermark label={account ? `@${account.username}` : ""} />}
         </div>

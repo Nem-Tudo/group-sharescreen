@@ -144,7 +144,7 @@ export function PollCreateDialog({ people }: { people: ToolPerson[] }) {
         role="dialog"
         aria-modal
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
       >
         <CreateToolForm
           kind="poll"

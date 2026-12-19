@@ -377,7 +377,7 @@ export function ReactionsDialog({
                               : t("groups.reactionsDialog.removeReaction", { name: person.name })
                           }
                           // Always there on a touch screen; on hover (or focus) with a mouse.
-                          className="mr-1 shrink-0 cursor-pointer rounded-full p-1.5 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover/row:opacity-100 dark:hover:text-red-400"
+                          className="mr-1 shrink-0 cursor-pointer rounded-full p-1.5 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600 focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:group-hover/row:opacity-100 dark:hover:text-red-400"
                         >
                           <MdClose className="h-4 w-4" />
                         </button>

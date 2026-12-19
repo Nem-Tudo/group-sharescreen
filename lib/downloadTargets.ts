@@ -58,3 +58,10 @@ export function findReleaseAsset(
 ): ReleaseAsset | null {
   return assets?.find((asset) => ASSET_PATTERN[platform].test(asset.name)) ?? null;
 }
+
+/**
+ * The phone apps' store pages. The App Store link leaves the country out, so
+ * the store opens it in the person's own.
+ */
+export const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=me.nemtudo.golive";
+export const APP_STORE_URL = "https://apps.apple.com/app/id6842553000";

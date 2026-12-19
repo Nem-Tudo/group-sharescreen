@@ -8,6 +8,7 @@ import { noteAppOpen } from "@/lib/appReview";
 import { useAuth } from "@/lib/AuthContext";
 import { useAccountToken } from "@/lib/accountApi";
 import { appStoreBilling, useAppleStoreSync } from "@/lib/appleStore";
+import { useIosLongPress } from "@/lib/iosLongPress";
 
 // Mounted once in the root layout, next to PresenceReporter — same pattern,
 // same reason: a component with no UI of its own whose only job is to run a
@@ -29,6 +30,9 @@ export function CapacitorBridge() {
   const { refresh } = useAuth();
   const token = useAccountToken();
   useAppleStoreSync(token, refresh);
+  // A held finger opens the menus that only open on `contextmenu`, which
+  // iOS never raises (lib/iosLongPress). The iOS app only, in the experiment.
+  useIosLongPress();
 
   useEffect(() => {
     if (appStoreBilling()) document.documentElement.setAttribute("data-iap", "");

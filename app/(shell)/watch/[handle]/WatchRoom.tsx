@@ -1491,7 +1491,7 @@ function ShareControls({
           placement="bottom"
           tooltip={t("watch.watchRoom.addAnotherCamera", { count: addCamera.count, limit: addCamera.limit })}
           content={
-            <div className="max-h-[80vh] overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="max-h-[80dvh] overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
               {addCamera.panel}
             </div>
           }
@@ -1544,7 +1544,7 @@ function ShareControls({
           placement="bottom"
           tooltip={t("watch.watchRoom.cameraEffects")}
           content={
-            <div className="max-h-[80vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="max-h-[80dvh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
               {effectsButton.buttonPanel}
             </div>
           }
@@ -9657,7 +9657,7 @@ function WatchRoomView({
       placement="bottom-end"
       tooltip={translate("watch.watchRoom.moreOptions")}
       content={
-        <div className="flex max-h-[80vh] w-80 flex-col gap-1 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="flex max-h-[80dvh] w-80 flex-col gap-1 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
           {menuItems}
         </div>
       }

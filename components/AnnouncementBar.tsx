@@ -62,7 +62,9 @@ export function AnnouncementBar({
                 type="button"
                 onClick={onDismiss}
                 aria-label={t("common.closeNotice")}
-                className="text-lg leading-none opacity-80 transition hover:opacity-100"
+                // An 11px glyph: on a finger it reaches into the bar's own padding
+                // (the same box on screen, a target the size of a fingertip).
+                className="text-lg leading-none opacity-80 transition hover:opacity-100 pointer-coarse:-mx-3 pointer-coarse:-my-2.5 pointer-coarse:px-3 pointer-coarse:py-2.5"
                 style={{ color: preset.text }}
               >
                 ×

@@ -1585,6 +1585,26 @@ body:has([data-group-shell]) {
   user-select: text;
 }
 
+/* No double-tap zoom, anywhere. Two quick taps on a control (the mic, a
+   "+1", a tile) zoomed the page in on iOS: the viewport limit set for iOS
+   (lib/iosViewport) only stops the zoom the browser does on its own, and
+   Safari still lets the user's gestures through it — double tap included.
+   `manipulation` keeps panning and pinch-zoom and drops only the double tap,
+   which also lets a tap fire at once instead of waiting to see if a second
+   one is coming.
+
+   On every element rather than on <html>: WebKit starts the computation over
+   at each scroll container (the chat, every list), so a value set on the
+   root never reaches what is inside them. In the base layer, so any
+   `touch-none` / `touch-pan-*` utility (a drawing pad, a sheet's grab bar, a
+   slider) still wins, and so does a library's own stylesheet (Leaflet's
+   map), which is not in a layer at all. */
+@layer base {
+  * {
+    touch-action: manipulation;
+  }
+}
+
 /* ─── The app on a phone ───────────────────────────────────────────────────
 
    Below lg the site's navigation is a tab bar pinned to the bottom of the

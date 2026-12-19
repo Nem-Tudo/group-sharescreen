@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MdExpandMore, MdOutlineSettings } from "react-icons/md";
 import { signalingClient } from "@/lib/signalingClient";
 import { useSignalingSelector, shallow } from "@/lib/useSignalingSelector";
+import { useHydrated } from "@/lib/useHydrated";
 import { selectAccountMenu } from "@/lib/signalingSelectors";
 import { DEFAULT_AVATAR_PATH } from "@/components/UserAvatar";
 import { useAuth } from "@/lib/AuthContext";
@@ -93,7 +94,12 @@ export function AccountMenu() {
   const avatarTip = useTileExperimentTip("avatarBuilder", avatarTipEligible && avatarBuilder.enabled);
   const [avatarBuilderOpen, setAvatarBuilderOpen] = useState(false);
 
-  const name = state.name;
+  // Kept in the browser, so unknown to the server: the render that hydrates
+  // draws nothing, as the server did, and the menu comes a tick later. Drawn
+  // at once it did not match, and React redrew the whole page on every full
+  // load (see useHydrated).
+  const hydrated = useHydrated();
+  const name = hydrated ? state.name : null;
   const isAccount = Boolean(authAccount || state.account);
   const previousNameRef = useRef(name);
 

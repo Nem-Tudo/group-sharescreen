@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { trackEvent, trackDownloadClick } from "@/lib/analytics";
-import { DownloadIcon, ShareIcon } from "@/components/icons";
+import { DownloadIcon } from "@/components/icons";
 import { Tooltip } from "@/components/Tooltip";
 import { isIosDevice, isStandaloneDisplay } from "@/lib/browserEnv";
 import { isAppShell } from "@/lib/desktop";
-import { detectDownloadPlatform, type DownloadPlatform } from "@/lib/downloadTargets";
+import { APP_STORE_URL, detectDownloadPlatform, type DownloadPlatform } from "@/lib/downloadTargets";
 import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
+import { isTabBarRoute, useSoftKeyboardOpen } from "@/lib/mobileShell";
+import { LG_BREAKPOINT_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 
 // Fired by Chromium browsers (Chrome/Edge on Android, desktop Chrome) when
 // the page meets PWA installability criteria (manifest + icons + served
@@ -38,10 +40,11 @@ const LABEL: Record<DownloadPlatform, string> = {
 //   desktop — the real Electron build (see electron/), which is strictly
 //             better than a PWA here: a native screen picker, a working
 //             OAuth handoff, and room links that open in the app.
-//   Android — a PWA install via beforeinstallprompt, because there is no
-//             native mobile build and there is not going to be one.
-//   iOS     — the same PWA, but Safari has no install API, so it gets
-//             instructions for the manual "Share > Add to Home Screen".
+//   Android — a PWA install via beforeinstallprompt.
+//   iOS     — the App Store app (ios/), for the reason the desktop gets its
+//             own: it shares the iPhone's screen and receives notifications,
+//             which the PWA could not. It replaced instructions for Safari's
+//             manual "Share > Add to Home Screen" (Safari has no install API).
 //
 // Once installed (running standalone), already inside the desktop app, or
 // dismissed, it stays gone — this is a one-time nudge, not a recurring nag.
@@ -58,6 +61,8 @@ export function InstallAppButton() {
   // server/client render mismatch and no flash of a control that's about to
   // disappear anyway.
   const [visible, setVisible] = useState(false);
+  const wide = useMediaQuery(LG_BREAKPOINT_QUERY);
+  const keyboard = useSoftKeyboardOpen();
 
   useEffect(() => {
     if (isStandaloneDisplay()) return;
@@ -142,6 +147,12 @@ export function InstallAppButton() {
   // different thing from the download, and /app only mentions it in passing.
   if (downloadPlatform && pathname === "/app") return null;
   if (pathname?.startsWith("/stream") || pathname?.startsWith("/obs") || pathname?.startsWith("/cam")) return null;
+  // On a phone the card stands on the tab bar, and only where there is one.
+  // In a room, a text channel or a call the bottom of the screen belongs to
+  // that screen's own controls — the call bar, the composer — and the card
+  // was sitting right on top of them. Same while typing: the keyboard takes
+  // the tab bar away, and the card would drop onto the field being typed in.
+  if (!wide && (!isTabBarRoute(pathname) || keyboard)) return null;
 
   return (
     <div className="fixed inset-x-4 bottom-[calc(var(--app-tabbar-h)+1rem)] z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-black/10 bg-white p-3 shadow-lg dark:border-white/10 dark:bg-zinc-900 sm:inset-x-auto sm:right-4">
@@ -150,18 +161,14 @@ export function InstallAppButton() {
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-          {downloadPlatform ? t("installAppButton.downloadTheGoliveApp") : t("installAppButton.installGolive")}
+          {downloadPlatform || showIosHint ? t("installAppButton.downloadTheGoliveApp") : t("installAppButton.installGolive")}
         </p>
         {downloadPlatform ? (
           <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
             {t("installAppButton.removeTheEchoFromBroadcastsGet")}
           </p>
         ) : showIosHint ? (
-          <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-zinc-600 dark:text-zinc-400">
-            {t("installAppButton.tapOn")}
-            <ShareIcon className="h-3.5 w-3.5 shrink-0" />
-            {t("installAppButton.andThenOnAddToHome")}
-          </p>
+          <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{t("installAppButton.iosApp")}</p>
         ) : (
           <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{t("installAppButton.quickAccessStraightFromTheHome")}</p>
         )}
@@ -185,23 +192,37 @@ export function InstallAppButton() {
         >
           {t("installAppButton.download")}
         </Link>
+      ) : showIosHint ? (
+        // Straight to the store, unlike the desktop's: the App Store opens on
+        // the app's own page, which explains it better than a page of ours.
+        <a
+          href={APP_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => {
+            trackDownloadClick("install-prompt", "ios");
+            dismiss();
+          }}
+          className="shrink-0 rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 dark:bg-zinc-50 dark:text-zinc-950"
+        >
+          {t("installAppButton.download")}
+        </a>
       ) : (
-        !showIosHint && (
-          <button
-            type="button"
-            onClick={handleInstallClick}
-            className="shrink-0 rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 dark:bg-zinc-50 dark:text-zinc-950"
-          >
-            {t("installAppButton.install")}
-          </button>
-        )
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          className="shrink-0 rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 dark:bg-zinc-50 dark:text-zinc-950"
+        >
+          {t("installAppButton.install")}
+        </button>
       )}
       <Tooltip content={t("common.close")}>
         <button
           type="button"
           onClick={dismiss}
           aria-label={t("common.close")}
-          className="shrink-0 text-lg leading-none text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+          // A finger-sized target around the small ×, without moving it.
+          className="-m-2 flex h-9 w-9 shrink-0 items-center justify-center text-lg leading-none text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
         >
           ×
         </button>

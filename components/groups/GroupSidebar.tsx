@@ -1002,7 +1002,11 @@ export function GroupRoomsPanel({
         e.stopPropagation();
         openChannelSettings(group.id, channelId);
       }}
-      className="shrink-0 rounded p-0.5 text-zinc-400 opacity-0 transition hover:text-zinc-800 focus-visible:opacity-100 group-hover/room:opacity-100 dark:hover:text-zinc-200"
+      // No hover on a touch screen to reveal it — and invisible it was still
+      // there to be hit, so a tap at the end of the row opened the room's
+      // settings instead of the room. Always shown there, finger-sized, like
+      // the category's button below.
+      className="shrink-0 rounded p-0.5 text-zinc-400 opacity-0 transition hover:text-zinc-800 focus-visible:opacity-100 group-hover/room:opacity-100 pointer-coarse:-my-2 pointer-coarse:p-2 pointer-coarse:opacity-100 dark:hover:text-zinc-200"
     >
       <MdSettings className="h-3.5 w-3.5" />
     </span>

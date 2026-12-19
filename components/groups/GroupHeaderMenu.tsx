@@ -115,7 +115,7 @@ export function GroupHeaderMenu() {
         placement="bottom-end"
         tooltip={t("watch.watchRoom.moreOptions")}
         content={
-          <div className="flex max-h-[80vh] w-80 flex-col gap-1 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="flex max-h-[80dvh] w-80 flex-col gap-1 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
             {items}
           </div>
         }

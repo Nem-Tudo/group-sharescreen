@@ -135,7 +135,7 @@ export function NotificationInboxBell({ className = "" }: { className?: string }
       placement="bottom-end"
       tooltip={t("common.notifications")}
       content={
-        <div className="flex max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-zinc-200 bg-white p-2 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="flex max-h-[70dvh] w-80 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-zinc-200 bg-white p-2 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
           <div className="flex items-center justify-between px-1 pb-1">
             <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t("common.notifications")}</p>
             {items.length > 0 && (

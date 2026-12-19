@@ -52,6 +52,15 @@ const MAX_PULL = 84;
  */
 let swallowContextMenuUntil = 0;
 
+/**
+ * Whether a message's own hold has just opened its menu — asked by the hold
+ * that stands in for `contextmenu` in the iPhone app (lib/iosLongPress), so
+ * the same menu does not open a second time.
+ */
+export function holdAnsweredRecently(): boolean {
+  return Date.now() < swallowContextMenuUntil;
+}
+
 export interface MessageGestures {
   /** Spread on the message row — it replaces the row's own onContextMenu. */
   handlers: {

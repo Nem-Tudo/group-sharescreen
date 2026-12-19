@@ -219,7 +219,7 @@ export function AddFriendDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[10vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[10dvh]"
       // Only a press that began *and* ended on the backdrop closes. A plain
       // onClick also fired for a text selection started in the field and let
       // go past the card's edge — the browser reports that click on the
@@ -237,7 +237,7 @@ export function AddFriendDialog({
         role="dialog"
         aria-modal="true"
         aria-label={t("common.addFriend")}
-        className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-black/10 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-950"
+        className="flex max-h-[80dvh] w-full max-w-md flex-col rounded-2xl border border-black/10 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-950"
       >
         <div className="flex items-start justify-between gap-3">
           <div>

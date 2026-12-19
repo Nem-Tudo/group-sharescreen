@@ -80,7 +80,7 @@ export function HandsQueue({
         <span className="text-xs font-normal">{collapsed ? "▸" : "▾"}</span>
       </button>
       {!collapsed && (
-        <div className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto p-2">
+        <div className="flex max-h-[50dvh] flex-col gap-1 overflow-y-auto p-2">
           {micsLocked && hands.length > 0 && (
             <p className="px-1 pb-1 text-[11px] text-zinc-500">{t("roomTools.hands.lockedHint")}</p>
           )}

@@ -288,7 +288,7 @@ export function MessageFinderPanel({
                     // Shown on hover, always reachable by keyboard: a row is
                     // mostly read, and a button on every one of them competes
                     // with the words.
-                    className="absolute right-1 top-1 cursor-pointer rounded-md p-1 text-zinc-400 opacity-0 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 group-hover/row:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    className="absolute right-1 top-1 cursor-pointer rounded-md p-1 text-zinc-400 opacity-0 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                   >
                     <MdClose className="h-3.5 w-3.5" />
                   </button>

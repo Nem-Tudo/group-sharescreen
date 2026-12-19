@@ -120,7 +120,7 @@ function GuideBody({
   })).filter((entry) => entry.perks.length > 0);
 
   return (
-    <div className={`text-left ${scroll ? "max-h-[45vh] overflow-y-auto pr-1" : ""}`}>
+    <div className={`text-left ${scroll ? "max-h-[45dvh] overflow-y-auto pr-1" : ""}`}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400 dark:text-zinc-500">
         {t("planUnlocks.title")}
       </p>

@@ -362,7 +362,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string | null }) {
         }}
         title={copied ? t("common.copied") : t("common.copy")}
         aria-label={copied ? t("common.copied") : t("common.copy")}
-        className="absolute right-1.5 top-1.5 rounded p-1 text-zinc-400 opacity-0 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 group-hover/code:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+        className="absolute right-1.5 top-1.5 rounded p-1 text-zinc-400 opacity-0 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 group-hover/code:opacity-100 pointer-coarse:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
       >
         {copied ? <MdCheck className="h-4 w-4" /> : <MdContentCopy className="h-4 w-4" />}
       </button>

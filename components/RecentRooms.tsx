@@ -88,7 +88,7 @@ export function RecentRooms({ layout = "list" }: { layout?: "list" | "chips" }) 
                   forgetRecentRoom(room.handle);
                 }}
                 aria-label={t("recentRooms.removeNameFromTheRecentRooms", { name })}
-                className="absolute -right-1 -top-1 z-10 hidden h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-500 transition hover:text-zinc-900 group-focus-within:flex group-hover:flex dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+                className="absolute -right-1 -top-1 z-10 hidden h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-500 transition hover:text-zinc-900 group-focus-within:flex group-hover:flex pointer-coarse:flex pointer-coarse:h-5 pointer-coarse:w-5 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
               >
                 <MdClose className="h-2.5 w-2.5" aria-hidden="true" />
               </button>

@@ -41,7 +41,7 @@ export function AccountModal({
       onClick={() => onModeChange(null)}
     >
       <div
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-black/10 bg-white p-8 shadow-xl dark:border-white/10 dark:bg-zinc-950"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-black/10 bg-white p-8 shadow-xl dark:border-white/10 dark:bg-zinc-950"
         // Without this, a click anywhere inside the card bubbles to the
         // backdrop above and closes the dialog — including a click on a text
         // field, which is how a form becomes impossible to fill in.

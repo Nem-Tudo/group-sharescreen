@@ -149,7 +149,7 @@ function CancelSurveyContent({
         aria-busy={busy || undefined}
         aria-label={t("cancelSurvey.title")}
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-950"
+        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-950"
       >
         <div className="flex items-center gap-2 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
           {/* Only once there is something to go back to. */}

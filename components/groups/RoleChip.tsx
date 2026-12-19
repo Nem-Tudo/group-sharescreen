@@ -40,7 +40,7 @@ export function RoleChip({
           style={{ backgroundColor: color ?? "#99aab5" }}
         >
           <MdClose
-            className={`text-white opacity-0 transition group-hover/chip:opacity-100 group-focus-visible/chip:opacity-100 ${
+            className={`text-white opacity-0 transition group-hover/chip:opacity-100 group-focus-visible/chip:opacity-100 pointer-coarse:opacity-100 ${
               md ? "h-3 w-3" : "h-2.5 w-2.5"
             }`}
           />

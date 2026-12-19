@@ -171,7 +171,7 @@ export function ChatImageModal({ preview, onClose }: ChatImageModalProps) {
 
       {/* Image Container */}
       <div
-        className="relative flex items-center justify-center max-h-[85vh] max-w-[92vw]"
+        className="relative flex items-center justify-center max-h-[85dvh] max-w-[92vw]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -179,7 +179,7 @@ export function ChatImageModal({ preview, onClose }: ChatImageModalProps) {
           key={currentSrc}
           src={currentSrc}
           alt={preview.alt || t("chatImageModal.chatImage")}
-          className="max-h-[85vh] max-w-[92vw] rounded-lg object-contain shadow-2xl transition-all"
+          className="max-h-[85dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl transition-all"
         />
       </div>
     </div>,

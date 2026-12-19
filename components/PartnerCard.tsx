@@ -92,7 +92,7 @@ export const MIN_CARD_HEIGHT_PX = 150;
 // Below lg the card shares one drawer with the list *and* chat, and that
 // drawer's height is content-driven — measuring it to size the card would be
 // measuring something the card is part of, which is a feedback loop. A share
-// of the viewport instead, matching the drawer's own max-h-[60vh].
+// of the viewport instead, matching the drawer's own max-h-[60dvh].
 const SMALL_SCREEN_CARD_HEIGHT_FRACTION = 0.33;
 // Same boundary WatchRoom's isWideLayout uses to give this card its own
 // column instead of the shared drawer.

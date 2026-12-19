@@ -148,7 +148,7 @@ export function PixChargeModal({ charge, ...rest }: PixChargeModalProps) {
         aria-modal="true"
         aria-busy={busy || undefined}
         aria-label={t("pixChargeModal.paymentViaPix")}
-        className="flex max-h-[90vh] w-full max-w-sm flex-col overflow-y-auto rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-950"
+        className="flex max-h-[90dvh] w-full max-w-sm flex-col overflow-y-auto rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-950"
       >
         <PixChargeContent key={charge.paymentId} charge={charge} {...rest} />
       </div>

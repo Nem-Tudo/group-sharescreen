@@ -113,7 +113,9 @@ export function BillingRescueNotice() {
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-4 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+      // On a phone it stands on the tab bar, as the install card does: at
+      // bottom-4 it lay across the whole bar and the screen could not be left.
+      className="fixed bottom-[calc(var(--app-tabbar-h)+1rem)] left-4 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
     >
       <button
         type="button"

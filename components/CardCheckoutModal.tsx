@@ -125,7 +125,7 @@ function CheckoutDialog({
         aria-modal="true"
         aria-busy={shaking || undefined}
         aria-label={t("cardCheckoutModal.title")}
-        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-950 ${
+        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-950 ${
           checkout.ui === "embedded" && !paid ? "max-w-lg" : "max-w-sm"
         }`}
       >

@@ -23,6 +23,7 @@ import { refreshGroups, useGroupsSlice } from "@/lib/useGroups";
 import { useSignalingSelector, shallow } from "@/lib/useSignalingSelector";
 import { selectNameSlice } from "@/lib/signalingSelectors";
 import { useT } from "@/lib/useI18n";
+import { useHydrated } from "@/lib/useHydrated";
 import { avatarShapeClass } from "@/lib/avatarShape";
 import { useFeature } from "@/lib/features";
 import { HOME_REDESIGN_FEATURE } from "@/lib/homeRedesign";
@@ -99,8 +100,11 @@ function TabBar({ pathname, counting }: { pathname: string; counting: boolean })
     me: (path === "/me" || path === "/friends") && !dmWindow.open,
   };
 
-  const avatar = account?.avatarUrl || DEFAULT_AVATAR_PATH;
-  const name = account?.displayName ?? state.name ?? "";
+  // The server knows no saved name, so the render that hydrates draws the
+  // same grey dot it sent and the avatar comes a tick later (see useHydrated).
+  const hydrated = useHydrated();
+  const avatar = (hydrated && account?.avatarUrl) || DEFAULT_AVATAR_PATH;
+  const name = hydrated ? (account?.displayName ?? state.name ?? "") : "";
 
   return (
     <nav

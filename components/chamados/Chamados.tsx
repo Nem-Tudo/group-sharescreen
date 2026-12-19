@@ -439,7 +439,7 @@ export function NewChamadoDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[8vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[8dvh]"
       onPointerDown={(e) => {
         pressedBackdropRef.current = e.target === e.currentTarget;
       }}
@@ -454,7 +454,7 @@ export function NewChamadoDialog({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label={t("chamados.new")}
         onSubmit={submit}
-        className="flex max-h-[84vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border border-black/10 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-950"
+        className="flex max-h-[84dvh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border border-black/10 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-950"
       >
         <div className="flex items-start justify-between gap-3">
           <div>

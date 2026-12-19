@@ -171,7 +171,7 @@ export function PartnerMediaTile({
         compact
           ? "h-full aspect-video"
           : fill
-            ? "h-full max-h-[70vh] max-w-2xl mx-auto aspect-video"
+            ? "h-full max-h-[70dvh] max-w-2xl mx-auto aspect-video"
             : "aspect-video"
       }`}
       style={{ backgroundColor: bgColor, color: textColor }}

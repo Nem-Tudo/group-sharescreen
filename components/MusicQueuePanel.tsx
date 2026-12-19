@@ -448,7 +448,7 @@ function QueueRow({
           type="button"
           onClick={onRemove}
           aria-label={t("musicBar.removeFromQueue")}
-          className="shrink-0 rounded p-1 text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-red-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-slate-700"
+          className="shrink-0 rounded p-1 text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-red-600 focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 dark:hover:bg-slate-700"
         >
           <MdDelete className="h-4 w-4" />
         </button>

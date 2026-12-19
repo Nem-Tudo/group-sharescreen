@@ -235,7 +235,7 @@ export function ManageRoomModal({
 
   return (
     <div
-      className={inline ? "flex w-full flex-col gap-4 text-zinc-900 dark:text-zinc-50" : `flex max-h-[92vh] max-w-full flex-col gap-4 overflow-y-auto bg-white p-4 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50 ${
+      className={inline ? "flex w-full flex-col gap-4 text-zinc-900 dark:text-zinc-50" : `flex max-h-[92dvh] max-w-full flex-col gap-4 overflow-y-auto bg-white p-4 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50 ${
         // The map view fills whatever box the popup was opened with — its
         // width is set on the popup itself (see WatchRoom's
         // openRoomLocationPopup), because a fixed width here would be sized

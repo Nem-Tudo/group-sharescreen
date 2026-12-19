@@ -2,12 +2,12 @@
 
 import { useEffect } from "react";
 import { MdClose } from "react-icons/md";
-import { FaGooglePlay } from "react-icons/fa";
+import { FaApple, FaGooglePlay } from "react-icons/fa";
 import { ScreenIcon } from "@/components/icons";
 import { BetaMark } from "@/components/BetaMark";
 import { useT } from "@/lib/useI18n";
-
-const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=me.nemtudo.golive";
+import { isIosDevice } from "@/lib/browserEnv";
+import { APP_STORE_URL, GOOGLE_PLAY_URL } from "@/lib/downloadTargets";
 
 export function MobileScreenShareModal({
   open,
@@ -29,6 +29,10 @@ export function MobileScreenShareModal({
   }, [open, onClose]);
 
   if (!open) return null;
+  // Each phone to its own store: this used to send an iPhone to Google Play,
+  // from before the iOS app existed. Read here rather than kept in state, as
+  // nothing renders until it is opened, on the client.
+  const ios = isIosDevice();
 
   return (
     <div
@@ -36,7 +40,7 @@ export function MobileScreenShareModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950"
+        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -73,24 +77,36 @@ export function MobileScreenShareModal({
           <div className="mt-4 rounded-xl border border-indigo-200/80 bg-indigo-50/70 p-3.5 dark:border-indigo-900/50 dark:bg-indigo-950/30">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
               <span className="h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
-              <span>{t("mobileScreenShareModal.betaNotice")}</span>
+              <span>{ios ? t("mobileScreenShareModal.iosNotice") : t("mobileScreenShareModal.betaNotice")}</span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-              {t("mobileScreenShareModal.discordInstructions")}
+              {ios ? t("mobileScreenShareModal.iosInstructions") : t("mobileScreenShareModal.discordInstructions")}
             </p>
           </div>
 
           {/* Action buttons */}
           <div className="mt-5 flex flex-col gap-2.5">
-            <a
-              href={GOOGLE_PLAY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
-            >
-              <FaGooglePlay className="h-5 w-5" />
-              <span>{t("mobileScreenShareModal.downloadOnGooglePlay")}</span>
-            </a>
+            {ios ? (
+              <a
+                href={APP_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.98] dark:bg-zinc-50 dark:text-zinc-950"
+              >
+                <FaApple className="h-5 w-5" />
+                <span>{t("mobileScreenShareModal.downloadOnAppStore")}</span>
+              </a>
+            ) : (
+              <a
+                href={GOOGLE_PLAY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
+              >
+                <FaGooglePlay className="h-5 w-5" />
+                <span>{t("mobileScreenShareModal.downloadOnGooglePlay")}</span>
+              </a>
+            )}
 
             <button
               type="button"

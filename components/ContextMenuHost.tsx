@@ -18,6 +18,7 @@ import { isTouchPointer, useCoarsePointer } from "@/lib/messageGestures";
 import {
   closeContextMenu,
   openContextMenu,
+  tidyEntries,
   useContextMenu,
   type ContextMenuEntries,
   type ContextMenuEntry,
@@ -142,7 +143,7 @@ export function ContextMenuHost() {
                 // pasting into a text box depend on it.
                 onMouseDown={(e) => e.preventDefault()}
                 onContextMenu={(e) => e.preventDefault()}
-                className="flex max-h-[80vh] w-56 select-none flex-col gap-0.5 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+                className="flex max-h-[80dvh] w-56 select-none flex-col gap-0.5 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
               >
                 {menu.title && (
                   <div className="truncate px-2 pb-1 pt-0.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
@@ -346,8 +347,14 @@ export function useBlockNativeContextMenu(active = true): void {
       // selection handles and its cut/copy/paste bar, which beat ours there.
       const target = event.target instanceof Element ? event.target : null;
       if (isTouchPointer() && target?.closest("input, textarea, [contenteditable='true']")) return;
+      const entries = fallbackEntries(event);
+      // The hold that stands in for the right button in the iPhone app
+      // (lib/iosLongPress) has no browser menu behind it to block: left alone
+      // when there is nothing of ours to show either, so it reads as "nothing
+      // opened" there and does not buzz or eat the lift for an empty menu.
+      if (!event.isTrusted && !tidyEntries(entries).some((e) => e.type !== "divider" && e.type !== "label")) return;
       event.preventDefault();
-      openContextMenu(event, { entries: fallbackEntries(event) }, true);
+      openContextMenu(event, { entries }, true);
     };
     document.addEventListener("contextmenu", onContextMenu);
     return () => document.removeEventListener("contextmenu", onContextMenu);

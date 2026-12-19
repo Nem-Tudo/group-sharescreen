@@ -435,7 +435,7 @@ function FriendsSection({
   const iconButton =
     "flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50";
   const friendActions = (user: SocialUser) => (
-    <span className="flex shrink-0 gap-0.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
+    <span className="flex shrink-0 gap-0.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
       <Tooltip content={t("common.chatWithDisplayname", { displayName: user.displayName })}>
         <button type="button" onClick={() => chat(user)} aria-label={t("common.chatWithDisplayname", { displayName: user.displayName })} className={iconButton}>
           <MdChatBubbleOutline className="h-4 w-4" />
@@ -1016,7 +1016,7 @@ function FriendTile({
           {shortStatus(presence, t)}
         </span>
       </button>
-      <span className="pointer-events-none absolute right-1.5 top-1.5 flex gap-0.5 opacity-0 transition group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+      <span className="pointer-events-none absolute right-1.5 top-1.5 flex gap-0.5 opacity-0 transition group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
         <Tooltip content={t("common.callDisplayname", { displayName: user.displayName })}>
           <button
             type="button"

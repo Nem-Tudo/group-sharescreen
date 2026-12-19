@@ -55,6 +55,7 @@ import { openDirectMessages } from "@/lib/dmWindow";
 import type { OAuthResult } from "@/lib/oauthApi";
 import { signalingClient } from "@/lib/signalingClient";
 import { useSignalingSelector, shallow } from "@/lib/useSignalingSelector";
+import { useHydrated } from "@/lib/useHydrated";
 import { selectAccountMenu } from "@/lib/signalingSelectors";
 import { useT } from "@/lib/useI18n";
 import { avatarShapeClass } from "@/lib/avatarShape";
@@ -125,7 +126,10 @@ export function MeScreen() {
   // The store's way in on a phone (the header carries it on a computer).
   const store = useStoreFeature({ track: sells });
 
-  const name = account?.displayName ?? state.name ?? "";
+  // A guest's name lives in the browser: the render that hydrates shows what
+  // the server did ("Sem nome ainda"), the name a tick later (see useHydrated).
+  const hydrated = useHydrated();
+  const name = account?.displayName ?? (hydrated ? state.name : null) ?? "";
   const isAdmin = Boolean(account?.flags?.includes("ADMIN") || state.account?.flags?.includes("ADMIN"));
   const backHome = () => {
     setMode("home");
