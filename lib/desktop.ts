@@ -269,6 +269,12 @@ export interface DesktopBridge {
   onWindowBackground?(callback: (background: boolean) => void): () => void;
 
   /**
+   * The machine woke from sleep. Optional like the rest: an older build never
+   * fires it and the page falls back to its own wake signals.
+   */
+  onPowerResume?(callback: () => void): () => void;
+
+  /**
    * Whether the window is hidden behind another application's (a game in full
    * screen): the current state first, then every change, while watched. Returns
    * the way to stop watching. Experiment "desktop-cover-hide" (see

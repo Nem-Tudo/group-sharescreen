@@ -1,6 +1,7 @@
 "use client";
 
 import { trackEvent } from "./analytics";
+import { getDesktopBridge } from "./desktop";
 import type { VideoSource, VideoSourceKind } from "./videoSource";
 import type { MusicControlMode, MusicSource, MusicSourceKind } from "./musicSource";
 import type { Announcement } from "./announcement";
@@ -1197,6 +1198,12 @@ const CAPTCHA_REASON_KEYS: Record<string, string> = {
 // Generous enough that a genuinely slow answer is never cut off, short enough
 // to resolve before the page starts telling the user something is wrong.
 const REGISTER_ACK_TIMEOUT_MS = 10_000;
+// Ping cadence and the silence tolerated after a ping before the socket is
+// declared dead; a connection must survive STABLE_CONNECTION_MS before the
+// reconnect backoff is forgiven.
+const LIVENESS_INTERVAL_MS = 15_000;
+const REVALIDATE_GRACE_MS = 5_000;
+const STABLE_CONNECTION_MS = 30_000;
 // Mirrors server/signaling.ts's CAPTCHA_REVERIFY_INTERVAL_MS — purely an
 // optimization to skip a pointless getCaptchaToken() call once the server
 // would reject a stale connection-level verification anyway; the server is
@@ -1362,6 +1369,16 @@ class SignalingClient {
   private roomJoinedListeners = new Set<Listener>();
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
+  // Liveness: a laptop that slept leaves a socket that still reads OPEN but is
+  // dead, and the browser may take minutes to notice. Any inbound message
+  // proves life; the watchdog pings and closes a socket that stays silent.
+  private lastMessageAt = 0;
+  private livenessTimer: ReturnType<typeof setInterval> | null = null;
+  private revalidateTimer: ReturnType<typeof setTimeout> | null = null;
+  // Backoff is only forgiven once a socket has stayed up for a while, so a
+  // machine that wakes, connects and drops again does not restart at 1s.
+  private stableTimer: ReturnType<typeof setTimeout> | null = null;
+  private wakeListenersBound = false;
   // What the last connection closed with, told to the server by the next
   // "register" (see sharescreen_ws_client_close_codes_total in its metrics.ts).
   private lastCloseCode: number | null = null;
@@ -1731,6 +1748,7 @@ class SignalingClient {
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
+    this.bindWakeListeners();
     this.setState({ status: "connecting" });
     // `lang` so the server's refusals ("Invalid room.") arrive in the site's
     // language — see lib/apiLocale.ts.
@@ -1743,7 +1761,13 @@ class SignalingClient {
       // could wipe `desiredName` (see the banned branch below) and silently
       // disable reconnection for a connection that is perfectly healthy.
       if (this.ws !== ws) return;
-      this.reconnectAttempts = 0;
+      this.lastMessageAt = Date.now();
+      this.startLiveness();
+      if (this.stableTimer) clearTimeout(this.stableTimer);
+      this.stableTimer = setTimeout(() => {
+        this.stableTimer = null;
+        if (this.ws === ws) this.reconnectAttempts = 0;
+      }, STABLE_CONNECTION_MS);
       this.setState({ status: "open" });
       this.startClockSync();
       // The presence subscription belongs to the connection, so a reconnect
@@ -1758,6 +1782,7 @@ class SignalingClient {
 
     ws.onmessage = (event) => {
       if (this.ws !== ws) return;
+      this.lastMessageAt = Date.now();
       let msg: Record<string, unknown>;
       try {
         msg = JSON.parse(event.data as string);
@@ -1769,6 +1794,7 @@ class SignalingClient {
 
     ws.onclose = (event) => {
       if (this.ws !== ws) return;
+      this.stopLiveness();
       this.clearRegisterAck();
       this.lastCloseCode = event.code;
       // Deliberately keep the last-known room/peers instead of blanking
@@ -1805,6 +1831,59 @@ class SignalingClient {
     ws.onerror = () => {
       ws.close();
     };
+  }
+
+  private startLiveness() {
+    this.stopLiveness();
+    this.livenessTimer = setInterval(() => {
+      // After a sleep the timers resume with lastMessageAt long in the past:
+      // that gap is itself the signal, so ask for proof of life right away.
+      this.revalidate();
+    }, LIVENESS_INTERVAL_MS);
+  }
+
+  private stopLiveness() {
+    if (this.livenessTimer) clearInterval(this.livenessTimer);
+    this.livenessTimer = null;
+    if (this.revalidateTimer) clearTimeout(this.revalidateTimer);
+    this.revalidateTimer = null;
+    if (this.stableTimer) clearTimeout(this.stableTimer);
+    this.stableTimer = null;
+  }
+
+  // Pings the server and closes the socket if nothing at all arrives within
+  // the grace window. Closing is the whole repair: onclose runs the ordinary
+  // backoff and registers again. Safe to call any time (wake, online, tab
+  // visible); a healthy socket just answers the ping.
+  revalidate(graceMs = REVALIDATE_GRACE_MS) {
+    const ws = this.ws;
+    if (!ws || this.parked) return;
+    if (ws.readyState === WebSocket.CLOSING || ws.readyState === WebSocket.CLOSED) {
+      this.retryNow();
+      return;
+    }
+    if (ws.readyState !== WebSocket.OPEN || this.revalidateTimer) return;
+    const since = Date.now();
+    this.rawSend({ type: "time-sync", t0: since });
+    this.revalidateTimer = setTimeout(() => {
+      this.revalidateTimer = null;
+      if (this.ws === ws && this.lastMessageAt < since) ws.close();
+    }, graceMs);
+  }
+
+  private bindWakeListeners() {
+    if (this.wakeListenersBound || typeof window === "undefined") return;
+    this.wakeListenersBound = true;
+    const wake = () => {
+      if (!this.desiredName && !this.wantsConnection) return;
+      this.revalidate();
+    };
+    window.addEventListener("online", wake);
+    window.addEventListener("pageshow", wake);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") wake();
+    });
+    getDesktopBridge()?.onPowerResume?.(wake);
   }
 
   private scheduleReconnect() {
@@ -3535,6 +3614,7 @@ class SignalingClient {
     this.clearedRefusal = null;
     this.ws?.close();
     this.ws = null;
+    this.stopLiveness();
     this.setState({ ...initialState });
   }
 
