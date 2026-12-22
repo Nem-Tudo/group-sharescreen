@@ -202,10 +202,28 @@ jobs:
           # value, and macOS signing is explicitly switched off otherwise —
           # without that, electron-builder still goes looking for an identity
           # in the (empty) CI keychain.
-          if [ -n "$MAC_CERT_BASE64" ]; then
-            export CSC_LINK="$MAC_CERT_BASE64"
-            export CSC_KEY_PASSWORD="$MAC_CERT_PASSWORD"
-            if [ "$RUNNER_OS" = "macOS" ] && [ -z "$APPLE_ID" ] && [ -n "$ASC_KEY_P8" ]; then
+          #
+          # Only on the Mac, and never as CSC_LINK. On Windows electron-builder
+          # falls back to CSC_LINK, and signed the installer with the Apple
+          # certificate, which Windows does not trust. And on the Mac its own
+          # import of a CSC_LINK gives the keychain the certificate's password
+          # instead of the keychain's, which macOS 26 refuses — so the keychain
+          # is prepared here and handed over ready.
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "$MAC_CERT_BASE64" ]; then
+            keychain="$RUNNER_TEMP/golive-signing.keychain-db"
+            keychain_password="$(openssl rand -hex 24)"
+            p12="$RUNNER_TEMP/golive-signing.p12"
+            printf '%s' "$MAC_CERT_BASE64" | base64 --decode > "$p12"
+            security create-keychain -p "$keychain_password" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "$keychain_password" "$keychain"
+            security import "$p12" -k "$keychain" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+            rm -f "$p12"
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+            security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+            security find-identity -v -p codesigning "$keychain"
+            export CSC_KEYCHAIN="$keychain"
+            if [ -z "$APPLE_ID" ] && [ -n "$ASC_KEY_P8" ]; then
               key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
               printf '%s\n' "$ASC_KEY_P8" > "$key"
               export APPLE_API_KEY="$key"

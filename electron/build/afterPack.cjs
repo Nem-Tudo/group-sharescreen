@@ -48,7 +48,7 @@ exports.default = async function afterPack(context) {
   // runs again on the result). Signed separately they would not match.
   if (/-temp$/.test(appOutDir)) return;
   // With a certificate, electron-builder signs it properly right after this.
-  if (process.env.CSC_LINK || process.env.CSC_NAME) return;
+  if (process.env.CSC_KEYCHAIN || process.env.CSC_LINK || process.env.CSC_NAME) return;
   signMacAdHoc(appOutDir, packager.appInfo.productFilename);
 };
 
