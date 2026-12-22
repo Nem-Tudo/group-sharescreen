@@ -126,7 +126,7 @@ interface NativeFrame {
 
 // Generated from lib/nativeVideoSink.worker.ts (see lib/nativeVideoSink.build.mjs).
 // Bump the version whenever it changes: a browser goes on using the one it has.
-const SINK_WORKER_VERSION = 3;
+const SINK_WORKER_VERSION = 4;
 const SINK_WORKER_URL = `/workers/native-video-sink.js?v=${SINK_WORKER_VERSION}`;
 
 // Far past any frame rate there is: see MIN_WRITE_GAP_MS in lib/nativeVideoSink.
