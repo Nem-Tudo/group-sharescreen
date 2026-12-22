@@ -31,6 +31,8 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  Notification,
+  autoUpdater as nativeAutoUpdater,
   powerMonitor,
   screen,
   session,
@@ -85,11 +87,14 @@ import { createStoreDesktopShortcutOnce } from "./storeShortcut";
 import {
   applyFirstRunDefaults,
   getBackgroundSettings,
+  HIDDEN_ARG,
   launchedHiddenAsync,
   loginItemSupported,
   setOpenAtLogin,
   setRunInBackground,
 } from "./background";
+import { isWaylandSession, refreshLinuxEntries } from "./linuxDesktop";
+import { ensureMediaAccess, explainScreenBlocked, screenAccessGranted } from "./macPermissions";
 import { getSavedShareSource, saveShareSource } from "./shareSource.js";
 import {
   getSystemAudioSettings,
@@ -124,6 +129,18 @@ import {
 const APP_URL = process.env.GOLIVE_APP_URL || "https://golive.nemtudo.me";
 const APP_ORIGIN = new URL(APP_URL).origin;
 
+/**
+ * Whether an address is our own site. The origin compared whole, not by how the
+ * address starts: "https://golive.nemtudo.me.example.com" starts the same way.
+ */
+function isAppPage(url: string): boolean {
+  try {
+    return new URL(url).origin === APP_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
 // Registered with the OS so the OAuth result can find its way back — see
 // startOAuth below and the web app's lib/desktop.ts.
 const PROTOCOL = "golive";
@@ -143,22 +160,38 @@ const OAUTH_TIMEOUT_MS = 5 * 60_000;
 // System audio on macOS. Chromium can capture it through ScreenCaptureKit on
 // macOS 13 (Darwin 22) and later, but only behind feature flags — Electron's
 // own docs still call "loopback" Windows-only. The flags must be set before
-// the app is ready. What this captures is *everything* the Mac plays,
-// GoLive's own room audio included: there is no per-app choice here and the
-// room will hear its own voices back (the Windows helper exists to avoid
-// exactly that; see systemAudio.ts) — unless the page asked for
-// restrictOwnAudio, which Chromium 140 implements on macOS (experiment
-// "share-own-audio-filter", see the site's lib/ownAudioFilter.ts).
+// the app is ready. What this captures is everything the Mac plays except
+// Go Live itself (see loopbackDevice); there is no per-app choice here.
 //
 // Reached only through our own picker: see useSystemPicker at the end of
 // installDisplayMediaHandler for why the OS's picker is not used.
 const MAC_LOOPBACK_SUPPORTED =
   process.platform === "darwin" && Number(os.release().split(".")[0]) >= 22;
 if (MAC_LOOPBACK_SUPPORTED) {
-  app.commandLine.appendSwitch(
-    "enable-features",
-    "MacLoopbackAudioForScreenShare,MacSckSystemAudioLoopbackOverride"
-  );
+  app.commandLine.appendSwitch("enable-features", "MacSckSystemAudioLoopbackOverride");
+}
+
+// Windows 11. Chromium's own way of leaving itself out of the sound is the same
+// process loopback our helper uses, which older Windows may not have.
+const WINDOWS_11 = process.platform === "win32" && Number(os.release().split(".")[2]) >= 22000;
+
+/**
+ * Which of Chromium's "sound of the computer" devices a share gets when our own
+ * capture (systemAudio.ts) is not the one feeding it.
+ *
+ * "loopback" is everything, the room's own voices included, and everybody in
+ * the call hears themselves back. "loopbackWithoutChrome" is the same without
+ * what this app plays. Electron only documents the first and hands any other
+ * name to Chromium untouched, and Chromium 140 honours it on macOS 13+
+ * (ScreenCaptureKit's excludesCurrentProcessAudio) and on Windows.
+ *
+ * On Windows this is only reached when the helper is not there, which in
+ * practice is an antivirus that removed it. Linux has no such device.
+ */
+function loopbackDevice(): "loopback" {
+  const withoutUs = MAC_LOOPBACK_SUPPORTED || WINDOWS_11;
+  // The cast is Electron's type being narrower than what it accepts.
+  return (withoutUs ? "loopbackWithoutChrome" : "loopback") as "loopback";
 }
 
 /** Whether a share on this machine can carry system audio at all. */
@@ -286,6 +319,10 @@ function focusMainWindow() {
   // nothing to the screen. Every path that means "put the app in front of the
   // person" comes through here, so this is where that is fixed once.
   if (!mainWindow.isVisible()) mainWindow.show();
+  // On macOS focusing a window does not bring its application forward, so a
+  // click on a notification or on "Atender" raised the window behind whatever
+  // was in front.
+  if (process.platform === "darwin") app.focus({ steal: true });
   mainWindow.focus();
 }
 
@@ -421,6 +458,11 @@ function matchSavedSourceIn(sources: DesktopCapturerSource[]): DesktopCapturerSo
 
 async function resolveSavedShareSource(): Promise<DesktopCapturerSource | null> {
   if (!getSavedShareSource()) return null;
+  // On Wayland there is no list to look in: asking for one opens the system's
+  // own dialog, and this path asks twice (once to arm, once to share).
+  if (isWaylandSession()) return null;
+  // The picker is where a missing permission gets explained.
+  if (!screenAccessGranted()) return null;
   const sources = await desktopCapturer.getSources({
     types: ["screen", "window"],
     // No thumbnails and no icons: nothing is being drawn, and asking for a
@@ -431,7 +473,16 @@ async function resolveSavedShareSource(): Promise<DesktopCapturerSource | null> 
   return matchSavedSourceIn(sources);
 }
 
+let openPicker: BrowserWindow | null = null;
+
 async function pickSource(parent: BrowserWindow | null): Promise<PickResult> {
+  // One at a time. A second request used to open a second window over the first
+  // and die registering the same handlers, leaving that window on the screen
+  // with nothing behind it.
+  if (openPicker && !openPicker.isDestroyed()) {
+    openPicker.focus();
+    return { source: null, audio: null, hidden: null };
+  }
   const picker = new BrowserWindow({
     parent: parent ?? undefined,
     modal: Boolean(parent),
@@ -451,22 +502,27 @@ async function pickSource(parent: BrowserWindow | null): Promise<PickResult> {
       sandbox: true,
     },
   });
+  openPicker = picker;
   picker.setMenuBarVisibility(false);
   // The window opens before the sources are read, so the click answers at once
   // and picker.html draws placeholders in the meantime. Kept out of capture
   // until then, or every screen thumbnail would be a picture of the picker.
   picker.setContentProtection(true);
   const pickerSourceId = picker.getMediaSourceId();
+  // The other way round where that does not work. Linux cannot keep a window
+  // out of a capture, and on Wayland reading the list is the system's own
+  // dialog, which ours would sit on top of. And on a Mac that is keeping the
+  // screen from us there may be nothing to show at all.
+  const screenBlocked = !screenAccessGranted();
+  const readFirst = process.platform === "linux" || screenBlocked;
 
   return new Promise((resolve) => {
     let sources: DesktopCapturerSource[] = [];
-    const shown = new Promise<void>((resolveShown) => {
-      picker.once("ready-to-show", () => {
-        picker.show();
-        resolveShown();
-      });
+    const ready = new Promise<void>((resolveReady) => picker.once("ready-to-show", () => resolveReady()));
+    const shown = ready.then(() => {
+      if (!readFirst && !picker.isDestroyed()) picker.show();
     });
-    const data = shown.then(async (): Promise<PickerData> => {
+    const data = (readFirst ? Promise.resolve() : shown).then(async (): Promise<PickerData> => {
       const captured = await desktopCapturer.getSources({
         types: ["screen", "window"],
         thumbnailSize: { width: 320, height: 200 },
@@ -474,6 +530,9 @@ async function pickSource(parent: BrowserWindow | null): Promise<PickResult> {
       });
       if (!picker.isDestroyed()) picker.setContentProtection(false);
       sources = captured.filter((source) => source.id !== pickerSourceId);
+      // Without the permission a Mac either fails the read (see the catch
+      // below) or answers with names and no pictures.
+      if (screenBlocked && sources.every((source) => source.thumbnail.isEmpty())) sources = [];
       if (sources.length === 0) finish(null);
       // Whether covering a window is on the table at all. Both halves matter and
       // neither is guessable from the other: the machine has to be able to run
@@ -492,7 +551,9 @@ async function pickSource(parent: BrowserWindow | null): Promise<PickResult> {
         // Pre-selects the last shared surface when it is still on this list —
         // see PickerData.selectedId. Matched here, where both the saved value
         // and the live list are in hand.
-        selectedId: matchSavedSourceIn(sources)?.id ?? null,
+        // The only entry there is counts as chosen: on Wayland it is what was
+        // just picked in the system's dialog.
+        selectedId: matchSavedSourceIn(sources)?.id ?? (sources.length === 1 ? sources[0].id : null),
         sources: payload,
         audio: {
           // Windows, Linux, and macOS 13+ (see MAC_LOOPBACK_SUPPORTED). Elsewhere
@@ -516,10 +577,25 @@ async function pickSource(parent: BrowserWindow | null): Promise<PickResult> {
       finish(null);
     });
 
+    if (readFirst) {
+      void Promise.allSettled([ready, data]).then(() => {
+        if (!settled && !picker.isDestroyed()) picker.show();
+      });
+    }
+
     let settled = false;
     const finish = (choice: ResolvedChoice | null) => {
       if (settled) return;
       settled = true;
+      if (openPicker === picker) openPicker = null;
+      // Nothing to pick from, on a Mac that says we may not look: that is the
+      // permission missing, not somebody changing their mind.
+      if (screenBlocked && sources.length === 0) {
+        void explainScreenBlocked(parent, () => {
+          app.relaunch();
+          app.quit();
+        });
+      }
       ipcMain.removeHandler(IPC.pickerList);
       ipcMain.removeHandler(IPC.pickerAudioApps);
       ipcMain.removeHandler(IPC.pickerHiddenApps);
@@ -789,11 +865,10 @@ function installDisplayMediaHandler() {
       // off), so with "Compartilhar som da tela" unticked every share in the
       // app hung without ever starting.
       const withAudio = (video: Electron.DesktopCapturerSource): Electron.Streams => {
-        // Electron's loopback capture is a Windows capability; on macOS and
-        // Linux there is no equivalent without a virtual audio device, and
-        // asking for one anyway fails the *whole* request rather than just
-        // the audio. Returning video alone instead degrades exactly the way
-        // Firefox does, which the web app already handles.
+        // Asking for sound a machine cannot capture fails the *whole* request
+        // rather than just the audio (see systemAudioSupported). Returning
+        // video alone instead degrades exactly the way Firefox does, which the
+        // web app already handles.
         //
         // isSystemAudioCapturing() is the other half of that: the site starts
         // our own capture (systemAudio.ts) before calling getDisplayMedia, and
@@ -810,7 +885,7 @@ function installDisplayMediaHandler() {
         //
         // The mirror image — switched on during this picker, with no capture
         // running because it was off when the renderer asked — does get
-        // Electron's loopback track, echo and all. That is the same audio
+        // Chromium's own track (see loopbackDevice). That is the same audio
         // every machine without the helper gets, it is unmistakably what the
         // user just asked for, and the next share picks up the helper
         // properly.
@@ -819,7 +894,7 @@ function installDisplayMediaHandler() {
           systemAudioSupported() &&
           !isSystemAudioCapturing() &&
           getSystemAudioSettings().enabled;
-        return loopback ? { video, audio: "loopback" } : { video };
+        return loopback ? { video, audio: loopbackDevice() } : { video };
       };
 
       void (async () => {
@@ -1036,6 +1111,20 @@ function isRecoverableAsset(url: string): boolean {
   return pathname.endsWith(".js") || pathname.endsWith(".css");
 }
 
+// Errors that say nothing about the file. ERR_ABORTED is the page itself giving
+// up on a request it no longer needs, which every reload and navigation does to
+// whatever was still on its way: read as a broken file, it cleared the whole
+// cache and reloaded a healthy app. The others are the machine being offline or
+// changing networks, when emptying the cache throws away the copy that would
+// have worked and downloads nothing in its place.
+const HARMLESS_NET_ERRORS = new Set([
+  "net::ERR_ABORTED",
+  "net::ERR_INTERNET_DISCONNECTED",
+  "net::ERR_NETWORK_CHANGED",
+  "net::ERR_NETWORK_IO_SUSPENDED",
+  "net::ERR_NAME_NOT_RESOLVED",
+]);
+
 function installChunkRecovery() {
   const filter = { urls: [`${APP_ORIGIN}/_next/static/*`] };
 
@@ -1067,7 +1156,7 @@ function installChunkRecovery() {
   // page (no chunk, no hydration) and it can equally leave a negative entry
   // behind, so it gets the same treatment.
   session.defaultSession.webRequest.onErrorOccurred(filter, (details) => {
-    if (!isRecoverableAsset(details.url)) return;
+    if (!isRecoverableAsset(details.url) || HARMLESS_NET_ERRORS.has(details.error)) return;
     recoverFromBadChunk(details.url, details.error || "erro de rede");
   });
 }
@@ -1078,11 +1167,15 @@ function installChunkRecovery() {
 // the desktop app electable as the account's alert target (see the API's
 // electAlertTarget/canAlertLocally) and a call or message would ring into a
 // lock screen instead of falling through to push on the phone.
-let systemLocked = false;
+//
+// Two flags and not one: a laptop that wakes up says "resume" while it is still
+// asking for the password, and that used to count as somebody being there.
+let screenLocked = false;
+let asleep = false;
 
 /** Minimised, closed to the tray, or the system locked/asleep — see IPC.windowBackground. */
 function isMainWindowBackground(): boolean {
-  if (systemLocked) return true;
+  if (screenLocked || asleep) return true;
   if (!mainWindow || mainWindow.isDestroyed()) return true;
   return !mainWindow.isVisible() || mainWindow.isMinimized();
 }
@@ -1183,6 +1276,13 @@ function createWindow(initialUrl: string = APP_URL) {
   mainWindow.on("close", (event) => {
     if (quitting || !getBackgroundSettings().runInBackground) return;
     event.preventDefault();
+    // A full-screen window on macOS is a space of its own. Hiding it without
+    // leaving full screen leaves that space behind, empty and black.
+    if (process.platform === "darwin" && mainWindow?.isFullScreen()) {
+      mainWindow.once("leave-full-screen", () => mainWindow?.hide());
+      mainWindow.setFullScreen(false);
+      return;
+    }
     mainWindow?.hide();
   });
 
@@ -1191,6 +1291,15 @@ function createWindow(initialUrl: string = APP_URL) {
     coverWatch.setWindow(null);
     mainWindow = null;
     taskbarFlashing = false;
+    // Both belong to the page that just went away, and a hidden one of them
+    // would count as a window still open.
+    closeToastWindow();
+    closeCallWindow();
+    // Only reached with "Manter em segundo plano ao fechar" off (or quitting
+    // already). The tray icon used to keep the process alive here, so the app
+    // stayed running with no window, no connection and nothing it could do. On
+    // macOS an app with no window is ordinary, and the Dock brings it back.
+    if (!quitting && process.platform !== "darwin") app.quit();
   });
 
   // See refreshTaskbarFlash: the window in front means what is unread so far
@@ -1512,13 +1621,33 @@ function refreshTrayMenu() {
   tray?.setContextMenu(buildTrayMenu());
 }
 
+// A full-size PNG in a tray is a full-size PNG in a tray on Windows: the OS
+// scales it badly rather than refusing, and the result looks like a bug. One
+// size alone is blurry on every screen that is not at 100% (all Retina Macs),
+// so the image carries one per scale. Linux panels scale what they are given
+// and are usually taller than 16.
+const TRAY_SCALES = [1, 1.25, 1.5, 2, 3];
+
+function trayImage(): Electron.NativeImage {
+  const icon = nativeImage.createFromPath(WINDOW_ICON);
+  if (icon.isEmpty()) return icon;
+  const size = process.platform === "linux" ? 24 : 16;
+  const image = nativeImage.createEmpty();
+  for (const scaleFactor of TRAY_SCALES) {
+    const pixels = Math.round(size * scaleFactor);
+    image.addRepresentation({
+      scaleFactor,
+      width: pixels,
+      height: pixels,
+      buffer: icon.resize({ width: pixels, height: pixels, quality: "best" }).toPNG(),
+    });
+  }
+  return image;
+}
+
 function createTray() {
   if (tray) return;
-  const icon = nativeImage.createFromPath(WINDOW_ICON);
-  // A full-size PNG in a tray is a full-size PNG in a tray on Windows: the OS
-  // scales it badly rather than refusing, and the result looks like a bug.
-  const image = icon.isEmpty() ? icon : icon.resize({ width: 16, height: 16 });
-  tray = new Tray(image);
+  tray = new Tray(trayImage());
   tray.setToolTip("Go Live");
   tray.setContextMenu(buildTrayMenu());
   // The gesture everybody tries first. Not wired on macOS, where clicking a
@@ -1621,6 +1750,8 @@ function openCallWindow(call: CallRingingInfo) {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
+    // On macOS, only a panel may sit over another application in full screen.
+    ...(process.platform === "darwin" ? { type: "panel" } : {}),
     // Centred by Electron, then pinned to the primary display below — see
     // centerOnPrimaryDisplay for why that is a deliberate choice rather than
     // the same thing said twice.
@@ -1641,7 +1772,9 @@ function openCallWindow(call: CallRingingInfo) {
   // Above full-screen applications too — a game is the case this exists for,
   // and the ordinary always-on-top level sits below one.
   callWindow.setAlwaysOnTop(true, "screen-saver");
-  callWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // skipTransformProcessType because macOS would otherwise turn the whole app
+  // into one without a Dock icon to do this, and every ring made it blink out.
+  callWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
 
   const window = callWindow;
   window.once("ready-to-show", () => {
@@ -1835,7 +1968,32 @@ function placeInCorner(window: BrowserWindow) {
   }
 }
 
+// Wayland lets no application place its own window or keep it above the others,
+// so there the corner card opened in the middle of the screen like any window.
+// The desktop's own notification is the one that lands in the right place.
+let nativeToast: Notification | null = null;
+
+function showNativeToast(toast: ToastInfo) {
+  nativeToast?.close();
+  const notification = new Notification({ title: toast.title, body: toast.body, icon: WINDOW_ICON });
+  // Held until it is gone: with nothing pointing at it, it can be collected and
+  // its click lost.
+  nativeToast = notification;
+  notification.on("click", () => {
+    focusMainWindow();
+    mainWindow?.webContents.send(IPC.toastClick, toast.id);
+  });
+  notification.on("close", () => {
+    if (nativeToast === notification) nativeToast = null;
+  });
+  notification.show();
+}
+
 function showToast(toast: ToastInfo) {
+  if (isWaylandSession() && Notification.isSupported()) {
+    showNativeToast(toast);
+    return;
+  }
   currentToast = toast;
   if (toastWindow && !toastWindow.isDestroyed()) {
     clearToastIdleTimer();
@@ -2159,12 +2317,21 @@ function installPermissionHandlers() {
     // "Tela cheia" button do nothing in the app while working on the web.
     "fullscreen",
   ]);
-  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-    const fromApp = webContents?.getURL().startsWith(APP_ORIGIN) ?? false;
-    callback(fromApp && allowed.has(permission));
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (!webContents || !isAppPage(webContents.getURL()) || !allowed.has(permission)) {
+      callback(false);
+      return;
+    }
+    if (permission !== "media") {
+      callback(true);
+      return;
+    }
+    // Ours to give, but on a Mac not only ours — see macPermissions.ts.
+    const { mediaTypes } = details as Electron.MediaAccessPermissionRequest;
+    ensureMediaAccess(mediaTypes, mainWindow).then(callback, () => callback(true));
   });
   session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => {
-    return origin.startsWith(APP_ORIGIN) && allowed.has(permission);
+    return isAppPage(origin) && allowed.has(permission);
   });
 }
 
@@ -2181,8 +2348,12 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on("second-instance", (_event, argv) => {
+    // The system starting us at login, with a copy already open: nobody asked
+    // for a window.
+    if (argv.includes(HIDDEN_ARG)) return;
     const deepLink = argv.find((arg) => arg.startsWith(`${PROTOCOL}://`));
     if (deepLink) handleDeepLink(deepLink);
+    if (!mainWindow && app.isReady()) createWindow();
     focusMainWindow();
   });
 
@@ -2225,19 +2396,20 @@ if (!gotLock) {
     // notifications nobody is there to see, instead of letting them fall
     // through to a push on the phone — see isMainWindowBackground.
     powerMonitor.on("lock-screen", () => {
-      systemLocked = true;
+      screenLocked = true;
       reportWindowBackground();
     });
     powerMonitor.on("suspend", () => {
-      systemLocked = true;
+      asleep = true;
       reportWindowBackground();
     });
     powerMonitor.on("unlock-screen", () => {
-      systemLocked = false;
+      screenLocked = false;
+      asleep = false;
       reportWindowBackground();
     });
     powerMonitor.on("resume", () => {
-      systemLocked = false;
+      asleep = false;
       reportWindowBackground();
     });
 
@@ -2254,19 +2426,19 @@ if (!gotLock) {
     getDiscordRpc().onReady = () => mainWindow?.webContents.send(IPC.discordRpcReady);
 
     ipcMain.on(IPC.discordRpcUpdate, (event, activity: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       if (activity && typeof activity === "object") {
         getDiscordRpc().setActivity(activity as DiscordActivity);
       }
     });
 
     ipcMain.on(IPC.discordRpcClear, (event) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       getDiscordRpc().clearActivity();
     });
 
     ipcMain.on(IPC.discordRpcConfigure, (event, config: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       if (config && typeof config === "object") {
         const { clientId, enabled } = config as { clientId?: string; enabled?: boolean };
         if (typeof clientId === "string" && clientId.trim()) {
@@ -2288,7 +2460,7 @@ if (!gotLock) {
     // a file the uninstaller acts on, so it takes its value from our own
     // page and not from whatever happens to be loaded.
     ipcMain.on(IPC.installIdReport, (event, installId: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       if (typeof installId === "string") writeInstallIdFile(installId);
     });
 
@@ -2299,7 +2471,7 @@ if (!gotLock) {
     // sends other origins to the browser — but the handler must not depend
     // on that being true forever.)
     ipcMain.handle(IPC.systemAudioStart, (event) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return false;
+      if (!isAppPage(event.sender.getURL())) return false;
       return startSystemAudioCapture(event.sender);
     });
     ipcMain.on(IPC.systemAudioStop, () => stopSystemAudioCapture());
@@ -2307,17 +2479,17 @@ if (!gotLock) {
     // The GPU screen capture (see nativeVideo.ts), origin-checked for the same
     // reason: it records the screen.
     ipcMain.handle(IPC.nativeVideoProbe, (event) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return { supported: false, encoder: null };
+      if (!isAppPage(event.sender.getURL())) return { supported: false, encoder: null };
       return probeNativeVideo();
     });
     ipcMain.handle(IPC.nativeVideoStart, (event, raw: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return { ok: false, reason: "unsupported" };
+      if (!isAppPage(event.sender.getURL())) return { ok: false, reason: "unsupported" };
       const options = parseNativeVideoOptions(raw);
       if (!options) return { ok: false, reason: "failed" };
       return startNativeVideo(event.sender, options);
     });
     ipcMain.on(IPC.nativeVideoControl, (event, raw: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       const command = (raw ?? {}) as { bitrateKbps?: unknown; keyFrame?: unknown };
       controlNativeVideo({
         bitrateKbps: typeof command.bitrateKbps === "number" ? command.bitrateKbps : undefined,
@@ -2329,7 +2501,7 @@ if (!gotLock) {
     // our page saying yes leaves the picker without the hide panel, which is
     // the safe side of this particular switch.
     ipcMain.on(IPC.nativeVideoIntent, (event, wanted: unknown) => {
-      setNativeVideoIntent(event.sender.getURL().startsWith(APP_ORIGIN) && wanted === true);
+      setNativeVideoIntent(isAppPage(event.sender.getURL()) && wanted === true);
     });
 
     // The background switches, as the website's settings page reads and
@@ -2345,11 +2517,11 @@ if (!gotLock) {
     });
 
     ipcMain.handle(IPC.backgroundGet, (event) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return null;
+      if (!isAppPage(event.sender.getURL())) return null;
       return getBackgroundSettings();
     });
     ipcMain.handle(IPC.backgroundSet, (event, patch: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return null;
+      if (!isAppPage(event.sender.getURL())) return null;
       if (!patch || typeof patch !== "object") return getBackgroundSettings();
       const next = patch as { runInBackground?: unknown; openAtLogin?: unknown };
       if (typeof next.runInBackground === "boolean") setRunInBackground(next.runInBackground);
@@ -2362,12 +2534,12 @@ if (!gotLock) {
     // opens a window and puts a name and a face in it, so what it draws comes
     // from our own page and not from whatever else could be loaded here.
     ipcMain.on(IPC.callRinging, (event, raw: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       setCallRinging(readCallInfo(raw));
     });
 
     ipcMain.on(IPC.callControlsSet, (event, raw: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       callControls = raw && typeof raw === "object" ? (raw as CallControls) : null;
       applyCallControls();
     });
@@ -2396,7 +2568,7 @@ if (!gotLock) {
     // The bell's newest unread notification. Only a number, but origin-checked
     // anyway: it is our page's bell, not whatever else could be loaded here.
     ipcMain.on(IPC.unreadNotifications, (event, raw: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       newestUnreadAt = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 0;
       // Arriving while the window is in front is arriving where it can be seen.
       if (mainWindow?.isFocused()) seenUnreadAt = newestUnreadAt;
@@ -2407,7 +2579,7 @@ if (!gotLock) {
     // Origin-checked like the ring: it puts words on top of the desktop, so
     // they come from our own page and nothing else.
     ipcMain.on(IPC.toastShow, (event, raw: unknown) => {
-      if (!event.sender.getURL().startsWith(APP_ORIGIN)) return;
+      if (!isAppPage(event.sender.getURL())) return;
       const toast = readToastInfo(raw);
       if (toast) showToast(toast);
     });
@@ -2488,6 +2660,8 @@ if (!gotLock) {
     // Autostart, on the very first run only — see applyFirstRunDefaults for
     // why "only".
     applyFirstRunDefaults();
+    // Linux: the menu entry and what answers `golive://` (see linuxDesktop.ts).
+    refreshLinuxEntries(WINDOW_ICON, HIDDEN_ARG);
     // The Store installs no desktop shortcut; make one, first run only.
     createStoreDesktopShortcutOnce();
     refreshTrayMenu();
@@ -2506,6 +2680,7 @@ if (!gotLock) {
     // fresh; this is for the code that ships inside the executable.
     initAutoUpdater(APP_URL, {
       onInstallRequested: saveResumeUrl,
+      onAppImageMoved: (file) => refreshLinuxEntries(WINDOW_ICON, HIDDEN_ARG, file),
       isWindowShown: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized(),
     });
 
@@ -2535,9 +2710,22 @@ if (!gotLock) {
       }
     });
 
+    // The Dock icon. Closing the window only hides it, so there is nearly always
+    // a window to bring back rather than one to create, and counting windows
+    // made this do nothing: the app looked dead until it was quit from the menu.
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (!mainWindow) createWindow();
+      else focusMainWindow();
     });
+  });
+
+  // An update about to be applied. macOS closes the windows first and only then
+  // says "before-quit", so the "close" handler hid the window instead and the
+  // update never went in. Linux opens the new version while this one is still
+  // leaving, and the new one gave way to it: neither was left running.
+  nativeAutoUpdater.on("before-quit-for-update", () => {
+    quitting = true;
+    if (process.platform === "linux") app.releaseSingleInstanceLock();
   });
 
   const screenPen = createScreenPen({
@@ -2712,17 +2900,9 @@ if (!gotLock) {
     quitting = true;
   });
 
-  // macOS convention is that closing the window does not quit the app — and
-  // with the tray running, that is now the convention on every platform. The
-  // condition is what keeps a user who switched "manter em segundo plano" off
-  // from ending up with an app that cannot be closed: with no tray to go back
-  // to, the last window closing is the end of the process, exactly as before.
-  app.on("window-all-closed", () => {
-    if (tray) return;
-    // The ringing window is not a window anybody "has open" — it appears by
-    // itself and closes by itself — so it must not be what keeps the app
-    // alive, nor what its closing ends.
-    if (callWindow) return;
-    if (process.platform !== "darwin") app.quit();
-  });
+  // Listened to so that Electron does not quit by itself. What ends the app is
+  // the main window going away for real, decided in its own "closed" handler:
+  // the ringing window and the notification come and go by themselves, and
+  // must neither keep the app alive nor take it with them.
+  app.on("window-all-closed", () => {});
 }

@@ -47,14 +47,28 @@ const OPCODES = {
   PONG: 4,
 } as const;
 
-function getPipePath(id: number): string {
+const PIPES_PER_DIR = 10;
+
+/** Every socket Discord may be listening on, in the order worth trying. */
+function pipePaths(): string[] {
+  const ids = Array.from({ length: PIPES_PER_DIR }, (_, id) => id);
   if (process.platform === "win32") {
-    return `\\\\?\\pipe\\discord-ipc-${id}`;
+    return ids.map((id) => `\\\\?\\pipe\\discord-ipc-${id}`);
   }
   const xdg = process.env.XDG_RUNTIME_DIR;
   const tmp = process.env.TMPDIR || process.env.TMP || process.env.TEMP || "/tmp";
   const base = xdg || tmp;
-  return path.join(base, `discord-ipc-${id}`);
+  const dirs = [base];
+  // A Flatpak or Snap Discord — the usual ways to have it on Linux — keeps its
+  // socket in a folder of its own.
+  if (process.platform === "linux") {
+    dirs.push(
+      path.join(base, "app", "com.discordapp.Discord"),
+      path.join(base, ".flatpak", "com.discordapp.Discord", "xdg-run"),
+      path.join(base, "snap.discord")
+    );
+  }
+  return dirs.flatMap((dir) => ids.map((id) => path.join(dir, `discord-ipc-${id}`)));
 }
 
 export class DiscordRpcClient {
@@ -90,16 +104,16 @@ export class DiscordRpcClient {
   }
 
   private tryNextPipe(pipeIndex: number): void {
-    if (pipeIndex > 9) {
+    const paths = pipePaths();
+    if (pipeIndex >= paths.length) {
       this.connecting = false;
       this.scheduleReconnect(15000);
       return;
     }
 
     this.currentPipeIndex = pipeIndex;
-    const pipePath = getPipePath(pipeIndex);
 
-    const sock = net.createConnection(pipePath);
+    const sock = net.createConnection(paths[pipeIndex]);
     let handled = false;
 
     const onFail = () => {

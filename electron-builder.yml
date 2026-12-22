@@ -57,6 +57,10 @@ publish:
 # ever loaded on Windows (see electron/inputHook.ts).
 npmRebuild: false
 
+# Linux: a launcher that survives systems without a sandbox. macOS: a valid
+# signature for a build without a certificate. See the file.
+afterPack: electron/build/afterPack.cjs
+
 files:
   - electron/dist/**/*
   - electron/picker.html
@@ -212,10 +216,21 @@ mac:
     # The system audio that goes with a screen share (macOS 13+, see
     # MAC_LOOPBACK_SUPPORTED in electron/main.ts).
     NSAudioCaptureUsageDescription: O Go Live capta o som do computador para transmiti-lo junto com a tela.
+    # macOS 15 asks before an app may talk to the local network, which is how
+    # two people in the same house connect directly.
+    NSLocalNetworkUsageDescription: O Go Live se conecta direto às pessoas da chamada que estão na mesma rede que você.
+    # Electron ships these two in English.
+    NSBluetoothAlwaysUsageDescription: O Go Live usa fones e microfones Bluetooth nas chamadas.
+    NSBluetoothPeripheralUsageDescription: O Go Live usa fones e microfones Bluetooth nas chamadas.
 
 linux:
   icon: electron/build/icon.png
   category: Network
+  desktop:
+    # The name the app's windows actually carry. The default is productName
+    # ("Go Live"), which matches no window, so the taskbar showed a second,
+    # generic icon next to the one that was clicked.
+    StartupWMClass: sharescreen
   target:
     # AppImage only, on purpose. A .deb would be nice for Debian/Ubuntu, but
     # electron-builder refuses to build one without a maintainer address —

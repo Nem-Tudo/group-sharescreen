@@ -8,7 +8,7 @@ import { useSignalingSelector } from "@/lib/useSignalingSelector";
 import { selectDesktopUpdateSeq } from "@/lib/signalingSelectors";
 import { signalingClient } from "@/lib/signalingClient";
 import { trackEvent } from "@/lib/analytics";
-import { reportDesktopUpdateClick } from "@/lib/desktopUpdate";
+import { installDesktopUpdate, reportDesktopUpdateClick } from "@/lib/desktopUpdate";
 import { useT } from "@/lib/useI18n";
 
 // "A new version is ready — press when you feel like it."
@@ -20,6 +20,10 @@ import { useT } from "@/lib/useI18n";
 // shaped by that — it is small, it is a corner, it never blocks anything, and
 // ignoring it forever is a perfectly good outcome.
 //
+// How long a press may take to restart the app. Generous because the shell may
+// first download a newer version than the one it had ready.
+const INSTALL_GIVE_UP_MS = 30_000;
+
 // Renders nothing at all in a browser: `getDesktopBridge()` is null there, and
 // so it is in any desktop build older than the one that added these methods,
 // which is why each is called defensively rather than assumed present.
@@ -86,11 +90,15 @@ export function UpdateAppButton() {
     // about to quit, and a counter must never be the reason an install waits
     // — or fails.
     void reportDesktopUpdateClick(version);
-    // Latched before the call: quitAndInstall tears the app down over a
-    // second or so, and a button that still looks idle through that reads as
-    // "nothing happened" and invites a second press.
+    if (!installDesktopUpdate(bridge)) return;
+    // Latched at once: quitAndInstall tears the app down over a second or so,
+    // and a button that still looks idle through that reads as "nothing
+    // happened" and invites a second press.
     setInstalling(true);
-    bridge.installUpdate();
+    // Still here after that long, the app did not restart: on a machine that
+    // cannot update itself the press opens the download page instead (see
+    // electron/updater.ts), and the button has to work a second time.
+    setTimeout(() => setInstalling(false), INSTALL_GIVE_UP_MS);
   }
 
   return (

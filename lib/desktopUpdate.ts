@@ -1,5 +1,6 @@
 "use client";
 
+import type { DesktopBridge } from "./desktop";
 import { getSignalingHttpBase } from "./roomsApi";
 
 // Telling the server that somebody pressed "instalar" on a desktop update, so
@@ -60,4 +61,24 @@ export async function reportDesktopUpdateClick(version: string | null): Promise<
   } catch {
     // Offline, or the app went down first. The install is what matters.
   }
+}
+
+// The Mac app downloads its updates and, until this version, could not tell
+// that macOS was refusing to install them: the app has no developer signature,
+// so the button did nothing at all, on every press. The page is loaded live, so
+// it can send those copies to the download page. From this version on, the app
+// works it out by itself (see electron/updater.ts).
+const MAC_KNOWS_ITS_LIMITS_SINCE = "1.1.18";
+
+/**
+ * Applies the update the shell has ready. True when the app is about to
+ * restart, false when the person was sent to the download page instead.
+ */
+export function installDesktopUpdate(bridge: DesktopBridge): boolean {
+  if (bridge.platform === "darwin" && isVersionBelow(bridge.appVersion, MAC_KNOWS_ITS_LIMITS_SINCE)) {
+    void bridge.openExternal(new URL("/download", window.location.origin).toString());
+    return false;
+  }
+  bridge.installUpdate?.();
+  return true;
 }

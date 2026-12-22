@@ -41,8 +41,8 @@
 // but PulseAudio (and PipeWire's Pulse server) can record one application's
 // playback stream on its own (parec --monitor-stream), which is the INCLUDE
 // shape without a helper — so Linux always runs per-application, one parec
-// per stream that should be heard. macOS degrades to nothing; see
-// isSystemAudioExclusionSupported.
+// per stream that should be heard. macOS has nothing here and shares through
+// Electron's own loopback; see isSystemAudioExclusionSupported.
 
 import { app } from "electron";
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -51,11 +51,7 @@ import path from "node:path";
 import type { WebContents } from "electron";
 import { getSystemAudioSettings, type SystemAudioSettings } from "./audioSettings";
 import { IPC, SYSTEM_AUDIO_FORMAT } from "./channels";
-
-import { exec } from "node:child_process";
-import { promisify } from "node:util";
-
-const execAsync = promisify(exec);
+import { parsePulseJson, parsePulseText, type PulseStream } from "./pulseStreams";
 
 // Whether this Windows can do process loopback is decided by *asking it*,
 // not by comparing build numbers.
@@ -221,8 +217,16 @@ export interface AudioApp {
  * This is what the capture acts on, because a stream is the only thing there
  * is to leave out of a mix — a process without one cannot make a sound.
  */
-export function listAudioApps(): Promise<AudioApp[]> {
-  return runListing("--list-sessions");
+export async function listAudioApps(): Promise<AudioApp[]> {
+  return (await scanAudioApps()) ?? [];
+}
+
+// The same, with "could not find out" (null) kept apart from "nothing is
+// playing". The capture needs the difference: nothing playing is a share that
+// starts quiet and picks up the next sound, and not knowing is a share that
+// would stay quiet for good, so it has to fall back instead.
+function scanAudioApps(): Promise<AudioApp[] | null> {
+  return process.platform === "linux" ? listLinuxAudioStreams() : runListing("--list-sessions");
 }
 
 /**
@@ -233,8 +237,47 @@ export function listAudioApps(): Promise<AudioApp[]> {
  * which processes are holding audio streams. The two meet at the executable
  * name, which is what the mute list is written in.
  */
-export function listOpenApps(): Promise<AudioApp[]> {
-  return runListing("--list-windows");
+export async function listOpenApps(): Promise<AudioApp[]> {
+  return process.platform === "linux" ? listAudioApps() : runListing("--list-windows");
+}
+
+// pactl and parec answer in the person's language and number format unless
+// told otherwise, and both are parsed here (see pulseStreams.ts).
+function pulseEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, LC_ALL: "C" };
+}
+
+/** One pactl run. Null on any failure; a missing pactl also ends Linux capture for the session. */
+function runPactl(args: string[]): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(
+      "pactl",
+      args,
+      // Bounded for the same reasons as runListing: this repeats during a share.
+      { timeout: 3000, maxBuffer: 4 << 20, encoding: "utf8", env: pulseEnv() },
+      (error, stdout) => {
+        const code = (error as NodeJS.ErrnoException | null)?.code;
+        if (error && typeof code === "string") markHelperUnstartable(code);
+        resolve(error ? null : stdout);
+      }
+    );
+  });
+}
+
+// `pactl -f json` does not exist before PulseAudio 15. Remembered, so an older
+// system does not pay for a failed run on every scan.
+let pactlSpeaksJson = true;
+
+async function readPulseStreams(): Promise<PulseStream[] | null> {
+  if (pactlSpeaksJson) {
+    const json = await runPactl(["-f", "json", "list", "sink-inputs"]);
+    const streams = json === null ? null : parsePulseJson(json);
+    if (streams) return streams;
+  }
+  const text = await runPactl(["list", "sink-inputs"]);
+  if (text === null) return null;
+  pactlSpeaksJson = false;
+  return parsePulseText(text);
 }
 
 // The playback streams (Pulse "sink inputs") playing right now, grouped by
@@ -247,49 +290,39 @@ export function listOpenApps(): Promise<AudioApp[]> {
 // link WirePlumber makes, so a muted-app share recorded nothing or the wrong
 // thing depending on the setup. The sink-input index and parec have no such
 // ambiguity, on PulseAudio and on PipeWire's Pulse server alike.
-async function listLinuxAudioStreams(): Promise<AudioApp[]> {
-  try {
-    const { stdout } = await execAsync("pactl -f json list sink-inputs");
-    const inputs = JSON.parse(stdout);
-    if (!Array.isArray(inputs)) return [];
+async function listLinuxAudioStreams(): Promise<AudioApp[] | null> {
+  const streams = await readPulseStreams();
+  if (!streams) return null;
 
-    const own = ownPids();
-    const byKey = new Map<string, AudioApp>();
+  const own = ownPids();
+  const ownBinary = path.basename(process.execPath).toLowerCase();
+  const byKey = new Map<string, AudioApp>();
 
-    for (const input of inputs) {
-      const index = Number(input.index);
-      if (!Number.isInteger(index) || index < 0) continue;
-      const props = input.properties || {};
-      const binary = props["application.process.binary"] || props["application.name"] || `App ${index}`;
-      const name = props["application.name"] || props["media.name"] || binary;
-      const exePath = props["application.process.binary"] || binary;
-      const key = String(binary).toLowerCase();
-      // GoLive's own streams — the room's voices, the whole reason this
-      // capture exists. Recognised by process id first: a name check alone
-      // ("golive", "electron") misses a renamed build and catches every
-      // other Electron app on the machine.
-      const self =
-        own.has(Number(props["application.process.id"])) ||
-        key.includes("golive") ||
-        key === "electron";
-      // Speech synthesis is the desktop reading things out, not an
-      // application anybody shares.
-      if (key.includes("speech-dispatcher")) continue;
+  for (const { index, properties: props } of streams) {
+    const binary = props["application.process.binary"] || props["application.name"] || `App ${index}`;
+    const name = props["application.name"] || props["media.name"] || binary;
+    const key = binary.toLowerCase();
+    // GoLive's own streams — the room's voices, the whole reason this
+    // capture exists. By process id, and by the name of our own executable for
+    // the moment when the process that plays the sound was just replaced and
+    // is not in the metrics yet.
+    const self =
+      own.has(Number(props["application.process.id"])) || key === ownBinary || key.includes("golive");
+    // Speech synthesis is the desktop reading things out, not an
+    // application anybody shares.
+    if (key.includes("speech-dispatcher")) continue;
 
-      const existing = byKey.get(key);
-      if (existing) {
-        if (!existing.pids.includes(index)) existing.pids.push(index);
-        existing.self = existing.self || self;
-        continue;
-      }
-
-      byKey.set(key, { key, name, path: exePath, pids: [index], self });
+    const existing = byKey.get(key);
+    if (existing) {
+      if (!existing.pids.includes(index)) existing.pids.push(index);
+      existing.self = existing.self || self;
+      continue;
     }
 
-    return [...byKey.values()];
-  } catch {
-    return [];
+    byKey.set(key, { key, name, path: binary, pids: [index], self });
   }
+
+  return [...byKey.values()];
 }
 
 /**
@@ -298,9 +331,6 @@ async function listLinuxAudioStreams(): Promise<AudioApp[]> {
  * has one for an exception.
  */
 function runListing(mode: string): Promise<AudioApp[]> {
-  if (process.platform === "linux") {
-    return listLinuxAudioStreams();
-  }
   if (!isSystemAudioExclusionSupported()) return Promise.resolve([]);
   return new Promise((resolve) => {
     execFile(
@@ -385,6 +415,8 @@ interface Capture {
   muted: string[];
   sources: Map<number, CaptureSource>;
   rescan: NodeJS.Timeout | null;
+  /** Linux: `pactl subscribe`, which says when a stream appears. */
+  watcher: ChildProcessWithoutNullStreams | null;
   /** Set before anything is torn down, so exit handlers stay quiet. */
   stopping: boolean;
 }
@@ -459,12 +491,12 @@ export async function startSystemAudioCapture(
   // after the next scan (RESCAN_MS) instead of at once — the right way round
   // for a setting whose promise is "this will not be in the stream".
   const needsPerApp = process.platform === "linux" || muted.size > 0;
-  const apps = needsPerApp ? await listAudioApps() : [];
+  const apps = needsPerApp ? await scanAudioApps() : [];
   // The listing is the first spawn of the helper, and the one that finds out
   // it cannot be started (see markHelperUnstartable). Answering false here is
   // what lets the renderer fall back to ordinary loopback audio instead of
   // starting a per-app capture with nothing that can ever feed it.
-  if (!isSystemAudioExclusionSupported()) return false;
+  if (!isSystemAudioExclusionSupported() || apps === null) return false;
   // Reading that list is a process spawn, and a second share could have been
   // started across it. The stop above left this null, so anything here now is
   // someone else's capture — and taking it over would orphan their helpers.
@@ -477,6 +509,7 @@ export async function startSystemAudioCapture(
     muted: [...muted],
     sources: new Map(),
     rescan: null,
+    watcher: null,
     stopping: false,
   };
   capture = active;
@@ -514,9 +547,39 @@ export async function startSystemAudioCapture(
     if (wanted.length === 0) settle(true);
     active.rescan = setInterval(() => void rescanSources(active), RESCAN_MS);
     active.rescan.unref?.();
+    if (process.platform === "linux") watchPulseStreams(active);
   }
 
   return ready;
+}
+
+// How long to let new streams settle before scanning: one video starting
+// announces itself several times over.
+const PULSE_EVENT_SETTLE_MS = 80;
+
+// Scans as soon as the sound server announces a stream, instead of up to
+// RESCAN_MS later. It matters more here than on Windows, where a program keeps
+// one process: on Linux the unit is the stream, and a player opens a new one
+// for every video, so the first seconds of each were missing from the share.
+// The timer stays as the safety net for a server that says nothing.
+function watchPulseStreams(active: Capture) {
+  let child: ChildProcessWithoutNullStreams;
+  try {
+    child = spawn("pactl", ["subscribe"], { stdio: ["pipe", "pipe", "pipe"], env: pulseEnv() });
+  } catch {
+    return;
+  }
+  active.watcher = child;
+  let settle: NodeJS.Timeout | null = null;
+  child.stdout.on("data", (data: Buffer) => {
+    if (settle || active.stopping || !/'(new|remove)' on sink-input/.test(data.toString())) return;
+    settle = setTimeout(() => {
+      settle = null;
+      void rescanSources(active);
+    }, PULSE_EVENT_SETTLE_MS);
+  });
+  child.stderr.resume();
+  child.on("error", () => {});
 }
 
 // Applications never captured as a *tree*, whatever the mute list says.
@@ -573,7 +636,7 @@ function addSource(
           "--latency-msec=20",
           `--monitor-stream=${pid}`,
         ],
-        { stdio: ["pipe", "pipe", "pipe"] }
+        { stdio: ["pipe", "pipe", "pipe"], env: pulseEnv() }
       );
       // parec prints nothing when it starts, and a stream that is quiet
       // delivers nothing either, so there is no readiness line to wait for.
@@ -833,6 +896,7 @@ export function stopSystemAudioCapture() {
   active.stopping = true;
   capture = null;
   if (active.rescan) clearInterval(active.rescan);
+  active.watcher?.kill();
   active.detachTarget();
   for (const source of active.sources.values()) endHelper(source.child);
   active.sources.clear();
@@ -850,6 +914,13 @@ function endCapture(active: Capture) {
 }
 
 function endHelper(child: ChildProcessWithoutNullStreams) {
+  // parec does not read stdin, so closing it means nothing to it, and it has
+  // nothing to clean up. Waiting for the backstop below left it recording for a
+  // second after every share, and for good when the app quit first.
+  if (process.platform === "linux") {
+    child.kill();
+    return;
+  }
   // Closing stdin is the helper's documented shutdown signal (see its
   // WatchStdin): it stops the audio client properly and exits on its own.
   // kill() is the backstop for a helper that is already wedged, not the

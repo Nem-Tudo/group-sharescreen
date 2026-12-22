@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { getDesktopBridge, isMobileApp } from "@/lib/desktop";
-import { fetchDesktopVersionPolicy, isVersionBelow, reportDesktopUpdateClick } from "@/lib/desktopUpdate";
+import {
+  fetchDesktopVersionPolicy,
+  installDesktopUpdate,
+  isVersionBelow,
+  reportDesktopUpdateClick,
+} from "@/lib/desktopUpdate";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
 import { selectDesktopUpdateSeq, selectRoom } from "@/lib/signalingSelectors";
 import { trackEvent } from "@/lib/analytics";
@@ -166,8 +171,7 @@ export function DesktopVersionGate() {
     if (!bridge?.installUpdate || !gate) return;
     trackEvent("desktop_floor_install", { mode: gate.mode, version: gate.pending });
     void reportDesktopUpdateClick(gate.pending);
-    setInstalling(true);
-    bridge.installUpdate();
+    if (installDesktopUpdate(bridge)) setInstalling(true);
   }
 
   function handleDownload() {

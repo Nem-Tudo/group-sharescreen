@@ -36,9 +36,8 @@ export interface DesktopSystemAudio {
 
 /**
  * Whether this session can capture system audio without the room's own audio
- * in it. False in every browser, on macOS and Linux, on Windows 10 (the
- * process-loopback API needs build 20348, which consumer Windows 10 never
- * reached), and in any desktop build shipped without the helper binary.
+ * in it. False in every browser, on macOS, on a Linux without pactl and
+ * parec, and in any Windows build shipped without the helper binary.
  */
 export function canExcludeSelfFromSystemAudio(): boolean {
   return Boolean(getDesktopBridge()?.systemAudio);

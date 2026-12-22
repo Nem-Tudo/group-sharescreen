@@ -396,10 +396,11 @@ export interface DesktopBridge {
    * See lib/desktopSystemAudio.ts, which is the only thing that should touch
    * this, and electron/systemAudio.ts for what is on the other end.
    *
-   * Absent on any machine that cannot do it, which is most of them: every
-   * browser, macOS and Linux, Windows 10 (the process-loopback API needs
-   * build 20348, which consumer Windows 10 never reached), and every desktop
-   * build from before this existed. Its absence *is* the feature check.
+   * Absent on any machine that cannot do it: every browser, macOS (which
+   * leaves Go Live out by another route, see loopbackDevice in
+   * electron/main.ts), a Linux without pactl and parec, a Windows build without
+   * the helper, and every desktop build from before this existed. Its absence
+   * *is* the feature check.
    */
   systemAudio?: {
     /** The PCM format `onData` delivers. Interleaved little-endian. */

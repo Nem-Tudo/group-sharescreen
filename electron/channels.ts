@@ -645,9 +645,8 @@ export interface PickerData {
   audio: {
     /**
      * Whether a share on this machine can carry system audio at all. False
-     * on macOS and Linux, where Electron has no loopback capture and there
-     * is no equivalent without a virtual audio device — the whole audio row
-     * is hidden rather than shown as a switch that does nothing.
+     * only on macOS before 13 — the whole audio row is hidden there rather
+     * than shown as a switch that does nothing.
      */
     supported: boolean;
     /**

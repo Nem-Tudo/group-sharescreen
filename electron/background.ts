@@ -32,6 +32,7 @@ import { execFile } from "node:child_process";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { BackgroundSettings } from "./channels";
+import { appImagePath, linuxAutostartEnabled, setLinuxAutostart } from "./linuxDesktop";
 
 const SETTINGS_FILE = "background.json";
 
@@ -127,13 +128,12 @@ function takeRelaunchHidden(): boolean {
 
 /** Whether *this* launch was the machine starting us, rather than a person. */
 export function launchedHidden(): boolean {
-  return (
-    process.argv.includes(HIDDEN_ARG) ||
-    takeRelaunchHidden() ||
-    // macOS's own flag for the same thing, set when the app is opened as a
-    // hidden login item.
-    app.getLoginItemSettings().wasOpenedAsHidden
-  );
+  if (process.argv.includes(HIDDEN_ARG) || takeRelaunchHidden()) return true;
+  // macOS passes no arguments to a login item. wasOpenedAsHidden was its flag
+  // for this, and macOS 13 stopped setting it, so there every login put the
+  // window on the screen; being opened by the login at all is what is left.
+  const login = app.getLoginItemSettings();
+  return login.wasOpenedAsHidden || (process.platform === "darwin" && login.wasOpenedAtLogin);
 }
 
 function settingsPath(): string {
@@ -179,10 +179,11 @@ function write(next: StoredSettings): void {
 /**
  * Whether login items can be driven at all here.
  *
- * Electron implements setLoginItemSettings on Windows and macOS everywhere,
- * and on Linux only where a standard autostart directory exists. Reporting it
- * honestly is what lets the tray hide a switch rather than offer one that
- * silently does nothing.
+ * Electron implements setLoginItemSettings on Windows and macOS. On Linux it
+ * exists and does nothing, so there it is an autostart file of our own (see
+ * linuxDesktop.ts), which needs an AppImage to point at. Reporting it honestly
+ * is what lets the tray hide a switch rather than offer one that silently does
+ * nothing.
  */
 export function loginItemSupported(): boolean {
   // A Store (MSIX) install gets a virtualized registry: the Run key Electron
@@ -193,17 +194,19 @@ export function loginItemSupported(): boolean {
   // (appx.addAutoLaunchExtension) and is toggled in Task Manager →
   // Startup.
   if (process.windowsStore) return false;
-  return process.platform === "win32" || process.platform === "darwin" || process.platform === "linux";
+  if (process.platform === "linux") return appImagePath() !== null;
+  return process.platform === "win32" || process.platform === "darwin";
 }
 
 export function getBackgroundSettings(): BackgroundSettings {
   const stored = read();
   let openAtLogin = false;
   if (loginItemSupported()) try {
-    openAtLogin = app.getLoginItemSettings().openAtLogin;
+    openAtLogin =
+      process.platform === "linux" ? linuxAutostartEnabled() : app.getLoginItemSettings().openAtLogin;
   } catch {
-    // Some Linux desktops throw rather than answer. False is the safe report:
-    // it says "not starting with the system", which is what the user sees.
+    // False is the safe report: it says "not starting with the system", which
+    // is what the user sees.
   }
   return {
     runInBackground: stored.runInBackground,
@@ -219,6 +222,10 @@ export function setRunInBackground(enabled: boolean): void {
 export function setOpenAtLogin(enabled: boolean): void {
   if (!loginItemSupported()) return;
   try {
+    if (process.platform === "linux") {
+      setLinuxAutostart(enabled, HIDDEN_ARG);
+      return;
+    }
     app.setLoginItemSettings({
       openAtLogin: enabled,
       // macOS only, and paired with the argument below rather than trusted on

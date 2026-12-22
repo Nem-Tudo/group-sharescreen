@@ -156,6 +156,13 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # The other way to notarize, and the one this repo already has the
+          # secrets for: the App Store Connect key of the iOS workflow. Used
+          # below, under the names electron-builder reads, and only when there
+          # is a Mac certificate — Apple does not notarize without one.
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           # Azure Trusted Signing, which is the *other* way to sign Windows —
           # and the one that matters, because an ordinary certificate is not
           # enough for Windows 11's Smart App Control. SAC does not ask "is
@@ -198,7 +205,23 @@ jobs:
           if [ -n "$MAC_CERT_BASE64" ]; then
             export CSC_LINK="$MAC_CERT_BASE64"
             export CSC_KEY_PASSWORD="$MAC_CERT_PASSWORD"
+            if [ "$RUNNER_OS" = "macOS" ] && [ -z "$APPLE_ID" ] && [ -n "$ASC_KEY_P8" ]; then
+              key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+              printf '%s\n' "$ASC_KEY_P8" > "$key"
+              export APPLE_API_KEY="$key"
+              export APPLE_API_KEY_ID="$ASC_KEY_ID"
+              export APPLE_API_ISSUER="$ASC_ISSUER_ID"
+            fi
           else
+            # Without it the app still ships, with an ad-hoc signature (see
+            # electron/build/afterPack.cjs): people have to allow it by hand,
+            # macOS forgets their permissions at every version, and it cannot
+            # update itself. A "Developer ID Application" certificate in
+            # MAC_CSC_LINK (the .p12 in base64) and MAC_CSC_KEY_PASSWORD fixes
+            # the three.
+            if [ "$RUNNER_OS" = "macOS" ]; then
+              echo "::warning::No MAC_CSC_LINK: the Mac app goes out without a developer signature."
+            fi
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
           if [ -n "$WIN_CERT_BASE64" ]; then

@@ -23,6 +23,7 @@
 import { app, ipcMain, BrowserWindow, powerMonitor, shell } from "electron";
 import { markRelaunchHidden } from "./background";
 import { autoUpdater } from "electron-updater";
+import { execFile } from "node:child_process";
 import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { IPC } from "./channels";
@@ -59,6 +60,37 @@ const MIN_CHECK_GAP_MS = 60_000;
 // GOLIVE_APP_URL here: main.ts already resolves that, and two copies of one
 // default origin is exactly the sort of thing that drifts apart.
 let downloadUrl = "";
+
+// ---------------------------------------------------------------------------
+// A Mac that cannot update itself
+// ---------------------------------------------------------------------------
+//
+// macOS only lets an app replace itself when both versions are signed by the
+// same Apple developer certificate. A build without one downloads every update
+// in full and then fails to apply it, with the button doing nothing at all. The
+// same goes for a copy opened straight from the .dmg, or that macOS is running
+// from a temporary read-only place because it was never moved to Applications.
+//
+// So those are told apart up front: the update is announced and not downloaded,
+// and the button opens the download page.
+let manualUpdatesOnly = false;
+
+function canMacUpdateItself(): Promise<boolean> {
+  const bundle = path.resolve(process.execPath, "..", "..", "..");
+  if (bundle.startsWith("/Volumes/") || bundle.includes("/AppTranslocation/")) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    execFile("/usr/bin/codesign", ["-dvv", bundle], { timeout: 10_000 }, (error, _stdout, stderr) => {
+      // Could not ask is not the same as unsigned: leave it to the updater.
+      if (error && typeof error.code === "string") resolve(true);
+      else resolve(/^TeamIdentifier=(?!not set)\S/m.test(String(stderr)));
+    });
+  });
+}
+
+/** The download page, for whatever this machine cannot install on its own. */
+function openDownloadPage() {
+  if (downloadUrl) void shell.openExternal(downloadUrl).catch(() => {});
+}
 
 // ---------------------------------------------------------------------------
 // Diagnostics
@@ -242,7 +274,9 @@ function install(version: string) {
   // nothing for the fourth time.
   if (state.failures >= MAX_ATTEMPTS) {
     log("error", `giving up after ${state.failures} failed attempts; opening ${downloadUrl}`);
-    if (downloadUrl) void shell.openExternal(downloadUrl);
+    openDownloadPage();
+    // Pressed again, it should open again.
+    installRequested = false;
     return;
   }
 
@@ -263,8 +297,14 @@ function install(version: string) {
   // true, so the app comes back either way. The user pressed a button
   // meaning "now", and being dropped back to the desktop is not what they
   // meant by it.
+  installing = true;
   autoUpdater.quitAndInstall(silent, true);
 }
+
+// Set from the moment the app was told to install and quit. An error after that
+// is the installation failing with somebody waiting for it — see the "error"
+// handler in initAutoUpdater.
+let installing = false;
 
 // How long a button press waits for a newer release to finish downloading
 // before settling for the one already on disk. A press means "now"; a slow
@@ -345,8 +385,14 @@ export function initAutoUpdater(
   appUrl: string,
   {
     onInstallRequested,
+    onAppImageMoved,
     isWindowShown,
-  }: { onInstallRequested?: () => void; isWindowShown?: () => boolean } = {}
+  }: {
+    onInstallRequested?: () => void;
+    /** Linux: an update gave the AppImage a new file name. */
+    onAppImageMoved?: (file: string) => void;
+    isWindowShown?: () => boolean;
+  } = {}
 ) {
   downloadUrl = new URL("/download", appUrl).toString();
 
@@ -367,7 +413,7 @@ export function initAutoUpdater(
   // it, and the button and the install-on-quit remain for those machines.
   ipcMain.handle(IPC.updateInstallIdle, () => {
     if (!app.isPackaged || process.windowsStore) return false;
-    if (!pendingVersion || installRequested) return false;
+    if (!pendingVersion || installRequested || manualUpdatesOnly) return false;
     if (state.failures > 0 || needsElevatedInstall()) return false;
     const hidden = isWindowShown ? !isWindowShown() : false;
     log("info", `unattended install of ${pendingVersion} (window ${hidden ? "hidden" : "shown"})`);
@@ -412,6 +458,10 @@ export function initAutoUpdater(
   });
   ipcMain.on(IPC.updateInstall, () => {
     if (!pendingVersion) return;
+    if (manualUpdatesOnly) {
+      openDownloadPage();
+      return;
+    }
     // Run just before install(), which quits: anything that needs the live
     // window has to happen while there still is one.
     void installLatest(onInstallRequested);
@@ -457,16 +507,26 @@ export function initAutoUpdater(
   // the button still ends up current.
   autoUpdater.autoInstallOnAppQuit = true;
 
-  autoUpdater.on("update-downloaded", (info) => {
-    pendingVersion = info.version;
-    log("info", `downloaded ${info.version}`);
+  const announce = (version: string) => {
+    pendingVersion = version;
     // Every window, not just a "main" one: a room opened from a deep link
     // gets its own, and whichever one the user is looking at is the one that
     // has to show the button.
     for (const window of BrowserWindow.getAllWindows()) {
-      if (!window.isDestroyed()) window.webContents.send(IPC.updateReady, info.version);
+      if (!window.isDestroyed()) window.webContents.send(IPC.updateReady, version);
     }
+  };
+
+  autoUpdater.on("update-downloaded", (info) => {
+    log("info", `downloaded ${info.version}`);
+    announce(info.version);
   });
+
+  autoUpdater.on("update-available", (info) => {
+    if (manualUpdatesOnly) announce(info.version);
+  });
+
+  autoUpdater.on("appimage-filename-updated", (file) => onAppImageMoved?.(file));
 
   autoUpdater.on("error", (error) => {
     // Still swallowed as far as the user is concerned — electron-updater
@@ -474,6 +534,14 @@ export function initAutoUpdater(
     // "error" event would crash the process — but no longer swallowed as far
     // as anyone debugging it is concerned.
     log("error", `updater error: ${error?.stack || String(error)}`);
+    // The app was meant to be gone by now and is not. On Windows the installer
+    // is a program of its own and the next launch judges it; on a Mac and on
+    // Linux this error is the whole answer, and swallowing it left a button
+    // that did nothing for the rest of the session.
+    if (!installing || process.platform === "win32") return;
+    installing = false;
+    installRequested = false;
+    openDownloadPage();
   });
 
   // The same verdict-recording as the button path, for the quiet one:
@@ -483,11 +551,26 @@ export function initAutoUpdater(
   // attempt here is what lets the next launch notice and escalate, instead
   // of the machine retrying the same doomed silent install every session.
   app.on("before-quit", () => {
-    if (!pendingVersion) return;
+    if (!pendingVersion || manualUpdatesOnly) return;
     if (state.attemptVersion) return; // install() already recorded this one.
     recordAttempt(pendingVersion, "on-quit");
   });
 
-  setTimeout(check, FIRST_CHECK_DELAY_MS);
-  setInterval(check, CHECK_INTERVAL_MS);
+  const start = () => {
+    setTimeout(check, FIRST_CHECK_DELAY_MS);
+    setInterval(check, CHECK_INTERVAL_MS);
+  };
+  if (process.platform !== "darwin") {
+    start();
+    return;
+  }
+  void canMacUpdateItself().then((able) => {
+    if (!able) {
+      log("warn", "this copy cannot update itself (unsigned, or not in Applications); updates open the download page");
+      manualUpdatesOnly = true;
+      autoUpdater.autoDownload = false;
+      autoUpdater.autoInstallOnAppQuit = false;
+    }
+    start();
+  });
 }
