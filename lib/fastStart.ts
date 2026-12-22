@@ -19,6 +19,10 @@
 //   send_start_frames   value = frames
 //   send_start_kbps     value = average bitrate
 //   send_start_empty    nothing went out at all (nobody looking, or no picture yet)
+//   send_start_slow     under 5 fps
+// and, for what a start too high does to a short link, looked at again at 20 seconds:
+//   send_start_later    value = frames between 5 and 20 seconds
+//   send_start_loss     value = packets lost per thousand sent, over the 20
 // with the attributes `kind` (screen, camera, file, gpu) and `viewers` (1, 2-4, 5-9, 10p).
 // Reports carry "sq-fast-start=on" in `experiments`.
 

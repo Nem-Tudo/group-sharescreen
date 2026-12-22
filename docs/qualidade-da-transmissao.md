@@ -624,6 +624,10 @@ Tentado e descartado: oferecer o mesmo quadro de novo quando o WebRTC joga um fo
 Mbps, 46 a 55% do tempo parado, contra 17% só com o bitrate); partir de 2500 kbps (em VP8 a 1,2 Mbps,
 3 a 9 fps pelos 18 s medidos, contra 9 a 24 sem nada).
 
+Como ler: as médias (`value`) da API são da vida toda da feature, e enquanto ela está a 0% todo mundo é
+controle. Guarde uma leitura no momento de subir o rollout e compare a diferença. As contagens
+(`gpu_send_stuck`, `send_start_slow`) têm quebra por dia e não precisam disso.
+
 Medição, sem experiment: `codecSwitches` não conta mais a volta de uma pausa como troca, então cai
 para todos a partir do deploy e não se compara com antes.
 

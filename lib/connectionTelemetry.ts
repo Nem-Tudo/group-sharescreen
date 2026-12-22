@@ -60,7 +60,7 @@ import { isSteadyCodec, STEADY_CODEC_FEATURE } from "./sharpPace";
 import { DRAWN_SIZE_FEATURE, isDrawnSize } from "./drawnSize";
 import { senderQualityState } from "./peerQualityController";
 import { qualityNegotiator } from "./qualityNegotiation";
-import { nativeSinkPauseChangedAt, nativeSinkPaused, nativeSinkStats } from "./nativeVideoCapture";
+import { nativeSinkPauseChangedAt, nativeSendDelayMs, nativeSinkPaused, nativeSinkStats } from "./nativeVideoCapture";
 
 // One of each per session of our own screen, at its end, from both groups of
 // experiments sq-new-send and sq-h264-send (see lib/classicSend, lib/h264Send), so
@@ -83,6 +83,9 @@ import { nativeSinkPauseChangedAt, nativeSinkPaused, nativeSinkStats } from "./n
 // And from both groups of sq-offcard-cap (lib/offCardCap), only for shares with a connection
 // off the card or five viewers or more, with the attributes `viewers` (1, 2-4, 5-9, 10p: most
 // at once) and `card` (on, off: whether this connection went off the card), and this one:
+// And from both groups of sq-steady-codec (lib/sharpPace), send_codec_switches and:
+//   send_sharp_share        ...value = percent of its time in the costly codec (AV1)
+// sq-offcard-cap's own:
 //   send_off_card           ...spent over a tenth of its time past what the graphics card holds
 export const SEND_SESSION_EVENTS = {
   session: "send_session",
@@ -98,6 +101,7 @@ export const SEND_SESSION_EVENTS = {
   codecSwitches: "send_codec_switches",
   cameraTries: "send_camera_tries",
   offCard: "send_off_card",
+  sharpShare: "send_sharp_share",
 } as const;
 
 // One of each per connection of a GPU capture (see lib/nativeVideoCapture), at its end, from
@@ -110,6 +114,9 @@ export const SEND_SESSION_EVENTS = {
 //   gpu_send_resyncs        ...value = times its frame chain restarted, per 10 minutes
 //   gpu_send_fps            ...value = average fps that went out
 //   gpu_send_kbps           ...value = average bitrate that went out
+//   gpu_send_delay          ...value = ms its packets waited to be sent, on average
+//   gpu_send_first          ...value = ms from connected to its first keyframe
+//   gpu_send_stuck          ...spent over 5% of its time waiting for a keyframe, picture stopped
 export const GPU_SESSION_EVENTS = {
   session: "gpu_send_session",
   keys: "gpu_send_keys",
@@ -118,6 +125,9 @@ export const GPU_SESSION_EVENTS = {
   resyncs: "gpu_send_resyncs",
   fps: "gpu_send_fps",
   kbps: "gpu_send_kbps",
+  delay: "gpu_send_delay",
+  first: "gpu_send_first",
+  stuck: "gpu_send_stuck",
 } as const;
 
 const ENABLED = process.env.NEXT_PUBLIC_QUALITY_TELEMETRY_ENABLED !== "false";
@@ -592,8 +602,9 @@ class ConnectionTelemetry {
       if (movingPicture) count(SEND_SESSION_EVENTS.movingPicture);
       if (feature === OFF_CARD_CAP_FEATURE && offCard) count(SEND_SESSION_EVENTS.offCard);
       // The adapters' steps, for the experiment that changes them.
-      if (feature === STEADY_CODEC_FEATURE && summary.codecSwitches) {
-        count(SEND_SESSION_EVENTS.codecSwitches, summary.codecSwitches);
+      if (feature === STEADY_CODEC_FEATURE) {
+        if (summary.codecSwitches) count(SEND_SESSION_EVENTS.codecSwitches, summary.codecSwitches);
+        if (summary.sharpShare !== null) count(SEND_SESSION_EVENTS.sharpShare, Math.round(summary.sharpShare * 100));
       }
       if (feature !== ADAPT_FIX_FEATURE) continue;
       if (summary.linkDowns) count(SEND_SESSION_EVENTS.linkDowns, summary.linkDowns);
@@ -623,6 +634,10 @@ class ConnectionTelemetry {
       count(GPU_SESSION_EVENTS.resyncs, per10(native.resyncs));
       if (summary.fpsAvg !== null) count(GPU_SESSION_EVENTS.fps, Math.round(summary.fpsAvg));
       if (summary.kbpsAvg !== null) count(GPU_SESSION_EVENTS.kbps, Math.round(summary.kbpsAvg));
+      const delay = nativeSendDelayMs(connection.pc);
+      if (delay !== null) count(GPU_SESSION_EVENTS.delay, delay);
+      if (native.firstKeyMs !== undefined) count(GPU_SESSION_EVENTS.first, Math.round(native.firstKeyMs));
+      if (native.keyWaitMs / 60_000 >= minutes * 0.05) count(GPU_SESSION_EVENTS.stuck);
     }
   }
 

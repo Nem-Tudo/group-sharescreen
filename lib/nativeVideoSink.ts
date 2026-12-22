@@ -50,6 +50,8 @@ export interface NativeSinkStats {
   keys: number;
   /** Milliseconds this viewer's picture waited for one: a slot held, or the chain stopped. */
   keyWaitMs: number;
+  /** Milliseconds from the first time it was connected and looking to its first IDR; absent until then. */
+  firstKeyMs?: number;
 }
 
 // How long a frame may stay inside the stand-in encoder before it counts as lost.
@@ -150,7 +152,9 @@ export class SenderSink {
 
   private endWait() {
     if (this.waitingSince === null) return;
-    this.stats.keyWaitMs += performance.now() - this.waitingSince;
+    const waited = performance.now() - this.waitingSince;
+    this.stats.keyWaitMs += waited;
+    this.stats.firstKeyMs ??= waited;
     this.waitingSince = null;
   }
 

@@ -150,6 +150,13 @@ export function nativeSinkStats(pc: RTCPeerConnection): NativeSinkStats | null {
   return sinkStats.get(pc) ?? null;
 }
 
+const sendDelays = new WeakMap<RTCPeerConnection, number>();
+
+/** How long this connection's packets waited to be sent, on average over all of it, in ms; null while unknown. */
+export function nativeSendDelayMs(pc: RTCPeerConnection): number | null {
+  return sendDelays.get(pc) ?? null;
+}
+
 const pausedSinks = new WeakSet<RTCPeerConnection>();
 const pauseChangedAt = new WeakMap<RTCPeerConnection, number>();
 
@@ -625,11 +632,12 @@ export class NativeVideoSource {
       const stats = await sink.pc.getStats();
       let best: number | null = null;
       stats.forEach((report) => {
-        if (this.rate && report.type === "outbound-rtp" && report.kind === "video") {
+        if (report.type === "outbound-rtp" && report.kind === "video") {
           const packets = report.packetsSent - sink.packetsSent;
           sink.queueMs = packets > 0 ? ((report.totalPacketSendDelay - sink.sendDelayS) * 1000) / packets : 0;
           sink.packetsSent = report.packetsSent;
           sink.sendDelayS = report.totalPacketSendDelay;
+          if (sink.packetsSent > 0) sendDelays.set(sink.pc, Math.round((sink.sendDelayS * 1000) / sink.packetsSent));
           return;
         }
         if (report.type !== "candidate-pair") return;

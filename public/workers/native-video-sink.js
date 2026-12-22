@@ -132,7 +132,9 @@
     }
     endWait() {
       if (this.waitingSince === null) return;
-      this.stats.keyWaitMs += performance.now() - this.waitingSince;
+      const waited = performance.now() - this.waitingSince;
+      this.stats.keyWaitMs += waited;
+      this.stats.firstKeyMs ??= waited;
       this.waitingSince = null;
     }
     close() {

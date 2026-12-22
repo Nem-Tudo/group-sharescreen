@@ -86,6 +86,8 @@ export interface SessionAccumulator {
   linkCapSeconds: number;
   machineCapSeconds: number;
   offCardSeconds: number;
+  /** ...and in the costly codec (AV1). */
+  sharpSeconds: number;
   steps: SendSteps | null;
   /** Seconds nobody was looking, so nothing was going over this connection on purpose. */
   pausedSeconds: number;
@@ -172,6 +174,7 @@ export interface SenderControlSample {
   paused: boolean;
   /** Whether it went out past what the graphics card holds (see lib/peerQualityController). */
   offCard?: boolean;
+  sharp?: boolean;
   /** The controller's steps on this connection so far (see SenderQualityState). */
   linkDowns?: number;
   linkUps?: number;
@@ -232,6 +235,7 @@ export function createAccumulator(startedAt: number): SessionAccumulator {
     linkCapSeconds: 0,
     machineCapSeconds: 0,
     offCardSeconds: 0,
+    sharpSeconds: 0,
     steps: null,
     pausedSeconds: 0,
     ceilingKbpsSum: 0,
@@ -388,6 +392,7 @@ export function addSnapshot(
         if (control.linkCapHeight !== null) acc.linkCapSeconds += intervalSeconds;
         if (control.machineLevel > 0) acc.machineCapSeconds += intervalSeconds;
         if (control.offCard) acc.offCardSeconds += intervalSeconds;
+        if (control.sharp) acc.sharpSeconds += intervalSeconds;
         acc.ceilingKbpsSum += control.ceilingKbps;
         acc.ceilingKbpsCount += 1;
       }
@@ -509,6 +514,8 @@ export interface SessionSummary {
   pausedShare: number | null;
   /** Send only: share of the measured time it went out past what the graphics card holds, 0..1. */
   offCardShare: number | null;
+  /** Send only: share of the time in the costly codec (AV1). */
+  sharpShare: number | null;
   /**
    * Send only, the controller's steps over the session: its link held down, let up, and let up
    * only to be held again within 25 s; codec changes on a running connection; tries of the
@@ -740,6 +747,7 @@ export function summarize(
     linkCapShare: direction === "send" && seconds > 0 ? round(acc.linkCapSeconds / seconds, 2) : null,
     machineCapShare: direction === "send" && seconds > 0 ? round(acc.machineCapSeconds / seconds, 2) : null,
     pausedShare: seconds + acc.pausedSeconds > 0 ? round(acc.pausedSeconds / (seconds + acc.pausedSeconds), 2) : null,
+    sharpShare: direction === "send" && seconds > 0 && acc.steps ? round(acc.sharpSeconds / seconds, 2) : null,
     offCardShare: direction === "send" && seconds > 0 && acc.steps ? round(acc.offCardSeconds / seconds, 2) : null,
     linkDowns: direction === "send" ? acc.steps?.linkDowns ?? null : null,
     linkUps: direction === "send" ? acc.steps?.linkUps ?? null : null,
