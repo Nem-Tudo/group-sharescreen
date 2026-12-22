@@ -573,6 +573,60 @@ espectador mais fraco (precisa de camadas temporais no helper); os 8 fps de quem
 Android (precisa de um encoder nativo); a decodificação de AV1 "por hardware" em máquinas de até 4
 núcleos (~700 sessões em 9 dias).
 
+## Partida, bitrate da GPU e codec de 2026-12-22 (experiments a 0%)
+
+O laboratório: um Chrome com as duas pontas e um relay UDP no meio que limita taxa, fila (300 ms) e
+atraso (40 ms ida e volta). Na captura por GPU, os módulos reais com um helper falso (H.264 por
+WebCodecs, IDR a cada 4 s, a pedido e a cada troca de bitrate). Nenhum foi medido com encoder de
+placa de vídeo nem na internet de verdade.
+
+- **`sq-gpu-rate`** (`lib/gpuRate.ts`, `NativeRate` em `lib/nativeVideoFrames.ts`). Para o WebRTC a
+  captura por GPU é um stream de 16x16 que não tem o que baixar: só nós mantemos o bitrate do helper
+  dentro do link. A média antiga levava uns 15 s para seguir uma queda de 8 para 1,5 Mbps. Nesse
+  tempo o link enchia, o WebRTC jogava quadros fora, a corrente recomeçava num IDR e o IDR enchia o
+  link de novo (nos relatórios, ~340 IDRs em 10 min, com 13 pedidos por espectadores). Agora: queda
+  de mais de 1/4 vale na hora; fila de envio acima de 250 ms por pacote faz o bitrate ir abaixo do
+  estimado até ela esvaziar; quem começou baixo sobe a cada 3 s em vez de 8 (8 nos 20 s depois de uma
+  queda); e quem ainda não tem imagem não espera o intervalo de 1 s entre IDRs (300 ms).
+- **`sq-fast-start`** (`lib/fastStart.ts`). O WebRTC começa toda conexão achando que ela carrega 300
+  kbps. A resposta do espectador, só na cópia que aplicamos, leva `x-google-start-bitrate` em todos
+  os codecs de vídeo: 1200 kbps, ou 5000 divididos pelas pessoas da sala se der menos. O número é
+  fixo por conexão: um valor diferente num reinício de ICE faria a estimativa recomeçar. Trocar de
+  codec e reiniciar o ICE com o mesmo valor não mexe nela (conferido no Chrome 159).
+- **`sq-steady-codec`** (`lib/sharpPace.ts`). A escolha entre AV1 e H264 usava a última leitura da
+  estimativa, que balança 20% ou mais sozinha. Agora quem está em AV1 decide pelo pior dos últimos 30
+  s, quem não está pelo melhor dos últimos 12, e quem perde o AV1 menos de 2 min depois de pegá-lo
+  espera o dobro a cada vez (15 s até 5 min).
+
+| Captura por GPU, 720p30 a 6 Mbps | antes | com os dois |
+| --- | --- | --- |
+| queda de 8 para 1,5 Mbps: congelamentos por minuto (4 rodadas) | 25 a 45 | 5 a 9 |
+| ... tempo parado | 22 a 27% | 7 a 8% |
+| ... atraso p95 | 1,7 a 2,2 s | 0,25 a 0,33 s |
+| link livre: primeira imagem (4 rodadas) | 0,77 a 0,94 s | 0,41 a 0,45 s |
+| 3 Mbps: atraso p95 (4 rodadas) | 1,2 a 1,35 s | 0,7 a 0,8 s |
+
+Em parte das rodadas do link livre o código antigo ficou preso em 1,5 a 2,9 Mbps por 30 s; em outras
+não. Depende de a primeira leitura cair enquanto a estimativa ainda subia. A 3 Mbps, duas das quatro
+rodadas com os experiments tiveram uma parada de ~320 ms, e as antigas nenhuma.
+
+| `sq-fast-start`, encoder do navegador, 720p30 | sem | com |
+| --- | --- | --- |
+| H264, link livre: fps de 0 a 2 s / de 2 a 5 s | 3,5 / 16 | 7,5 / 23,7 |
+| H264, 3 Mbps: idem | 0,5 a 1 / 12 a 13,7 | 8 / 25,7 |
+| H264, 1,2 Mbps: idem (3 rodadas) | 0,5 a 1,5 / 10 a 13 | 5,5 a 7 / 12 a 23 |
+| VP8, 3 espectadores em 6 Mbps: fps de 2 a 5 s | 7 a 9 | 24 a 26 |
+
+`sq-steady-codec` só foi simulado (1 h, estimativa balançando em torno de um valor fixo): 78 a 147
+trocas por hora perto do limiar viram 0 a 9; num link curto ou folgado o tempo em AV1 não muda.
+
+Tentado e descartado: oferecer o mesmo quadro de novo quando o WebRTC joga um fora (num link de 1,2
+Mbps, 46 a 55% do tempo parado, contra 17% só com o bitrate); partir de 2500 kbps (em VP8 a 1,2 Mbps,
+3 a 9 fps pelos 18 s medidos, contra 9 a 24 sem nada).
+
+Medição, sem experiment: `codecSwitches` não conta mais a volta de uma pausa como troca, então cai
+para todos a partir do deploy e não se compara com antes.
+
 ## Verificar
 
 ```bash

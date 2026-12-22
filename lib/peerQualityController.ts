@@ -42,6 +42,7 @@ import {
 import { sendCodecFrom, sendHintFor, SHARP_CODEC } from "./videoCodecPreferences";
 import { isClassicSend, onClassicSendChange } from "./classicSend";
 import { isH264Send, onH264SendChange } from "./h264Send";
+import { isSteadyCodec, SharpPace } from "./sharpPace";
 import { isAdaptFix } from "./adaptFix";
 import { isOffCardCap, onOffCardCapChange } from "./offCardCap";
 import { isHardwareImplementation } from "./connectionDiagnostics";
@@ -279,6 +280,9 @@ export class PeerQualityController {
   private picture = new PictureWatch();
   // For the reports (see SenderQualityState): steps of link adapters already replaced, and the rest.
   private linkSteps = { downs: 0, ups: 0, failedUps: 0 };
+  private readonly sharpPace = new SharpPace();
+  // Went to a plain codec because nobody was looking. Going back is not a change anyone sees.
+  private sharpLeftPaused = false;
   private codecSwitches = 0;
   private cameraTries = 0;
   private pauseChangedAt = 0;
@@ -352,9 +356,14 @@ export class PeerQualityController {
         height: this.sentHeight(),
         fps: this.targetFps(),
         holding: this.sharp,
-        mayTake: calm && now - this.codecChangedAt >= SHARP_TAKE_WAIT_MS,
+        mayTake: calm && (isSteadyCodec() ? this.sharpPace.mayTake(now) : now - this.codecChangedAt >= SHARP_TAKE_WAIT_MS),
         // The estimator ramping up is not a short link.
-        availableKbps: now - this.startedAt >= SEND_GRACE_MS ? this.availableKbps : 0,
+        availableKbps:
+          now - this.startedAt < SEND_GRACE_MS
+            ? 0
+            : isSteadyCodec()
+              ? this.sharpPace.estimate(this.sharp, now)
+              : this.availableKbps,
       },
     ];
   }
@@ -392,11 +401,15 @@ export class PeerQualityController {
     this.offCard = offCard;
     if (!moved) return;
     const leftSharp = this.sharp && !sharp;
+    const backFromPause = sharp && this.sharpLeftPaused;
+    const seen = this.sharp !== sharp && !this.paused && !backFromPause;
+    if (this.sharp !== sharp) this.sharpLeftPaused = leftSharp && this.paused;
     this.sharp = sharp;
     // Nothing being encoded, nothing anyone could see change: no reason to make them wait.
     if (!this.paused && this.appliedSharp !== null) {
       this.codecChangedAt = now;
-      this.codecSwitches += 1;
+      if (!backFromPause) this.codecSwitches += 1;
+      if (seen) this.sharpPace.changed(sharp, now);
     }
     if (isAdaptFix()) {
       // The link is the same whatever goes over it: what it taught stays, and only the clock
@@ -565,7 +578,11 @@ export class PeerQualityController {
       }
     }
     // The browser leaves the estimate out of the odd report, which says nothing.
-    if (sample.availableKbps) this.availableKbps = sample.availableKbps;
+    if (sample.availableKbps) {
+      this.availableKbps = sample.availableKbps;
+      const now = Date.now();
+      if (now - this.startedAt >= SEND_GRACE_MS) this.sharpPace.read(sample.availableKbps, now);
+    }
     const tier = tierSpec(this.sentTier());
     const hardware = isHardwareImplementation(sample.encoderImplementation ?? null, sample.powerEfficient);
     // A report that does not say is no news.

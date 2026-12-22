@@ -164,7 +164,11 @@ import { isClassicSend, NEW_SEND_FEATURE, setClassicSend } from "./classicSend";
 import { H264_SEND_FEATURE, setH264Send } from "./h264Send";
 import { ADAPT_FIX_FEATURE, setAdaptFix } from "./adaptFix";
 import { OFF_CARD_CAP_FEATURE, setOffCardCap } from "./offCardCap";
+import { answerToApply, FAST_START_FEATURE, setFastStart } from "./fastStart";
+import { measureStart } from "./fastStartStats";
+import { GPU_RATE_FEATURE, setGpuRate } from "./gpuRate";
 import { KEY_PACE_FEATURE, setKeyPace } from "./keyPace";
+import { setSteadyCodec, STEADY_CODEC_FEATURE } from "./sharpPace";
 import { DRAWN_SIZE_FEATURE, setDrawnSize } from "./drawnSize";
 import { SCREEN_CODEC_FEATURE, setScreenCodecVariant } from "./screenCodec";
 import { AV1_HW_ONLY_FEATURE, declineCostlyCodecs, setAv1HwOnly } from "./receiveCodecs";
@@ -1846,6 +1850,10 @@ function useBroadcastChannel(
           // This peer is demonstrably reachable, so the next failure is a
           // fresh blip and deserves the fast first retry again.
           sendRetryAttempts.current.delete(peerId);
+          if (stream.getVideoTracks().length > 0) {
+            const kind = nativeVideo ? "gpu" : channel === "screen" || channel === "camera" ? channel : "file";
+            measureStart(pc, kind, signalingClient.state.peers.length);
+          }
           iceRestartTried = false;
           restartPending = false;
         }
@@ -2763,7 +2771,7 @@ function useBroadcastChannel(
           scheduleSendRetry(from);
         } else if (data.kind === "answer" && data.sdp) {
           const pc = sendPCs.current.get(from);
-          pc?.setRemoteDescription(data.sdp)
+          pc?.setRemoteDescription(channel === "mic" ? data.sdp : answerToApply(pc, data.sdp, signalingClient.state.peers.length))
             .then(async () => {
               const queued = pendingSendCandidates.current.get(from);
               if (queued) {
@@ -3307,6 +3315,20 @@ export function useRoomMedia(room: string) {
   useEffect(() => {
     setKeyPace(keyPaceFeature.enabled);
   }, [keyPaceFeature.enabled]);
+  // The ones of 2026-12-22: "sq-gpu-rate" (lib/gpuRate, the GPU capture), "sq-fast-start"
+  // (lib/fastStart, every video we send) and "sq-steady-codec" (lib/sharpPace).
+  const gpuRateFeature = useFeature(GPU_RATE_FEATURE, { track: false });
+  useEffect(() => {
+    setGpuRate(gpuRateFeature.enabled);
+  }, [gpuRateFeature.enabled]);
+  const fastStartFeature = useFeature(FAST_START_FEATURE, { track: false });
+  useEffect(() => {
+    setFastStart(fastStartFeature.enabled);
+  }, [fastStartFeature.enabled]);
+  const steadyCodecFeature = useFeature(STEADY_CODEC_FEATURE, { track: false });
+  useEffect(() => {
+    setSteadyCodec(steadyCodecFeature.enabled);
+  }, [steadyCodecFeature.enabled]);
   // Experiment "sq-drawn-size" (see lib/drawnSize): the viewer's side, read by every tile
   // when it reports its size; the exposure is counted once a share is being received.
   const drawnSizeFeature = useFeature(DRAWN_SIZE_FEATURE, { track: false });
@@ -4923,6 +4945,9 @@ export function useRoomMedia(room: string) {
   useFeature(ADAPT_FIX_FEATURE, { track: screen.active });
   useFeature(OFF_CARD_CAP_FEATURE, { track: screen.active });
   useFeature(KEY_PACE_FEATURE, { track: screen.active && nativeVideoBridge && nativeVideoWanted });
+  useFeature(GPU_RATE_FEATURE, { track: screen.active && nativeVideoBridge && nativeVideoWanted });
+  useFeature(FAST_START_FEATURE, { track: screen.active || camera.active });
+  useFeature(STEADY_CODEC_FEATURE, { track: screen.active });
   useFeature(DRAWN_SIZE_FEATURE, { track: Object.keys(screen.remoteStreams).length > 0 });
 
   // Mirrors noiseSuppressionOn below without going stale inside the capture

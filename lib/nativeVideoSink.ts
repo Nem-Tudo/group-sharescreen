@@ -334,7 +334,7 @@ export class KeyPacer {
   enabled = false;
   /** IDRs asked of the helper, for the tests. */
   sent = 0;
-  private readonly send: () => void;
+  private readonly send: (need: KeyNeed) => void;
   private readonly clock: PacerClock;
   // Who is waiting, and from when they may be served.
   private readonly pending = new Map<number, number>();
@@ -344,7 +344,7 @@ export class KeyPacer {
   private timer: unknown = null;
   private timerAt = Infinity;
 
-  constructor(send: () => void, clock: PacerClock = realClock) {
+  constructor(send: (need: KeyNeed) => void, clock: PacerClock = realClock) {
     this.send = send;
     this.clock = clock;
   }
@@ -354,7 +354,7 @@ export class KeyPacer {
     this.active = active;
     if (!this.enabled || active < 2) {
       this.sent += 1;
-      this.send();
+      this.send(need);
       return;
     }
     const now = this.clock.now();
@@ -396,7 +396,7 @@ export class KeyPacer {
     this.pending.clear();
     this.cancel();
     this.sent += 1;
-    this.send();
+    this.send("lost");
   }
 
   private gap(): number {
@@ -431,7 +431,7 @@ export class KeyPacer {
     }
     this.lastSentAt = now;
     this.sent += 1;
-    this.send();
+    this.send("lost");
     // Answered by keyArrived, normally within a frame or two.
     this.timerAt = now + PACE_RESEND_MS;
     this.timer = this.clock.setTimeout(() => this.fire(), PACE_RESEND_MS);

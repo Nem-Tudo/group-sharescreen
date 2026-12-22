@@ -53,7 +53,10 @@ import { H264_SEND_FEATURE, isH264Send } from "./h264Send";
 import { AV1_HW_ONLY_FEATURE, isAv1HwOnly } from "./receiveCodecs";
 import { ADAPT_FIX_FEATURE, isAdaptFix } from "./adaptFix";
 import { isOffCardCap, OFF_CARD_CAP_FEATURE } from "./offCardCap";
+import { FAST_START_FEATURE, isFastStart } from "./fastStart";
+import { GPU_RATE_FEATURE, isGpuRate } from "./gpuRate";
 import { isKeyPace, KEY_PACE_FEATURE } from "./keyPace";
+import { isSteadyCodec, STEADY_CODEC_FEATURE } from "./sharpPace";
 import { DRAWN_SIZE_FEATURE, isDrawnSize } from "./drawnSize";
 import { senderQualityState } from "./peerQualityController";
 import { qualityNegotiator } from "./qualityNegotiation";
@@ -103,12 +106,18 @@ export const SEND_SESSION_EVENTS = {
 //   gpu_send_keys           ...value = IDRs that reached it, per 10 minutes
 //   gpu_send_key_wait       ...value = seconds its picture waited for one, per 10 minutes
 //   gpu_send_holds          ...value = keyframes its viewer asked for, per 10 minutes
-// with the attribute `viewers` (1, 2-4, 5-9, 10p: most at once).
+// with the attribute `viewers` (1, 2-4, 5-9, 10p: most at once). For sq-gpu-rate also:
+//   gpu_send_resyncs        ...value = times its frame chain restarted, per 10 minutes
+//   gpu_send_fps            ...value = average fps that went out
+//   gpu_send_kbps           ...value = average bitrate that went out
 export const GPU_SESSION_EVENTS = {
   session: "gpu_send_session",
   keys: "gpu_send_keys",
   keyWait: "gpu_send_key_wait",
   holds: "gpu_send_holds",
+  resyncs: "gpu_send_resyncs",
+  fps: "gpu_send_fps",
+  kbps: "gpu_send_kbps",
 } as const;
 
 const ENABLED = process.env.NEXT_PUBLIC_QUALITY_TELEMETRY_ENABLED !== "false";
@@ -192,18 +201,23 @@ export function setTelemetryShareSettings(settings: ShareSettings | null) {
 function experimentsTag(): string | null {
   const send = isClassicSend()
     ? screenCodecTag()
-    : [NEW_SEND_FEATURE, isH264Send() && H264_SEND_FEATURE, isAdaptFix() && ADAPT_FIX_FEATURE, isOffCardCap() && OFF_CARD_CAP_FEATURE]
+    : [NEW_SEND_FEATURE, isH264Send() && H264_SEND_FEATURE, isAdaptFix() && ADAPT_FIX_FEATURE, isOffCardCap() && OFF_CARD_CAP_FEATURE, isSteadyCodec() && STEADY_CODEC_FEATURE]
         .filter(Boolean)
         .map((key) => `${key}=on`)
         .join(";");
   // The GPU capture's, which goes through neither send path.
-  const gpu = isKeyPace() ? `${KEY_PACE_FEATURE}=on` : null;
+  const gpu = [isKeyPace() && KEY_PACE_FEATURE, isGpuRate() && GPU_RATE_FEATURE]
+    .filter(Boolean)
+    .map((key) => `${key}=on`)
+    .join(";");
+  // Either way of sending, camera included.
+  const start = isFastStart() ? `${FAST_START_FEATURE}=on` : null;
   // The viewer's own, whichever way this machine sends (see lib/receiveCodecs, lib/drawnSize).
   const recv = [isAv1HwOnly() && AV1_HW_ONLY_FEATURE, isDrawnSize() && DRAWN_SIZE_FEATURE]
     .filter(Boolean)
     .map((key) => `${key}=on`)
     .join(";");
-  return [send, gpu, recv].filter(Boolean).join(";") || null;
+  return [send, gpu, start, recv].filter(Boolean).join(";") || null;
 }
 
 /** Most viewers at once, as an event attribute. */
@@ -563,7 +577,7 @@ class ConnectionTelemetry {
     // counts only those shares, the same ones in both groups (any connection off the card, or
     // five viewers or more), split by how many viewers and whether this one was off the card.
     const offCardShare = (summary.offCardShare ?? 0) > 0 || (summary.viewersMax ?? 0) >= 5;
-    const features = [NEW_SEND_FEATURE, H264_SEND_FEATURE, ADAPT_FIX_FEATURE, ...(offCardShare ? [OFF_CARD_CAP_FEATURE] : [])];
+    const features = [NEW_SEND_FEATURE, H264_SEND_FEATURE, ADAPT_FIX_FEATURE, STEADY_CODEC_FEATURE, ...(offCardShare ? [OFF_CARD_CAP_FEATURE] : [])];
     for (const feature of features) {
       const tags =
         feature === OFF_CARD_CAP_FEATURE ? { viewers: viewersTag(summary.viewersMax), card: offCard ? "off" : "on" } : undefined;
@@ -578,6 +592,9 @@ class ConnectionTelemetry {
       if (movingPicture) count(SEND_SESSION_EVENTS.movingPicture);
       if (feature === OFF_CARD_CAP_FEATURE && offCard) count(SEND_SESSION_EVENTS.offCard);
       // The adapters' steps, for the experiment that changes them.
+      if (feature === STEADY_CODEC_FEATURE && summary.codecSwitches) {
+        count(SEND_SESSION_EVENTS.codecSwitches, summary.codecSwitches);
+      }
       if (feature !== ADAPT_FIX_FEATURE) continue;
       if (summary.linkDowns) count(SEND_SESSION_EVENTS.linkDowns, summary.linkDowns);
       if (summary.linkFailedUps) count(SEND_SESSION_EVENTS.linkFlaps, summary.linkFailedUps);
@@ -596,11 +613,17 @@ class ConnectionTelemetry {
     if (minutes < 0.5) return;
     const per10 = (n: number) => Math.round((n * 10) / minutes);
     const tags = { viewers: viewersTag(summary.viewersMax) };
-    const feature = KEY_PACE_FEATURE;
-    trackFeatureEvent(GPU_SESSION_EVENTS.session, { feature, tags });
-    trackFeatureEvent(GPU_SESSION_EVENTS.keys, { feature, tags, value: per10(native.keys) });
-    trackFeatureEvent(GPU_SESSION_EVENTS.keyWait, { feature, tags, value: per10(native.keyWaitMs / 1000) });
-    trackFeatureEvent(GPU_SESSION_EVENTS.holds, { feature, tags, value: per10(native.keyHolds) });
+    for (const feature of [KEY_PACE_FEATURE, GPU_RATE_FEATURE]) {
+      const count = (name: string, value?: number) => trackFeatureEvent(name, { feature, tags, value });
+      count(GPU_SESSION_EVENTS.session);
+      count(GPU_SESSION_EVENTS.keys, per10(native.keys));
+      count(GPU_SESSION_EVENTS.keyWait, per10(native.keyWaitMs / 1000));
+      count(GPU_SESSION_EVENTS.holds, per10(native.keyHolds));
+      if (feature !== GPU_RATE_FEATURE) continue;
+      count(GPU_SESSION_EVENTS.resyncs, per10(native.resyncs));
+      if (summary.fpsAvg !== null) count(GPU_SESSION_EVENTS.fps, Math.round(summary.fpsAvg));
+      if (summary.kbpsAvg !== null) count(GPU_SESSION_EVENTS.kbps, Math.round(summary.kbpsAvg));
+    }
   }
 
   private scheduleFlush() {

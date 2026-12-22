@@ -42,7 +42,7 @@ let previewActive = false;
 
 // Every sink's keyframe requests go through one pacer (experiment sq-key-pace, see
 // lib/keyPace), which passes them straight on outside the experiment.
-const pacer = new KeyPacer(() => scope.postMessage({ type: "need-key" }));
+const pacer = new KeyPacer((need) => scope.postMessage({ type: "need-key", fresh: need === "fresh" }));
 
 function takingSinks(): number {
   let n = 0;

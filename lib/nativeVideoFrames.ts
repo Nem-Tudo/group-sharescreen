@@ -207,6 +207,8 @@ export function nativeTargetKbps(ceilingKbps: number, available: Array<number | 
   return Math.max(MIN_KBPS, Math.round(target));
 }
 
+const RISE_GAP_MS = 8000;
+
 /**
  * Whether a new target is worth sending to the helper, and what to remember
  * as the current rate.
@@ -228,14 +230,89 @@ export function nativeTargetKbps(ceilingKbps: number, available: Array<number | 
 export function nativeBitrateCommand(
   currentKbps: number,
   targetKbps: number,
-  msSinceRaise: number
+  msSinceRaise: number,
+  riseGapMs = RISE_GAP_MS
 ): number | null {
   const DROP_MARGIN = 0.1;
   const RISE_MARGIN = 0.2;
-  const RISE_GAP_MS = 8000;
   if (currentKbps <= 0) return targetKbps;
   const change = (targetKbps - currentKbps) / currentKbps;
   if (change <= -DROP_MARGIN) return targetKbps;
-  if (change >= RISE_MARGIN && msSinceRaise >= RISE_GAP_MS) return targetKbps;
+  if (change >= RISE_MARGIN && msSinceRaise >= riseGapMs) return targetKbps;
   return null;
+}
+
+/** One link's last reading, for NativeRate. */
+export interface LinkReading {
+  kbps: number | null;
+  /** How long the link has been up. */
+  upMs: number;
+  /** How long packets have been waiting to be sent, on average, since the reading before. */
+  queueMs: number;
+}
+
+/**
+ * The same decision inside the experiment sq-gpu-rate (see lib/gpuRate), with two
+ * differences. The first: a big fall is followed at once.
+ *
+ * Outside it every reading goes through a smoothing that takes about 15 seconds to come down
+ * from 6 to 2 Mbit/s, and all that time the helper goes on putting 6 into the link. Nothing in
+ * WebRTC holds it back: to the browser this is a 16x16 stream with nothing to turn down. So the
+ * link fills, frames are thrown away and the picture stops, again and again until the average
+ * arrives. The estimator does not swing by a quarter while it probes, so a fall that big is not
+ * the noise the smoothing is there for.
+ *
+ * The second: with no fall behind it, a rise does not wait as long. The estimate only grows as
+ * far as what is being sent lets it, so a share that started low climbs one step of this at a
+ * time, and at 8 seconds a step it took a minute to use a link that was free all along.
+ */
+export class NativeRate {
+  private smoothed = 0;
+  private lastAt = 0;
+  private lastChangeAt = -Infinity;
+  private lastFallAt = -Infinity;
+
+  currentKbps: number;
+
+  constructor(currentKbps: number) {
+    this.currentKbps = currentKbps;
+  }
+
+  /** The bitrate to send to the helper now, or null to leave it alone. */
+  step(ceilingKbps: number, links: LinkReading[], now: number): number | null {
+    // The estimator starts at 300 kbps and climbs. What it says this early is not the link, and
+    // believing it brings everybody else's picture down each time somebody joins.
+    const SETTLE_MS = 2500;
+    // Packets waiting this long to go out are a queue: more is going in than the link takes,
+    // whatever the estimate says and however new the link is. It only empties if less goes in
+    // than comes out, and until it does the viewer watches the past.
+    const QUEUE_MS = 250;
+    const DRAIN = 0.7;
+    const FALL = 0.75;
+    const FREE_RISE_GAP_MS = 3000;
+    // How long after a fall the link is still the one that fell.
+    const FALL_MEMORY_MS = 20_000;
+    // The old smoothing (0.3 every 2.5 s) as a time constant, for readings at any pace.
+    const TIME_CONSTANT_MS = now - this.lastFallAt < FALL_MEMORY_MS ? 7000 : 3000;
+    const target = nativeTargetKbps(
+      ceilingKbps,
+      links.map(({ kbps, upMs, queueMs }) => {
+        const queued = queueMs >= QUEUE_MS;
+        if (kbps === null || (upMs < SETTLE_MS && !queued)) return null;
+        return queued ? kbps * DRAIN : kbps;
+      })
+    );
+    const elapsed = now - this.lastAt;
+    this.lastAt = now;
+    if (this.smoothed === 0 || target < this.currentKbps * FALL) this.smoothed = target;
+    else this.smoothed += (target - this.smoothed) * (1 - Math.exp(-elapsed / TIME_CONSTANT_MS));
+    // A ceiling is a dial somebody moved, not a reading.
+    this.smoothed = Math.min(this.smoothed, ceilingKbps);
+    const command = nativeBitrateCommand(this.currentKbps, Math.round(this.smoothed), now - this.lastChangeAt, now - this.lastFallAt < FALL_MEMORY_MS ? RISE_GAP_MS : FREE_RISE_GAP_MS);
+    if (command === null) return null;
+    if (command < this.currentKbps) this.lastFallAt = now;
+    this.lastChangeAt = now;
+    this.currentKbps = command;
+    return command;
+  }
 }

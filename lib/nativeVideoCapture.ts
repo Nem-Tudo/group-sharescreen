@@ -47,10 +47,12 @@
 import { getDesktopBridge } from "./desktop";
 import { noteGpuShareEnded } from "./gpuShareSurvey";
 import { isKeyPace, onKeyPaceChange } from "./keyPace";
+import { isGpuRate } from "./gpuRate";
 import type { NativeSinkStats } from "./nativeVideoSink";
 import {
   ParameterSetKeeper,
   codecStringFromSps,
+  NativeRate,
   nativeBitrateCommand,
   nativeTargetKbps,
   type NativeFrameMeta,
@@ -124,7 +126,7 @@ interface NativeFrame {
 
 // Generated from lib/nativeVideoSink.worker.ts (see lib/nativeVideoSink.build.mjs).
 // Bump the version whenever it changes: a browser goes on using the one it has.
-const SINK_WORKER_VERSION = 2;
+const SINK_WORKER_VERSION = 3;
 const SINK_WORKER_URL = `/workers/native-video-sink.js?v=${SINK_WORKER_VERSION}`;
 
 // Far past any frame rate there is: see MIN_WRITE_GAP_MS in lib/nativeVideoSink.
@@ -136,6 +138,10 @@ const NATIVE_SENDER_MAX_FPS = 1000;
 // Requests are coalesced to one IDR a second, and one that lands inside the gap
 // is answered at its end instead of being dropped.
 const KEY_REQUEST_GAP_MS = 1000;
+// Experiment sq-gpu-rate: the gap for a viewer with no picture at all yet. A share starts,
+// and asks for its own first IDR, a moment before its viewers connect, so with the gap above
+// they spent most of a second on a black tile.
+const FRESH_KEY_GAP_MS = 300;
 
 const sinkStats = new WeakMap<RTCPeerConnection, NativeSinkStats>();
 
@@ -168,6 +174,10 @@ const STATS_PER_PASS = 3;
 // estimator probes upward and backs off continuously; fed in raw, its swing
 // is the thing that decides the encoder's bitrate.
 const BITRATE_SMOOTHING = 0.3;
+// Experiment sq-gpu-rate: a link that got worse is followed at once (see NativeRate in
+// lib/nativeVideoFrames), so it is worth looking sooner.
+const GPU_RATE_INTERVAL_MS = 1000;
+const GPU_RATE_STATS_PER_PASS = 2;
 
 function hasPlatformSupport(): boolean {
   return (
@@ -278,6 +288,12 @@ interface Sink {
   lastAvailableKbps: number | null;
   /** The viewer is not looking, so nothing is being sent to them. */
   paused: boolean;
+  /** When the link came up (performance.now()); Infinity while it is not. */
+  connectedAt: number;
+  /** How long packets waited to be sent, on average, between the last two readings. */
+  queueMs: number;
+  sendDelayS: number;
+  packetsSent: number;
   onState: () => void;
 }
 
@@ -307,8 +323,11 @@ export class NativeVideoSource {
   private keyTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly unsubscribePace: () => void;
   private stopped = false;
+  // Experiment sq-gpu-rate, as it was when the share started; null outside it.
+  private readonly rate: NativeRate | null;
 
   constructor(ceilingKbps: number) {
+    this.rate = isGpuRate() ? new NativeRate(ceilingKbps) : null;
     this.ceilingKbps = ceilingKbps;
     this.currentKbps = ceilingKbps;
     this.track = new MediaStreamTrackGenerator({ kind: "video" });
@@ -341,7 +360,7 @@ export class NativeVideoSource {
       void this.adjustBitrate().finally(() => {
         this.adjusting = false;
       });
-    }, BITRATE_INTERVAL_MS);
+    }, this.rate ? GPU_RATE_INTERVAL_MS : BITRATE_INTERVAL_MS);
     // The share's teardown stops every track in its stream without knowing
     // where they came from (see stop() in useRoomMedia's useBroadcastChannel);
     // this is what makes that enough to end the helper too.
@@ -383,6 +402,10 @@ export class NativeVideoSource {
       track,
       lastAvailableKbps: null,
       paused: false,
+      connectedAt: Infinity,
+      queueMs: 0,
+      sendDelayS: 0,
+      packetsSent: 0,
       onState: () => this.onConnectionState(sink),
     };
     this.sinks.set(id, sink);
@@ -434,6 +457,8 @@ export class NativeVideoSource {
       this.closeSink(sink);
       return;
     }
+    if (state !== "connected") sink.connectedAt = Infinity;
+    else if (sink.connectedAt === Infinity) sink.connectedAt = performance.now();
     this.worker.postMessage({ type: "state", id: sink.id, connected: state === "connected" });
   }
 
@@ -441,11 +466,12 @@ export class NativeVideoSource {
     type: string;
     key?: boolean;
     data?: ArrayBuffer;
+    fresh?: boolean;
     stats?: Array<{ id: number } & NativeSinkStats>;
   }) {
     if (this.stopped) return;
     if (message.type === "need-key") {
-      this.requestKeyFrame();
+      this.requestKeyFrame(message.fresh && this.rate ? FRESH_KEY_GAP_MS : KEY_REQUEST_GAP_MS);
     } else if (message.type === "preview-frame" && message.data) {
       this.preview.push({ key: message.key === true, data: new Uint8Array(message.data) });
     } else if (message.type === "stats" && message.stats) {
@@ -468,17 +494,25 @@ export class NativeVideoSource {
     void this.adjustBitrate();
   }
 
-  requestKeyFrame(): void {
+  requestKeyFrame(gapMs = KEY_REQUEST_GAP_MS): void {
     if (this.stopped) return;
     const now = performance.now();
-    const wait = KEY_REQUEST_GAP_MS - (now - this.lastKeyRequest);
+    const wait = gapMs - (now - this.lastKeyRequest);
     if (wait > 0) {
+      // One already waiting for longer than this one has to is brought forward.
+      if (this.keyTimer && gapMs < KEY_REQUEST_GAP_MS) {
+        clearTimeout(this.keyTimer);
+        this.keyTimer = null;
+      }
       this.keyTimer ??= setTimeout(() => {
         this.keyTimer = null;
-        this.requestKeyFrame();
+        this.requestKeyFrame(gapMs);
       }, wait);
       return;
     }
+    // This one answers whoever was waiting for a later one.
+    if (this.keyTimer) clearTimeout(this.keyTimer);
+    this.keyTimer = null;
     this.lastKeyRequest = now;
     this.bridge.control({ keyFrame: true });
   }
@@ -538,12 +572,27 @@ export class NativeVideoSource {
     // Whoever is not being sent anything says nothing about the rate.
     const sinks = [...this.sinks.values()].filter((sink) => !sink.paused);
     // A few links per pass, one at a time, going round.
-    const visits = Math.min(STATS_PER_PASS, sinks.length);
+    const visits = Math.min(this.rate ? GPU_RATE_STATS_PER_PASS : STATS_PER_PASS, sinks.length);
     for (let i = 0; i < visits; i += 1) {
       await this.sample(sinks[(this.statsCursor + i) % sinks.length]);
       if (this.stopped) return;
     }
     if (sinks.length > 0) this.statsCursor = (this.statsCursor + visits) % sinks.length;
+
+    if (this.rate) {
+      const now = performance.now();
+      const command = this.rate.step(
+        this.ceilingKbps,
+        sinks.map((sink) => ({
+          kbps: sink.lastAvailableKbps,
+          upMs: now - sink.connectedAt,
+          queueMs: sink.queueMs,
+        })),
+        now
+      );
+      if (command !== null) this.bridge.control({ bitrateKbps: command });
+      return;
+    }
 
     // Every link's most recent reading, not only the ones this pass reached:
     // a steady stream's estimate is just as true a few seconds old, and it is
@@ -576,6 +625,13 @@ export class NativeVideoSource {
       const stats = await sink.pc.getStats();
       let best: number | null = null;
       stats.forEach((report) => {
+        if (this.rate && report.type === "outbound-rtp" && report.kind === "video") {
+          const packets = report.packetsSent - sink.packetsSent;
+          sink.queueMs = packets > 0 ? ((report.totalPacketSendDelay - sink.sendDelayS) * 1000) / packets : 0;
+          sink.packetsSent = report.packetsSent;
+          sink.sendDelayS = report.totalPacketSendDelay;
+          return;
+        }
         if (report.type !== "candidate-pair") return;
         const pair = report as RTCIceCandidatePairStats;
         if (!pair.nominated || pair.state !== "succeeded") return;

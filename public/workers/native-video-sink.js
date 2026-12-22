@@ -278,7 +278,7 @@
       this.active = active;
       if (!this.enabled || active < 2) {
         this.sent += 1;
-        this.send();
+        this.send(need);
         return;
       }
       const now = this.clock.now();
@@ -317,7 +317,7 @@
       this.pending.clear();
       this.cancel();
       this.sent += 1;
-      this.send();
+      this.send("lost");
     }
     gap() {
       const extra = Math.max(0, this.active - PACE_FREE_VIEWERS);
@@ -348,7 +348,7 @@
       }
       this.lastSentAt = now;
       this.sent += 1;
-      this.send();
+      this.send("lost");
       this.timerAt = now + PACE_RESEND_MS;
       this.timer = this.clock.setTimeout(() => this.fire(), PACE_RESEND_MS);
     }
@@ -360,7 +360,7 @@
   var keeper = new ParameterSetKeeper();
   var lastKeyFrame = null;
   var previewActive = false;
-  var pacer = new KeyPacer(() => scope.postMessage({ type: "need-key" }));
+  var pacer = new KeyPacer((need) => scope.postMessage({ type: "need-key", fresh: need === "fresh" }));
   function takingSinks() {
     let n = 0;
     for (const sink of sinks.values()) if (sink.taking) n += 1;
