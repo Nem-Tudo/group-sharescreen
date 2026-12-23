@@ -449,5 +449,35 @@ export function MemberActionsModal({
   closePopup: (hasAction?: boolean) => void;
   data: MemberActionsPopupData;
 }) {
-  return <MemberActionsMenu actions={data} onDone={() => closePopup(true)} showHeader />;
+  // `data` is what was true when the popup opened: the library keeps it as is,
+  // so the room's new volume never comes back here. Without a copy of its own,
+  // the slider snapped back to the opening value on every step of a drag.
+  const [volume, setVolume] = useState(data.volume);
+  const [muted, setMuted] = useState(Boolean(data.muted));
+  const { onVolumeChange, onToggleMute } = data;
+  const actions: MemberActions = {
+    ...data,
+    volume,
+    // Silenced by a manager stays muted whatever this listener picks.
+    muted: Boolean(data.silenced) || muted,
+    onVolumeChange:
+      onVolumeChange &&
+      ((next) => {
+        setVolume(next);
+        onVolumeChange(next);
+      }),
+    onToggleMute:
+      onToggleMute &&
+      (() => {
+        setMuted((current) => !current);
+        onToggleMute();
+      }),
+  };
+  return (
+    // The menu is a card already: the library's box goes invisible around it
+    // (see data-popup-bare in app/globals.css).
+    <div data-popup-bare="">
+      <MemberActionsMenu actions={actions} onDone={() => closePopup(true)} showHeader />
+    </div>
+  );
 }

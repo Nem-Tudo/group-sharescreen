@@ -943,6 +943,16 @@ html .ntpopups-main {
   --ntpopups-z-index: 60;
 }
 
+/* A popup whose content draws its own card (the member menu, see
+   components/MemberActionsModal.tsx). The library's box has a minimum width
+   and a background, so it showed as a gray slab beside a narrower card. */
+html .ntpopups-container:has([data-popup-bare]) {
+  width: fit-content;
+  min-width: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 /* A settings popup on a phone (see DialogFrame's `wide` in
    components/groups/dialogKit.tsx): the whole screen rather than a card with
    a strip of page around it, the way settings open in a phone's own apps. The
