@@ -4,8 +4,8 @@
 // AV1 is encoded by the CPU, once per viewer. For a page that is cheap, since nothing moves, and
 // it is what keeps small text sharp. For a moving picture it is the whole cost of the app: on a
 // Ryzen 7 5700X, a picture panning like a game at 1080p30 to three viewers took 6.8 cores and
-// 940 MB, against 1.1 and 750 MB in H264 on the graphics card; to one, 1.9 cores against .55
-// (2026-12-24). And it buys little there: with bits to spare the two pictures are 45.8 and 42.5 dB (see the table in
+// 577 MB of RAM, against 1.1 and about 415 MB in H264 on the graphics card; to one, 1.9 cores
+// against .55 (2026-12-24). And it buys little there: with bits to spare the two pictures are 45.8 and 42.5 dB (see the table in
 // lib/videoCodecPreferences). In the reports of 12-18..24 a connection spent 48% of its time in
 // AV1, and 36% of them carried a moving picture.
 //
