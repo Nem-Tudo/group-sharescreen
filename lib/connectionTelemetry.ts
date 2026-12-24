@@ -117,6 +117,8 @@ export const SEND_SESSION_EVENTS = {
 //   gpu_send_delay          ...value = ms its packets waited to be sent, on average
 //   gpu_send_first          ...value = ms from connected to its first keyframe
 //   gpu_send_stuck          ...spent over 5% of its time waiting for a keyframe, picture stopped
+// and the attributes `fast_start` and `key_pace` (on, off): whether this person is also in those
+// experiments, which touch the same shares, to see if one changes what the other does.
 export const GPU_SESSION_EVENTS = {
   session: "gpu_send_session",
   keys: "gpu_send_keys",
@@ -623,8 +625,12 @@ class ConnectionTelemetry {
     const minutes = (summary.durationS * (1 - (summary.pausedShare ?? 0))) / 60;
     if (minutes < 0.5) return;
     const per10 = (n: number) => Math.round((n * 10) / minutes);
-    const tags = { viewers: viewersTag(summary.viewersMax) };
+    const viewers = viewersTag(summary.viewersMax);
     for (const feature of [KEY_PACE_FEATURE, GPU_RATE_FEATURE]) {
+      const tags =
+        feature === GPU_RATE_FEATURE
+          ? { viewers, fast_start: isFastStart() ? "on" : "off", key_pace: isKeyPace() ? "on" : "off" }
+          : { viewers };
       const count = (name: string, value?: number) => trackFeatureEvent(name, { feature, tags, value });
       count(GPU_SESSION_EVENTS.session);
       count(GPU_SESSION_EVENTS.keys, per10(native.keys));
