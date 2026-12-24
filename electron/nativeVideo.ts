@@ -252,6 +252,9 @@ export async function startNativeVideo(
 
   const active: Capture = { child, target, stopping: false, detach: () => {}, framePort: null };
   capture = active;
+  // A command written to a helper that has just died fails later, as an event, and one
+  // nobody listens to is an error dialog over the app. "exit" below says it is gone.
+  child.stdin.on("error", () => {});
   // Read by the helper once it is running; a pipe holds it until then.
   if (cursorHidden) writeCursor(active);
   if (options.framePort) {
@@ -405,8 +408,8 @@ export function stopNativeVideo(): void {
   child.once("exit", () => clearTimeout(forceKill));
 }
 
-// The capture ended on its own. The page is told, and its share falls back to
-// Chromium's capture or ends, depending on why (see nativeVideoCapture.ts).
+// The capture ended on its own. The page is told, and the share ends (see onEnded in
+// nativeVideoCapture.ts); after a failure the next one uses Chromium's capture.
 function end(active: Capture, reason: "target-gone" | "failed") {
   // Already stopped — by the page, or by a start that failed before it was
   // ever handed to the page. Neither is news to it.

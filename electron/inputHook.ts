@@ -295,13 +295,18 @@ export function createInputHook(callbacks: InputHookCallbacks) {
   let pttHeld = false;
   let running = false;
   // Keys and buttons currently down, so the OS's auto-repeat of a held key
-  // fires a toggle once rather than a dozen times.
-  const down = new Set<string>();
+  // fires a toggle once rather than a dozen times. Each with the time of its
+  // last event: the hook hears nothing while a program running as administrator
+  // is in front, so a key pressed here and released there stays "down", and its
+  // next press used to be taken for a repeat and do nothing. A repeat never comes
+  // this long after the one before (Windows' longest delay is a second).
+  const REPEAT_WITHIN_MS = 1500;
+  const down = new Map<string, number>();
 
-  function isDownEvent(id: string): boolean {
-    if (down.has(id)) return false;
-    down.add(id);
-    return true;
+  function isDownEvent(id: string, time: number): boolean {
+    const last = down.get(id);
+    down.set(id, time);
+    return last === undefined || Math.abs(time - last) > REPEAT_WITHIN_MS;
   }
 
   function setPtt(held: boolean) {
@@ -312,7 +317,7 @@ export function createInputHook(callbacks: InputHookCallbacks) {
 
   function pressed(kind: "key" | "mouse", value: number, e: UiohookKeyboardEvent | UiohookMouseEvent) {
     const id = `${kind}:${value}`;
-    if (!isDownEvent(id)) return;
+    if (!isDownEvent(id, e.time)) return;
     const matches = (combo: ParsedCombo) =>
       (combo.key.kind === "key" ? kind === "key" && combo.key.code === value : kind === "mouse" && combo.key.button === value) &&
       modifiersMatch(combo, e);
@@ -401,6 +406,11 @@ export function createInputHook(callbacks: InputHookCallbacks) {
       setPtt(false);
       ptt = hook && accelerator ? parse(hook, accelerator) : null;
       refresh();
+    },
+    /** Forgets every key it thinks is down, push to talk's included. */
+    releaseHeld() {
+      down.clear();
+      setPtt(false);
     },
     stop() {
       setPtt(false);

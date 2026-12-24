@@ -92,7 +92,12 @@ export function PushRegistrar() {
     // side by side are both visible, and only a click into one says which.
     // It is what decides where a notification is announced (see
     // signalingClient.reportFocus).
-    const onFocus = () => signalingClient.reportFocus();
+    const onFocus = () => {
+      // Focus settles it over what the shell last said (see lib/pageHidden).
+      shellBackground = false;
+      report(isHidden());
+      signalingClient.reportFocus();
+    };
     window.addEventListener("focus", onFocus);
 
     // The Android shell's answer, which is not the same event: a Capacitor app

@@ -1473,7 +1473,12 @@ class Capture {
         // switching to exclusive fullscreen. It comes back on its own; a
         // monitor that was unplugged does not.
         if (!CreateDuplication()) {
-          if (!lostSince) lostSince = GetTickCount();
+          // Refused because the UAC prompt, the lock screen or another session has
+          // the display: that lasts as long as the person takes, and the share is
+          // still there when they are done. The last picture goes on meanwhile.
+          if (duplicationError_ == E_ACCESSDENIED || duplicationError_ == DXGI_ERROR_SESSION_DISCONNECTED) {
+            lostSince = 0;
+          } else if (!lostSince) lostSince = GetTickCount();
           else if (GetTickCount() - lostSince > 10000) {
             Finish(EXIT_TARGET_GONE);
             return;
@@ -1628,6 +1633,9 @@ class Capture {
     inputView_ = nullptr;
     processor_ = nullptr;
     enumerator_ = nullptr;
+    // Until the end of this: a failure on the way must not leave the old size behind,
+    // or going back to it would count as ready with nothing to draw through.
+    inputWidth_ = inputHeight_ = 0;
     haveInput_ = false;
     cursor_.Invalidate();
     hidden_.Invalidate();

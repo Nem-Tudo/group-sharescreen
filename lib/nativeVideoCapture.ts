@@ -45,6 +45,7 @@
 // instead of the per-viewer tiers of the ordinary path.
 
 import { getDesktopBridge } from "./desktop";
+import { trackFeatureEvent } from "./features";
 import { noteGpuShareEnded } from "./gpuShareSurvey";
 import { isKeyPace, onKeyPaceChange } from "./keyPace";
 import { isGpuRate } from "./gpuRate";
@@ -72,6 +73,16 @@ export const NATIVE_VIDEO_FEATURE = "native-video-capture";
  * equivalent (see HiddenWindows in electron/native/src/videocap.cpp).
  */
 export const HIDDEN_WINDOWS_FEATURE = "hidden-windows";
+
+/** How a GPU share goes wrong once it is running, for the statistics. */
+export const NATIVE_VIDEO_TROUBLE = {
+  /** The helper crashed or gave up: the share ended by itself. */
+  failed: "native_video_lost.failed",
+  /** What was being shared went away: a closed window, an unplugged monitor. */
+  gone: "native_video_lost.gone",
+  /** Nothing went out for a whole sample to a viewer who was looking (once per share). */
+  stall: "native_video_stall",
+} as const;
 
 /** Counted on the website, where the picker that collects them cannot reach. */
 export const HIDDEN_WINDOWS_EVENTS = {
@@ -565,6 +576,9 @@ export class NativeVideoSource {
     // window that was closed is the person's doing, and says nothing about
     // the next share.
     if (reason === "failed") disabledForSession = true;
+    trackFeatureEvent(reason === "failed" ? NATIVE_VIDEO_TROUBLE.failed : NATIVE_VIDEO_TROUBLE.gone, {
+      feature: NATIVE_VIDEO_FEATURE,
+    });
     this.stop();
     // Ends the track, which the share treats like any capture ending.
     this.preview.end();

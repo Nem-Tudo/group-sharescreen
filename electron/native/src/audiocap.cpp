@@ -580,9 +580,9 @@ static int ListOpenWindows() {
 // "Covered" is deliberately narrow: one window above it in the z-order whose
 // frame contains the whole of ours. Several windows tiling over it are not
 // counted, and neither is anything that might let it show through — layered or
-// click-through windows (the overlays games and recorders put on screen),
-// cloaked ones (another virtual desktop, a suspended Store app) — nor any window
-// of GoLive's own process. Getting it wrong that way costs what it always cost;
+// click-through windows (the overlays games and recorders put on screen), the
+// transparent ones that are neither (see MayBeSeeThrough), cloaked ones (another
+// virtual desktop, a suspended Store app) — nor any window of GoLive's own process. Getting it wrong that way costs what it always cost;
 // the other way, a video stopping in front of somebody, is the one to avoid.
 
 static bool FrameBounds(HWND window, RECT* out) {
@@ -595,10 +595,23 @@ static bool FrameBounds(HWND window, RECT* out) {
   return GetWindowRect(window, out) != FALSE;
 }
 
+// A window with no surface of its own hands its picture, alpha included, straight to
+// the compositor, and nothing says whether what is behind it shows through. Overlays
+// built on Chromium are like that (transparent, and neither layered nor click-through),
+// and one the size of the screen stopped the videos of a window in plain sight. One
+// with a frame is opaque, and so is the frame Windows puts around a Store app.
+static bool MayBeSeeThrough(HWND window, LONG_PTR ex) {
+  if (!(ex & WS_EX_NOREDIRECTIONBITMAP) || (ex & WS_EX_WINDOWEDGE)) return false;
+  wchar_t name[64] = {};
+  GetClassNameW(window, name, 64);
+  return wcscmp(name, L"ApplicationFrameWindow") != 0;
+}
+
 static bool HidesCompletely(HWND window, DWORD own_pid, const RECT& target) {
   if (!IsWindowVisible(window) || IsIconic(window)) return false;
   const LONG_PTR ex = GetWindowLongPtrW(window, GWL_EXSTYLE);
-  if (ex & (WS_EX_LAYERED | WS_EX_TRANSPARENT)) return false;
+  if (ex & (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW)) return false;
+  if (MayBeSeeThrough(window, ex)) return false;
   BOOL cloaked = FALSE;
   if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked,
                                       sizeof(cloaked))) &&

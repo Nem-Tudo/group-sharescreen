@@ -229,9 +229,13 @@ import {
   HIDDEN_WINDOWS_EVENTS,
   HIDDEN_WINDOWS_FEATURE,
   NATIVE_VIDEO_FEATURE,
+  NATIVE_VIDEO_TROUBLE,
   setNativeVideoIntent,
   NATIVE_VIDEO_VARIANTS,
   hasNativeVideoBridge,
+  nativeSinkPauseChangedAt,
+  nativeSinkPaused,
+  nativeSinkStats,
   nativeVideoPeerConfig,
   nativeVideoSourceFor,
   probeNativeVideo,
@@ -982,6 +986,8 @@ interface ShareStats {
   sampling: boolean;
   timer: ReturnType<typeof setInterval>;
   last: { framesSent: number; at: number } | null;
+  /** A GPU share that stopped sending was counted already. */
+  stalled: boolean;
 }
 
 type ShareSurface = "monitor" | "window" | "browser" | "other";
@@ -1024,6 +1030,7 @@ function startShareStats(quality: QualityPreset | null, surface: ShareSurface, l
     hardware: null,
     height: 0,
     last: null,
+    stalled: false,
     sampling: false,
     timer: setInterval(() => {
       // One sample at a time; see MediaStatsPump for what overlapping reads
@@ -1079,6 +1086,19 @@ async function sampleShare(stats: ShareStats) {
     // A different connection than last time, or the first sample: nothing
     // to take a difference from yet.
     if (!previous || framesSent < previous.framesSent) return;
+    // The helper sends at least one frame a second even of a still screen, so none at
+    // all to somebody who is looking is a picture frozen on their side.
+    if (
+      framesSent === previous.framesSent &&
+      !stats.stalled &&
+      nativeSinkStats(video.pc) &&
+      video.pc.connectionState === "connected" &&
+      !nativeSinkPaused(video.pc) &&
+      Date.now() - nativeSinkPauseChangedAt(video.pc) > SHARE_SAMPLE_MS * 2
+    ) {
+      stats.stalled = true;
+      trackFeatureEvent(NATIVE_VIDEO_TROUBLE.stall, { feature: NATIVE_VIDEO_FEATURE });
+    }
     stats.frames += framesSent - previous.framesSent;
     stats.seconds += (at - previous.at) / 1000;
     stats.samples += 1;

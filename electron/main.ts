@@ -1318,6 +1318,9 @@ function createWindow(initialUrl: string = APP_URL) {
   mainWindow.on("hide", reportWindowBackground);
   mainWindow.on("minimize", reportWindowBackground);
   mainWindow.on("restore", reportWindowBackground);
+  // A window minimised while in full screen comes back with this event and no
+  // "restore" (Electron 38, Windows): the page went on thinking nobody could see it.
+  mainWindow.on("enter-full-screen", reportWindowBackground);
 
   // Zoom in on Ctrl+= as well as Ctrl++. The default menu's "Zoom In" is bound
   // to CmdOrCtrl+Plus, which on Windows only matches when Shift is held (and
@@ -2398,10 +2401,12 @@ if (!gotLock) {
     powerMonitor.on("lock-screen", () => {
       screenLocked = true;
       reportWindowBackground();
+      releaseHeldKeys();
     });
     powerMonitor.on("suspend", () => {
       asleep = true;
       reportWindowBackground();
+      releaseHeldKeys();
     });
     powerMonitor.on("unlock-screen", () => {
       screenLocked = false;
@@ -2827,6 +2832,13 @@ if (!gotLock) {
     }
     pttRepeats = 0;
     sendPushToTalk(false);
+  }
+
+  // The lock screen and sleep keep the keys to themselves: a push-to-talk key let go
+  // of there never comes up here, and the microphone would stay open.
+  function releaseHeldKeys() {
+    inputHook.releaseHeld();
+    releasePushToTalk();
   }
 
   function onPushToTalkPressed() {

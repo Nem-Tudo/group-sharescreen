@@ -27,7 +27,66 @@ export const DESKTOP_COVER_EVENTS = {
   covered: "desktop_cover",
   /** ...and came back after this many seconds (value). */
   seconds: "desktop_cover_s",
+  /** Reported covered while the person was using it: the detection is wrong there. */
+  wrong: "desktop_cover_wrong",
 } as const;
+
+// The shell looks once a second, so a page that has had focus for longer than this and
+// is still called covered is not: something that does not hide it is being taken for a
+// window that does (an overlay that covers the screen and shows what is behind it).
+export const COVER_WRONG_AFTER_MS = 3000;
+// Back behind the same window before the shell noticed it had left.
+export const COVER_AGAIN_AFTER_MS = 3000;
+
+/**
+ * Whether to act on the shell saying the window is covered. The page having focus wins:
+ * coming back with Alt+Tab shows the videos at once instead of at the shell's next look,
+ * and a wrong answer never stops a video in front of the person using the window.
+ */
+export function createCoverJudge(options: {
+  apply: (covered: boolean) => void;
+  onWrong: () => void;
+  hasFocus: () => boolean;
+}) {
+  let claimed = false;
+  let wrong = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  function wait(callback: () => void, ms: number) {
+    stop();
+    timer = setTimeout(() => {
+      timer = null;
+      callback();
+    }, ms);
+  }
+  function stop() {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  }
+  function focused() {
+    if (!claimed || wrong) return;
+    options.apply(false);
+    wait(() => {
+      wrong = true;
+      options.onWrong();
+    }, COVER_WRONG_AFTER_MS);
+  }
+  return {
+    /** What the shell says, on every change. */
+    shell(covered: boolean) {
+      stop();
+      claimed = covered;
+      wrong = false;
+      if (covered && options.hasFocus()) focused();
+      else options.apply(covered);
+    },
+    focused,
+    blurred() {
+      if (claimed && !wrong) wait(() => options.apply(true), COVER_AGAIN_AFTER_MS);
+    },
+    stop,
+  };
+}
 
 /** Mounted with the call (see components/RoomCallHost); `active` while there is one. */
 export function useDesktopCoverHide(active: boolean) {
@@ -41,6 +100,13 @@ export function useDesktopCoverHide(active: boolean) {
     const watch = getDesktopBridge()?.watchWindowCovered;
     if (!watching || !watch) return;
     let since: number | null = null;
+    const judge = createCoverJudge({
+      apply: (covered) => {
+        if (applies) setWindowCovered(covered);
+      },
+      onWrong: () => trackFeatureEvent(DESKTOP_COVER_EVENTS.wrong, { feature: DESKTOP_COVER_FEATURE }),
+      hasFocus: () => document.hasFocus(),
+    });
     const stop = watch((covered) => {
       if (covered && since === null) {
         since = Date.now();
@@ -53,10 +119,15 @@ export function useDesktopCoverHide(active: boolean) {
         });
         since = null;
       }
-      if (applies) setWindowCovered(covered);
+      judge.shell(covered);
     });
+    window.addEventListener("focus", judge.focused);
+    window.addEventListener("blur", judge.blurred);
     return () => {
       stop();
+      window.removeEventListener("focus", judge.focused);
+      window.removeEventListener("blur", judge.blurred);
+      judge.stop();
       setWindowCovered(false);
     };
   }, [watching, applies]);

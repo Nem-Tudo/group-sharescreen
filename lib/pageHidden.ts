@@ -52,6 +52,14 @@ function wire() {
     shellBackground = background;
     recompute();
   });
+  // A page with focus is in front of somebody, whatever the shell last said. It
+  // can be wrong for good: up to 1.1.18 it never says that a window minimised
+  // while in full screen came back, and every video stayed paused in front of the
+  // person once they left the full screen. Whatever changes next is still heard.
+  window.addEventListener("focus", () => {
+    shellBackground = false;
+    recompute();
+  });
 }
 
 /** Whether the page is out of sight right now. */
