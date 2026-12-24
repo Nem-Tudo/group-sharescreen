@@ -571,6 +571,31 @@ const STAGGER_MS = 150;
 // left while this client was disconnected still disappears promptly.
 const PEER_PRUNE_GRACE_MS = 5000;
 
+// Recoveries asked for while our own signaling socket is down, keyed by what
+// they repair. After a laptop sleeps every peer's "disconnected" timer fires in
+// the same tick on wake, before the socket is back: each recovery then sends
+// its reconnect-request into nothing (rawSend drops it) or tears a link down
+// that would have come back by itself. They wait for the room-state that
+// follows a reconnect instead, and run staggered so the room is not rebuilt in
+// one burst.
+const deferredRecoveries = new Map<string, () => void>();
+let deferredRecoveryHooked = false;
+
+// True when `run` was deferred (signaling is not open); the caller returns.
+function deferRecoveryUntilSignaling(key: string, run: () => void): boolean {
+  if (signalingClient.state.status === "open") return false;
+  deferredRecoveries.set(key, run);
+  if (!deferredRecoveryHooked) {
+    deferredRecoveryHooked = true;
+    signalingClient.onRoomJoined(() => {
+      const pending = [...deferredRecoveries.values()];
+      deferredRecoveries.clear();
+      pending.forEach((fn, index) => setTimeout(fn, index * STAGGER_MS));
+    });
+  }
+  return true;
+}
+
 // How long after a "peer-left" a peer we were watching is still asked for its
 // stream back when it reappears (see departedWhileWatching). Covers a sender
 // whose socket was down longer than the server's departure hold
@@ -1806,6 +1831,14 @@ function useBroadcastChannel(
       });
       const recover = () => {
         if (sendPCs.current.get(peerId) !== pc) return;
+        if (
+          deferRecoveryUntilSignaling(`send:${peerId}`, () => {
+            // Healed (or replaced) while waiting: leave it alone.
+            if (pc.connectionState !== "connected") recover();
+          })
+        ) {
+          return;
+        }
         // Both ends notice a dead link at about the same moment — our own
         // "disconnected" timer here, their "reconnect-request" through the
         // restarter above — and whichever came second used to find the
@@ -2535,6 +2568,13 @@ function useBroadcastChannel(
       // this pc for that case exactly as it always has.
       const recoverRecvPC = () => {
         if (recvPCs.current.get(peerId) !== pc) return;
+        if (
+          deferRecoveryUntilSignaling(`recv:${peerId}`, () => {
+            if (pc.connectionState !== "connected") recoverRecvPC();
+          })
+        ) {
+          return;
+        }
         if (recvRecoveryTimers.current.has(peerId)) return;
         // See requestReconnect's doc comment: ICE state is computed
         // independently on each side, so the broadcaster may still believe
