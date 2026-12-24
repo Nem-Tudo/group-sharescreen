@@ -4425,6 +4425,11 @@ function WatchRoomView({
     }
   });
 
+  // A private room's code starts hidden on every visit; the eye beside it
+  // shows it. Streamer mode wins over the eye.
+  const [roomCodeRevealed, setRoomCodeRevealed] = useState(false);
+  const roomCodeHidden = streamerMode || !roomCodeRevealed;
+
   // Switching it on opens the tutorial (see StreamerModeModal): the name
   // only says "hides the code", and the OBS links are the other half of it.
   const [streamerModeIntroOpen, setStreamerModeIntroOpen] = useState(false);
@@ -10216,7 +10221,9 @@ function WatchRoomView({
                 content={
                   streamerMode
                     ? (privateRoomParts ? translate("watch.watchRoom.nameCodeHiddenInStreamerMode", { name: privateRoomParts.name }) : translate("watch.watchRoom.streamerModeOn"))
-                    : handle
+                    : privateRoomParts && roomCodeHidden
+                      ? privateRoomParts.name
+                      : handle
                 }
                 placement="bottom"
               >
@@ -10241,8 +10248,23 @@ function WatchRoomView({
                         : "shrink-0 rounded-full bg-zinc-200 px-2.5 py-1 font-mono text-xs font-medium tracking-wider text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                     }
                   >
-                    {streamerMode ? "••••••" : privateRoomParts.code}
+                    {roomCodeHidden ? "••••••" : privateRoomParts.code}
                   </span>
+                </Tooltip>
+              )}
+              {privateRoomParts && !streamerMode && (
+                <Tooltip
+                  content={translate(roomCodeRevealed ? "watch.watchRoom.hideRoomCode" : "watch.watchRoom.showRoomCode")}
+                  placement="bottom"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setRoomCodeRevealed((shown) => !shown)}
+                    aria-label={translate(roomCodeRevealed ? "watch.watchRoom.hideRoomCode" : "watch.watchRoom.showRoomCode")}
+                    className="-ml-1 flex shrink-0 cursor-pointer items-center justify-center rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
+                  >
+                    {roomCodeRevealed ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                  </button>
                 </Tooltip>
               )}
               {/* A dot at every width, the word only where there's room for
@@ -11131,8 +11153,9 @@ function WatchRoomView({
 
                   {/* Bringing people in, under what to show them: the link
                       itself, as a field with its copy button, the way a call
-                      app hands out its joining link. In streamer mode the
-                      address (a private room's code is in it) stays off the
+                      app hands out its joining link. A private room's
+                      code is in the address, so it is masked while the code is
+                      hidden; in streamer mode the whole address stays off the
                       screen and only the button is left. */}
                   {deskRedesign && !group && (
                     <div className="mt-3 flex flex-col gap-1.5 border-t border-zinc-200 pt-4 text-left dark:border-zinc-800">
@@ -11143,7 +11166,11 @@ function WatchRoomView({
                         <LinkIcon className="h-4 w-4 shrink-0 text-zinc-400" />
                         <span className="min-w-0 flex-1 truncate text-sm text-zinc-600 dark:text-zinc-300">
                           {mounted && !streamerMode
-                            ? `${window.location.host}${window.location.pathname}`
+                            ? `${window.location.host}${
+                                privateRoomParts && roomCodeHidden
+                                  ? `/watch/${handle.slice(0, -privateRoomParts.code.length)}••••••`
+                                  : window.location.pathname
+                              }`
                             : translate("watch.watchRoom.copyThisRoomSLink")}
                         </span>
                         <button

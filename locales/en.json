@@ -4224,6 +4224,8 @@
   "watch.watchRoom.preventDirectConnections": "Prevent direct connections",
   "watch.watchRoom.privateRoom": "Private Room",
   "watch.watchRoom.privateRoomCode": "Private room code",
+  "watch.watchRoom.showRoomCode": "Show room code",
+  "watch.watchRoom.hideRoomCode": "Hide room code",
   "watch.watchRoom.publicRoom": "Public room",
   "watch.watchRoom.pullForMoreOptions": "Pull for more options",
   "watch.watchRoom.quality": "Quality:",
