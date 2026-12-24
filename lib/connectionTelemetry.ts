@@ -57,6 +57,7 @@ import { FAST_START_FEATURE, isFastStart } from "./fastStart";
 import { GPU_RATE_FEATURE, isGpuRate } from "./gpuRate";
 import { isKeyPace, KEY_PACE_FEATURE } from "./keyPace";
 import { isSteadyCodec, STEADY_CODEC_FEATURE } from "./sharpPace";
+import { isVideoH264, VIDEO_H264_FEATURE } from "./videoH264";
 import { DRAWN_SIZE_FEATURE, isDrawnSize } from "./drawnSize";
 import { senderQualityState } from "./peerQualityController";
 import { qualityNegotiator } from "./qualityNegotiation";
@@ -85,6 +86,8 @@ import { nativeSinkPauseChangedAt, nativeSendDelayMs, nativeSinkPaused, nativeSi
 // at once) and `card` (on, off: whether this connection went off the card), and this one:
 // And from both groups of sq-steady-codec (lib/sharpPace), send_codec_switches and:
 //   send_sharp_share        ...value = percent of its time in the costly codec (AV1)
+// From both groups of sq-video-h264 (lib/videoH264) too, only for connections that carried a
+// moving picture at some point, which are the ones it changes.
 // sq-offcard-cap's own:
 //   send_off_card           ...spent over a tenth of its time past what the graphics card holds
 export const SEND_SESSION_EVENTS = {
@@ -213,7 +216,7 @@ export function setTelemetryShareSettings(settings: ShareSettings | null) {
 function experimentsTag(): string | null {
   const send = isClassicSend()
     ? screenCodecTag()
-    : [NEW_SEND_FEATURE, isH264Send() && H264_SEND_FEATURE, isAdaptFix() && ADAPT_FIX_FEATURE, isOffCardCap() && OFF_CARD_CAP_FEATURE, isSteadyCodec() && STEADY_CODEC_FEATURE]
+    : [NEW_SEND_FEATURE, isH264Send() && H264_SEND_FEATURE, isAdaptFix() && ADAPT_FIX_FEATURE, isOffCardCap() && OFF_CARD_CAP_FEATURE, isSteadyCodec() && STEADY_CODEC_FEATURE, isVideoH264() && VIDEO_H264_FEATURE]
         .filter(Boolean)
         .map((key) => `${key}=on`)
         .join(";");
@@ -245,6 +248,8 @@ interface Session {
   peerUserId: string | null;
   acc: SessionAccumulator;
   movingPicture: boolean;
+  /** Whether it ever was a moving picture by the bits it takes (see lib/videoH264). */
+  video: boolean;
   /** The page counters at this session's last sample, to take differences (see PageSample). */
   lastLongTask: number | null;
   lastPresented: number | null;
@@ -335,6 +340,7 @@ class ConnectionTelemetry {
       peerUserId: signalingClient.state.peers.find((p) => p.id === connection.peerId)?.userId ?? null,
       acc,
       movingPicture: false,
+      video: false,
       lastLongTask: longTaskTotal(),
       lastPresented: null,
       lastDecoded: null,
@@ -387,6 +393,7 @@ class ConnectionTelemetry {
       const { connection } = session;
       const control = connection.direction === "send" ? senderQualityState(connection.pc) : null;
       if (control?.movingPicture) session.movingPicture = true;
+      if (control?.video) session.video = true;
       const visible =
         connection.direction === "recv" ? qualityNegotiator.isVisible(connection.channel, connection.peerId) : null;
       const pausedNow =
@@ -530,7 +537,7 @@ class ConnectionTelemetry {
     if (summary.durationS < MIN_SESSION_S || (summary.kbpsAvg === null && !noVideo)) return null;
     const provider = acc.relayUrl ? turnProvider(acc.relayUrl) : null;
     // Before the sampling below: the experiment counts every session.
-    this.countSendSession(summary, connection, session.movingPicture);
+    this.countSendSession(summary, connection, session.movingPicture, session.video);
     this.countGpuSession(summary, connection);
     if (!summary.bad && Math.random() >= QUALITY_SAMPLE_RATE) return null;
     const native = connection.direction === "send" ? nativeSinkStats(connection.pc) : null;
@@ -579,7 +586,7 @@ class ConnectionTelemetry {
   }
 
   // See SEND_SESSION_EVENTS.
-  private countSendSession(summary: SessionSummary, connection: RegisteredConnection, movingPicture: boolean) {
+  private countSendSession(summary: SessionSummary, connection: RegisteredConnection, movingPicture: boolean, video: boolean) {
     if (connection.direction !== "send" || !connection.channel.startsWith("screen")) return;
     const height = summary.heightAvg ?? 0;
     // The GPU capture's stand-in track measures 16 px tall; nothing else does.
@@ -589,7 +596,7 @@ class ConnectionTelemetry {
     // counts only those shares, the same ones in both groups (any connection off the card, or
     // five viewers or more), split by how many viewers and whether this one was off the card.
     const offCardShare = (summary.offCardShare ?? 0) > 0 || (summary.viewersMax ?? 0) >= 5;
-    const features = [NEW_SEND_FEATURE, H264_SEND_FEATURE, ADAPT_FIX_FEATURE, STEADY_CODEC_FEATURE, ...(offCardShare ? [OFF_CARD_CAP_FEATURE] : [])];
+    const features = [NEW_SEND_FEATURE, H264_SEND_FEATURE, ADAPT_FIX_FEATURE, STEADY_CODEC_FEATURE, ...(offCardShare ? [OFF_CARD_CAP_FEATURE] : []), ...(video ? [VIDEO_H264_FEATURE] : [])];
     for (const feature of features) {
       const tags =
         feature === OFF_CARD_CAP_FEATURE ? { viewers: viewersTag(summary.viewersMax), card: offCard ? "off" : "on" } : undefined;
@@ -604,7 +611,7 @@ class ConnectionTelemetry {
       if (movingPicture) count(SEND_SESSION_EVENTS.movingPicture);
       if (feature === OFF_CARD_CAP_FEATURE && offCard) count(SEND_SESSION_EVENTS.offCard);
       // The adapters' steps, for the experiment that changes them.
-      if (feature === STEADY_CODEC_FEATURE) {
+      if (feature === STEADY_CODEC_FEATURE || feature === VIDEO_H264_FEATURE) {
         if (summary.codecSwitches) count(SEND_SESSION_EVENTS.codecSwitches, summary.codecSwitches);
         if (summary.sharpShare !== null) count(SEND_SESSION_EVENTS.sharpShare, Math.round(summary.sharpShare * 100));
       }

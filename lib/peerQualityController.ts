@@ -43,6 +43,7 @@ import { sendCodecFrom, sendHintFor, SHARP_CODEC } from "./videoCodecPreferences
 import { isClassicSend, onClassicSendChange } from "./classicSend";
 import { isH264Send, onH264SendChange } from "./h264Send";
 import { isSteadyCodec, SharpPace } from "./sharpPace";
+import { isVideoH264, onVideoH264Change, VideoSeen } from "./videoH264";
 import { isAdaptFix } from "./adaptFix";
 import { isOffCardCap, onOffCardCapChange } from "./offCardCap";
 import { isHardwareImplementation } from "./connectionDiagnostics";
@@ -168,6 +169,7 @@ function ensureMachineWatch() {
   onClassicSendChange(again);
   onH264SendChange(again);
   onOffCardCapChange(again);
+  onVideoH264Change(again);
 }
 
 /** What a sender's controller is doing to one viewer, for the quality reports. */
@@ -187,6 +189,8 @@ export interface SenderQualityState {
   sharp: boolean;
   /** Whether that went to its camera mode for a moving picture. */
   movingPicture: boolean;
+  /** Whether the share is a moving picture by the bits it takes (see lib/videoH264). */
+  video: boolean;
   /** Whether it goes out past what the graphics card holds, in software (see CARD_STREAMS_MAX). */
   offCard: boolean;
   /**
@@ -278,6 +282,7 @@ export class PeerQualityController {
   private codecChangedAt = 0;
   private availableKbps = 0;
   private picture = new PictureWatch();
+  private video = new VideoSeen();
   // For the reports (see SenderQualityState): steps of link adapters already replaced, and the rest.
   private linkSteps = { downs: 0, ups: 0, failedUps: 0 };
   private readonly sharpPace = new SharpPace();
@@ -322,6 +327,7 @@ export class PeerQualityController {
       paused: this.paused,
       sharp: this.sharp,
       movingPicture: this.picture.proven,
+      video: this.video.seen,
       offCard: this.choosesCodec && !this.sharp && this.offCard,
       pauseChangedAt: this.pauseChangedAt,
       linkDowns: this.linkSteps.downs + this.link.downs,
@@ -364,8 +370,14 @@ export class PeerQualityController {
             : isSteadyCodec()
               ? this.sharpPace.estimate(this.sharp, now)
               : this.availableKbps,
+        video: this.goesAsVideo(),
       },
     ];
+  }
+
+  // Experiment sq-video-h264.
+  private goesAsVideo(): boolean {
+    return isVideoH264() && this.degradation === "balanced" && this.video.seen;
   }
 
   private watchesPicture(): boolean {
@@ -409,7 +421,7 @@ export class PeerQualityController {
     if (!this.paused && this.appliedSharp !== null) {
       this.codecChangedAt = now;
       if (!backFromPause) this.codecSwitches += 1;
-      if (seen) this.sharpPace.changed(sharp, now);
+      if (seen) this.sharpPace.changed(sharp, now, this.goesAsVideo());
     }
     if (isAdaptFix()) {
       // The link is the same whatever goes over it: what it taught stays, and only the clock
@@ -554,6 +566,7 @@ export class PeerQualityController {
     if (this.degradation === mode) return;
     this.degradation = mode;
     this.picture = new PictureWatch();
+    this.video = new VideoSeen();
     pictureVerdictUntil = 0;
     planSharp();
     this.apply();
@@ -618,6 +631,8 @@ export class PeerQualityController {
       machine.observe(this.statsKey, observation, this.degradation, software, { height: topHeight, fps: topFps, sharp: this.sharp }, now);
     }
     if (this.link.update(observation, this.degradation, topHeight, now)) this.apply();
+    // Before the picture's own say, which may be to start a try on this very sample.
+    this.video.update(observation, this.pictureTrying(), now);
     if (this.watchesPicture()) {
       const fixed = isAdaptFix();
       // One verdict for every connection of the share: they all carry the same capture.

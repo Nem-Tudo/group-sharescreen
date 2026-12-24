@@ -227,7 +227,7 @@ function nextUp(height: number): number {
 const LEAST_KBPS_FACTOR = 2.4;
 const LEAST_KBPS_FACTOR_AV1 = 1.15;
 
-function leastKbps(height: number, codec: string | null): number {
+export function leastKbps(height: number, codec: string | null): number {
   return ((codecKey(codec) === "AV1" ? LEAST_KBPS_FACTOR_AV1 : LEAST_KBPS_FACTOR) * height * height) / 1000;
 }
 
@@ -701,6 +701,8 @@ export interface SharpCandidate {
   mayTake: boolean;
   /** The estimate for its path, kbps; 0 until there is one worth believing. */
   availableKbps: number;
+  /** A moving picture, which goes by what "motion" does (experiment sq-video-h264). */
+  video?: boolean;
 }
 
 // How much of a machine the encoders of the costly codec may take, per profile. A share
@@ -750,7 +752,7 @@ function linkIsShort(c: SharpCandidate): boolean {
 }
 
 function wantsSharp(c: SharpCandidate): boolean {
-  return c.profile !== "motion" || linkIsShort(c);
+  return (c.profile !== "motion" && !c.video) || linkIsShort(c);
 }
 
 function linkIsShortForMachine(c: SharpCandidate): boolean {
@@ -842,7 +844,7 @@ export function chooseSharp(candidates: SharpCandidate[], cores: number): Set<st
 //
 // "text" tries too, since what it asked for is the sharper picture and no page gets past
 // that. "motion" asked for camera mode.
-const PICTURE_MIN_FPS = 12;
+export const PICTURE_MIN_FPS = 12;
 const PICTURE_HOLD_MS = 10_000;
 // The first of those seconds are the estimator ramping up, and say nothing about the mode.
 const PICTURE_BASE_FROM_MS = 4000;

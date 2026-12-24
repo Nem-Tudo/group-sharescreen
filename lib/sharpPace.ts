@@ -50,13 +50,16 @@ export class SharpPace {
     return holding ? Math.min(...recent) : Math.max(...recent);
   }
 
-  /** The codec changed on the running connection. */
-  changed(sharp: boolean, now: number) {
+  /**
+   * The codec changed on the running connection. `forVideo`: it was given up for a moving picture
+   * (experiment sq-video-h264), which says nothing about the link and is no reason to wait longer.
+   */
+  changed(sharp: boolean, now: number, forVideo = false) {
     if (sharp) {
       this.takenAt = now;
       return;
     }
-    const short = this.takenAt !== null && now - this.takenAt < SHORT_STAY_MS;
+    const short = !forVideo && this.takenAt !== null && now - this.takenAt < SHORT_STAY_MS;
     this.wait = short ? Math.min(this.wait * 2, WAIT_MAX_MS) : WAIT_FIRST_MS;
     this.takenAt = null;
     this.lostAt = now;

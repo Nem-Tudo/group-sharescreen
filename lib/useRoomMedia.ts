@@ -169,6 +169,7 @@ import { measureStart } from "./fastStartStats";
 import { GPU_RATE_FEATURE, setGpuRate } from "./gpuRate";
 import { KEY_PACE_FEATURE, setKeyPace } from "./keyPace";
 import { setSteadyCodec, STEADY_CODEC_FEATURE } from "./sharpPace";
+import { setVideoH264, VIDEO_H264_FEATURE } from "./videoH264";
 import { DRAWN_SIZE_FEATURE, setDrawnSize } from "./drawnSize";
 import { SCREEN_CODEC_FEATURE, setScreenCodecVariant } from "./screenCodec";
 import { AV1_HW_ONLY_FEATURE, declineCostlyCodecs, setAv1HwOnly } from "./receiveCodecs";
@@ -3349,6 +3350,11 @@ export function useRoomMedia(room: string) {
   useEffect(() => {
     setSteadyCodec(steadyCodecFeature.enabled);
   }, [steadyCodecFeature.enabled]);
+  // Experiment "sq-video-h264" (lib/videoH264): a moving picture leaves AV1 for the graphics card.
+  const videoH264Feature = useFeature(VIDEO_H264_FEATURE, { track: false });
+  useEffect(() => {
+    setVideoH264(videoH264Feature.enabled);
+  }, [videoH264Feature.enabled]);
   // Experiment "sq-drawn-size" (see lib/drawnSize): the viewer's side, read by every tile
   // when it reports its size; the exposure is counted once a share is being received.
   const drawnSizeFeature = useFeature(DRAWN_SIZE_FEATURE, { track: false });
@@ -4968,6 +4974,7 @@ export function useRoomMedia(room: string) {
   useFeature(GPU_RATE_FEATURE, { track: screen.active && nativeVideoBridge && nativeVideoWanted });
   useFeature(FAST_START_FEATURE, { track: screen.active || camera.active });
   useFeature(STEADY_CODEC_FEATURE, { track: screen.active });
+  useFeature(VIDEO_H264_FEATURE, { track: screen.active });
   useFeature(DRAWN_SIZE_FEATURE, { track: Object.keys(screen.remoteStreams).length > 0 });
 
   // Mirrors noiseSuppressionOn below without going stale inside the capture
