@@ -1347,6 +1347,10 @@ function useBroadcastChannel(
   // it. Returns false when a restart is not available or was already spent on
   // this failure, and the caller rebuilds instead.
   const sendIceRestarters = useRef<Map<string, () => boolean>>(new Map());
+  // Same idea for the viewer side: recoverRecvPC per peer, so a wake can start
+  // recovery without waiting for the browser's slow ICE consent timeout. Stale
+  // entries are harmless, recoverRecvPC checks the pc is still current.
+  const recvRecoverers = useRef<Map<string, () => void>>(new Map());
 
 
   const clearStopped = useCallback((peerId: string) => {
@@ -2571,6 +2575,7 @@ function useBroadcastChannel(
         }, RECV_RECOVERY_TIMEOUT_MS);
         recvRecoveryTimers.current.set(peerId, timer);
       };
+      recvRecoverers.current.set(peerId, recoverRecvPC);
 
       pc.onconnectionstatechange = () => {
         if (recvPCs.current.get(peerId) !== pc) return;
@@ -2877,6 +2882,26 @@ function useBroadcastChannel(
       sendRetryAttempts.current.delete(peerId);
     }
 
+    // After a sleep the ICE state machines are the last to notice (consent
+    // checks take ~30s). Signaling is proven alive by the time this runs, so
+    // start recovery now: every peer if the sleep is certain, else only the
+    // ones already unhealthy.
+    const unsubscribeWake = signalingClient.onWake((forced) => {
+      for (const [peerId, restart] of sendIceRestarters.current) {
+        const pc = sendPCs.current.get(peerId);
+        if (!pc || (!forced && pc.connectionState === "connected")) continue;
+        if (!restart()) {
+          closeSendPC(peerId);
+          scheduleSendRetry(peerId);
+        }
+      }
+      for (const [peerId, recover] of recvRecoverers.current) {
+        const pc = recvPCs.current.get(peerId);
+        if (!pc || (!forced && pc.connectionState === "connected")) continue;
+        recover();
+      }
+    });
+
     const unsubscribeRoomJoined = signalingClient.onRoomJoined(() => {
       // Our own signaling socket reconnecting replaces the whole peer list
       // at once instead of emitting individual peer-left events — so if
@@ -2932,6 +2957,7 @@ function useBroadcastChannel(
       unsubscribeSignal();
       unsubscribeState();
       unsubscribeRoomJoined();
+      unsubscribeWake();
       for (const timer of pendingPruneTimersAtSetup.values()) clearTimeout(timer);
       pendingPruneTimersAtSetup.clear();
     };
