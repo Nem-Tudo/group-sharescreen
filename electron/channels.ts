@@ -241,6 +241,13 @@ export const IPC = {
    */
   windowBackground: "golive:window:background",
   /**
+   * main -> renderer: the machine just woke from sleep. The page's own
+   * "online"/"visibilitychange" cannot say so here (background throttling is
+   * off, so visibility never changes), and a signaling socket that slept
+   * through the suspend reads OPEN while being dead.
+   */
+  powerResume: "golive:power:resume",
+  /**
    * renderer -> main: the same thing, asked for. A page that just loaded — the
    * site reloads on navigation, and a start at login loads it behind a hidden
    * window — has missed every change pushed so far.

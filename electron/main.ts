@@ -2416,6 +2416,9 @@ if (!gotLock) {
     powerMonitor.on("resume", () => {
       asleep = false;
       reportWindowBackground();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC.powerResume);
+      }
     });
 
     ipcMain.handle(IPC.oauthStart, (_event, startUrl: unknown, nonce: unknown) => {
