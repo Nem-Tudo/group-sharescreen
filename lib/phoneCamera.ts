@@ -451,7 +451,9 @@ function onMessage(msg: Record<string, unknown>) {
         deviceId: typeof msg.deviceId === "string" ? msg.deviceId : null,
         name: String(msg.name ?? ""),
       };
-      set({ online: [...state.online.filter((o) => o.conn !== online.conn), online] });
+      // Newest first: a phone that changed networks is back before anybody
+      // knows that its old connection is dead, and it is the new one to call.
+      set({ online: [online, ...state.online.filter((o) => o.conn !== online.conn)] });
       // One an extra camera holds: none of the main session's business.
       if (router?.route(msg)) return;
       const session = state.session;
