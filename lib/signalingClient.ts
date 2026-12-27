@@ -31,6 +31,7 @@ import { isUserMentionedInMessage, containsBroadcastMention } from "./chatMentio
 import { showNotification } from "./notifications";
 import { isObsClient } from "./browserEnv";
 import { getSignalingWsUrl } from "./roomsApi";
+import { pickSocketUrl } from "./signalingHosts";
 import { withLocaleParam } from "./apiLocale";
 import { getGroupVoiceSession, setGroupVoiceSession } from "./groupVoiceSession";
 import { groupVoiceHandle } from "./groupLinks";
@@ -1197,6 +1198,8 @@ const CAPTCHA_REASON_KEYS: Record<string, string> = {
 // Generous enough that a genuinely slow answer is never cut off, short enough
 // to resolve before the page starts telling the user something is wrong.
 const REGISTER_ACK_TIMEOUT_MS = 10_000;
+// How long a socket may take to open before another API machine is tried.
+const SOCKET_CONNECT_TIMEOUT_MS = 12_000;
 // Mirrors server/signaling.ts's CAPTCHA_REVERIFY_INTERVAL_MS — purely an
 // optimization to skip a pointless getCaptchaToken() call once the server
 // would reject a stale connection-level verification anyway; the server is
@@ -1734,10 +1737,16 @@ class SignalingClient {
     this.setState({ status: "connecting" });
     // `lang` so the server's refusals ("Invalid room.") arrive in the site's
     // language — see lib/apiLocale.ts.
-    const ws = new WebSocket(withLocaleParam(getSignalingWsUrl()));
+    const ws = new WebSocket(withLocaleParam(pickSocketUrl(getSignalingWsUrl(), this.reconnectAttempts)));
     this.ws = ws;
+    // A machine that is restarting may leave the attempt hanging instead of
+    // refusing it, and the others are up: give up on it and try the next.
+    const connectTimer = setTimeout(() => {
+      if (ws.readyState === WebSocket.CONNECTING) ws.close();
+    }, SOCKET_CONNECT_TIMEOUT_MS);
 
     ws.onopen = () => {
+      clearTimeout(connectTimer);
       // A socket this client has already replaced must not report anything
       // about the current one. Without the guard a stale close in particular
       // could wipe `desiredName` (see the banned branch below) and silently
@@ -1768,6 +1777,7 @@ class SignalingClient {
     };
 
     ws.onclose = (event) => {
+      clearTimeout(connectTimer);
       if (this.ws !== ws) return;
       this.clearRegisterAck();
       this.lastCloseCode = event.code;

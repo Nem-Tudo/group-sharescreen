@@ -404,7 +404,7 @@ export function PhoneCameraSource({ token }: { token: string | null }) {
 
     const connect = () => {
       if (disposed || doneRef.current) return;
-      const ws = new WebSocket(phoneCameraSocketUrl());
+      const ws = new WebSocket(phoneCameraSocketUrl(retry));
       socketRef.current = ws;
       ws.onopen = () => {
         retry = 0;

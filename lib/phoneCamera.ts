@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { iceConfigFor } from "./iceConfig";
 import { ensureIceServers } from "./iceServers";
 import { getSignalingWsUrl } from "./roomsApi";
+import { pickSocketUrl } from "./signalingHosts";
 import { trackFeatureEvent } from "./features";
 
 // "Celular como câmera" (and as microphone) — the computer's side (the
@@ -264,8 +265,8 @@ function hostId(): string {
 }
 
 /** The socket of the phone-camera relay, next to the room's "/ws". */
-export function phoneCameraSocketUrl(): string {
-  return getSignalingWsUrl().replace(/\/ws\/?$/, "") + "/phonecam/ws";
+export function phoneCameraSocketUrl(failures = 0): string {
+  return pickSocketUrl(getSignalingWsUrl(), failures).replace(/\/ws\/?$/, "") + "/phonecam/ws";
 }
 
 /** What the QR code opens. */
@@ -330,7 +331,7 @@ export function setPhoneCameraRouter(next: PhoneCameraRouter) {
 function open() {
   if (socket || users === 0 || typeof window === "undefined") return;
   ensureIceServers();
-  const ws = new WebSocket(phoneCameraSocketUrl());
+  const ws = new WebSocket(phoneCameraSocketUrl(retry));
   socket = ws;
   ws.onopen = () => {
     retry = 0;
