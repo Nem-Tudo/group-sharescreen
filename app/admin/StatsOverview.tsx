@@ -58,7 +58,7 @@ export function StatsOverview() {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       <StatCard label={t("admin.statsOverview.peopleOnline")} value={stats.peopleOnline} />
       <StatCard label={t("admin.statsOverview.sharingScreen")} value={stats.sharingCount} />
       <StatCard label={t("admin.statsOverview.openConnections")} value={stats.connectedSockets} />

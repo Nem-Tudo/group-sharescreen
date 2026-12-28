@@ -407,6 +407,55 @@ export async function setAntiSpamEnabled(enabled: boolean): Promise<boolean> {
   return data.enabled;
 }
 
+// The GitHub workflows of the control panel (see the API's opsWorkflows.ts).
+export type OpsWorkflowKey =
+  | "deploy-site"
+  | "deploy-api"
+  | "release-desktop"
+  | "publish-store"
+  | "release-ios"
+  | "build-helpers";
+
+export interface OpsRun {
+  /** GitHub's own: queued, in_progress, waiting, completed... */
+  status: string;
+  /** success, failure, cancelled... null until it completes. */
+  conclusion: string | null;
+  title: string;
+  commit: string;
+  actor: string | null;
+  createdAt: string;
+  updatedAt: string;
+  url: string;
+}
+
+export interface OpsWorkflowState {
+  key: OpsWorkflowKey;
+  url: string;
+  run: OpsRun | null;
+  /** GitHub did not answer for this one, so `run` says nothing. */
+  failed: boolean;
+}
+
+export interface OpsState {
+  /** False when the API has no GitHub token: nothing can be started. */
+  configured: boolean;
+  workflows: OpsWorkflowState[];
+  tags: { desktop: string[]; ios: string[] };
+}
+
+export async function fetchOps(): Promise<OpsState> {
+  return adminFetch<OpsState>("/admin/ops");
+}
+
+export async function runOpsWorkflow(key: OpsWorkflowKey, options: Record<string, unknown>): Promise<void> {
+  await adminFetch<{ ok: true }>(`/admin/ops/${key}/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(options),
+  });
+}
+
 // Whether Cloudflare's TURN is handed out (see the API's cloudflareTurn.ts).
 // `configured` is false when the API has no Cloudflare credentials at all, in
 // which case the switch has nothing to act on.

@@ -40,6 +40,7 @@ export const ADMIN_PERMISSIONS = [
   "sales",
   "password_reset",
   "online_map",
+  "ops",
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];

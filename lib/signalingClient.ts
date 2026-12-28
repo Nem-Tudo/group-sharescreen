@@ -713,7 +713,7 @@ export type SignalingState = {
   partner: Partner | null;
   partnerSeq: number;
   // Whether ads (Monetag) are switched on (see the API's /ads/config and the
-  // admin panel's MonetagPanel). The API still names the field
+  // admin's ControlPanel). The API still names the field
   // `adsterraEnabled` on the wire. Same fetch-over-HTTP-then-live-update
   // shape as `partner` above, and the same reason for the counter: null here
   // means "nothing has told us yet, keep whatever HTTP said" rather than

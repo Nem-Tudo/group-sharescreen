@@ -9,13 +9,13 @@
 // "parked" — and this notice tells them, with a button to come back. Joining
 // a room unparks on its own (see signalingClient.joinRoom).
 //
-// The admin turns it on/off live (Dashboard → SocketIdlePanel; the API's
+// The admin turns it on/off live (/admin → ControlPanel; the API's
 // socketIdleHotfix.ts): open sockets get {type: "socket-idle", enabled}, and a
 // parked tab, which has no socket to hear that on, asks GET /socket-idle when
 // it is visible. Turning it off unparks everyone parked.
 //
-// To remove: delete this file and app/admin/SocketIdlePanel.tsx, their uses
-// in app/layout.tsx and app/admin/DashboardPanel.tsx, the `socketIdle.*` and
+// To remove: delete this file, its use in app/layout.tsx, its switch in
+// app/admin/ControlPanel.tsx, the `socketIdle.*` and
 // `admin.socketIdlePanel.*` texts in locales/, the socket-idle functions in
 // lib/adminApi.ts, and every line marked "HOTFIX socket-limit" in
 // lib/signalingClient.ts. Or just flip ENABLED.

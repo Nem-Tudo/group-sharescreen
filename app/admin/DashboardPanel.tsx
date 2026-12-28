@@ -1,10 +1,10 @@
 "use client";
 
 import { StatsOverview } from "./StatsOverview";
+import { CONTROL_PERMISSIONS, ControlPanel } from "./ControlPanel";
 import { CosmeticsAdminPanel } from "./CosmeticsAdminPanel";
 import { StreamStatsPanel } from "./StreamStatsPanel";
 import { ConnectionQualityPanel } from "./ConnectionQualityPanel";
-import { CloudflareTurnPanel } from "./CloudflareTurnPanel";
 import { OwnTurnPanel } from "./OwnTurnPanel";
 import { TurnHealthPanel } from "./TurnHealthPanel";
 import { AnnouncementPanel } from "./AnnouncementPanel";
@@ -12,7 +12,7 @@ import { PartnerAdsPanel } from "./PartnerAdsPanel";
 import { AffiliateProductsPanel } from "./AffiliateProductsPanel";
 import { StorefrontPanel } from "./StorefrontPanel";
 import { PartnerOrdersPanel } from "./PartnerOrdersPanel";
-import { MonetagPanel } from "./MonetagPanel";
+import { BroadcastGatePanel } from "./BroadcastGatePanel";
 import { GrantPremiumPanel } from "./GrantPremiumPanel";
 import { GiftPanel } from "./GiftPanel";
 import { CancellationsPanel } from "./CancellationsPanel";
@@ -22,7 +22,6 @@ import { AccountPasswordResetPanel } from "./AccountPasswordResetPanel";
 import { BadgesAdminPanel } from "./BadgesAdminPanel";
 import { AccountPointsPanel } from "./AccountPointsPanel";
 import { AutoFlagsPanel } from "./AutoFlagsPanel";
-import { AntiSpamPanel } from "./AntiSpamPanel";
 import { BannedWordsPanel } from "./BannedWordsPanel";
 import { BansPanel } from "./BansPanel";
 import { ThemeModerationPanel } from "./ThemeModerationPanel";
@@ -39,9 +38,9 @@ import { EventPromosPanel } from "./EventPromosPanel";
 import { SalesPanel } from "./SalesPanel";
 import { OnlineMapPanel } from "./OnlineMapPanel";
 import { ReportsPanel } from "./ReportsPanel";
-import { SocketIdlePanel } from "./SocketIdlePanel"; // HOTFIX socket-limit
 import { translate } from "@/lib/i18n";
 import type { AdminPermission } from "@/lib/adminPermissions";
+import type { AdminTabId } from "./tabs";
 
 // The admin area, in sections.
 //
@@ -54,7 +53,11 @@ import type { AdminPermission } from "@/lib/adminPermissions";
 // are different errands, and they were interleaved.
 //
 // The list is exported so the page's tabs are generated from it. A new panel
-// is one entry in one group here, and the tab bar follows on its own.
+// is one entry in one group here, and the tab bar follows on its own. A new
+// *tab* also needs its id in tabs.ts, which is what gives it an address.
+//
+// A plain on/off switch, or a button that starts something, goes in
+// ControlPanel instead: all of those sit together on the first tab.
 //
 // Each panel is drawn only for an admin holding its permission (see
 // lib/adminPermissions.ts), and a tab with nothing to draw is left out of the
@@ -69,7 +72,7 @@ function Group({ children }: { children: React.ReactNode }) {
 export type AdminCan = (...permissions: AdminPermission[]) => boolean;
 
 export interface AdminSection {
-  id: string;
+  id: AdminTabId;
   label: string;
   /** The tab shows when the viewer holds any of these. */
   needs: AdminPermission[];
@@ -84,10 +87,12 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   {
     id: "overview",
     get label() { return translate("common.overview"); },
-    needs: ["stats"],
-    Panel: () => (
+    needs: ["stats", ...CONTROL_PERMISSIONS],
+    wide: true,
+    Panel: ({ can }) => (
       <Group>
-        <StatsOverview />
+        {can("stats") && <StatsOverview />}
+        <ControlPanel can={can} />
       </Group>
     ),
   },
@@ -125,9 +130,6 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     needs: ["turn", "stats"],
     Panel: ({ can }) => (
       <Group>
-        {/* Above the numbers: when the numbers say Cloudflare's network is
-            the problem (or its bill is), this is what gets reached for. */}
-        {can("turn") && <CloudflareTurnPanel />}
         {can("turn") && <OwnTurnPanel />}
         {can("turn") && <TurnHealthPanel />}
         {can("stats") && <ConnectionQualityPanel />}
@@ -213,7 +215,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   {
     id: "moderation",
     get label() { return translate("admin.dashboardPanel.moderation"); },
-    needs: ["bans", "themes", "banned_words", "antispam", "eval"],
+    needs: ["bans", "themes", "banned_words", "eval"],
     Panel: ({ can }) => (
       <Group>
         {/* First: reports are the queue somebody has to answer (Apple's
@@ -225,10 +227,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
         {can("themes") && <ThemeModerationPanel />}
         {can("themes") && <CameraEffectModerationPanel />}
         {can("banned_words") && <BannedWordsPanel />}
-        {can("antispam") && <AntiSpamPanel />}
         {can("eval") && <EvalPanel />}
-        {/* HOTFIX socket-limit */}
-        {can("eval") && <SocketIdlePanel />}
       </Group>
     ),
   },
@@ -296,7 +295,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
         <PartnerOrdersPanel />
         <PartnerAdsPanel />
         <AffiliateProductsPanel />
-        <MonetagPanel />
+        <BroadcastGatePanel />
       </Group>
     ),
   },

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import { AccountModal, type AccountModalMode } from "@/components/AccountModal";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminLogPanel } from "./AdminLogPanel";
@@ -12,6 +13,7 @@ import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
 import { fetchPartnerOrdersPendingCount } from "@/lib/partnerOrders";
 import { PARTNER_ORDERS_CHANGED_EVENT } from "./PartnerOrdersPanel";
+import { isAdminTabId, type AdminTabId } from "./tabs";
 
 // How often the "Anúncios" tab asks whether an ad order is waiting for review.
 const PENDING_ORDERS_POLL_MS = 30_000;
@@ -36,6 +38,10 @@ const PENDING_ORDERS_POLL_MS = 30_000;
 // The tab bar is generated from the sections (see DashboardPanel), with the
 // log pinned last. Adding a panel is one entry there; nothing here changes.
 //
+// Each tab is a page of its own, /admin/<id>, so one can be linked, reloaded
+// and reached with the back button. This is the layout around all of them: the
+// sign-in check, the header and the bar stay put while the page below changes.
+//
 // Registros is last on purpose and not alphabetically: it is a record of what
 // was done, so it belongs after the doing — and it is the one tab that is read
 // rather than used.
@@ -44,20 +50,69 @@ const PENDING_ORDERS_POLL_MS = 30_000;
 // an admin sees only the jobs the master gave them. "Permissões" — who may do
 // what — is ADMIN_MASTER's alone, and sits after the log.
 
-export default function AdminPage() {
+interface AdminView {
+  can: AdminCan;
+  /** The tabs this administrator has, in the bar's order. */
+  tabs: { id: AdminTabId; label: string }[];
+}
+
+const AdminContext = createContext<AdminView | null>(null);
+
+function useAdminView(): AdminView {
+  const view = useContext(AdminContext);
+  if (!view) throw new Error("useAdminView outside AdminShell");
+  return view;
+}
+
+/** Goes to a tab without leaving this address in the history. */
+function GoToTab({ tab }: { tab: AdminTabId }) {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(`/admin/${tab}`, { scroll: false });
+  }, [router, tab]);
+  return null;
+}
+
+function NoPermissions() {
+  const t = useT();
+  return (
+    // An ADMIN the master has not given anything yet.
+    <p className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
+      {t("admin.permissions.noneYet")}
+    </p>
+  );
+}
+
+/** /admin. Only ever drawn in the browser, after AdminShell let the person in. */
+export function AdminHome() {
+  const { tabs } = useAdminView();
+  if (tabs.length === 0) return <NoPermissions />;
+  // /admin?tab=store is how the tabs were linked before they had addresses.
+  const wanted = new URLSearchParams(window.location.search).get("tab");
+  return <GoToTab tab={(tabs.find((entry) => entry.id === wanted) ?? tabs[0]).id} />;
+}
+
+/** /admin/<tab>. */
+export function AdminTabContent() {
+  const { tab } = useParams<{ tab: string }>();
+  const { can, tabs } = useAdminView();
+  if (tabs.length === 0) return <NoPermissions />;
+  // A tab the viewer does not have (or no longer has: permissions can change
+  // under them) falls back to the first one they do.
+  if (!tabs.some((entry) => entry.id === tab)) return <GoToTab tab={tabs[0].id} />;
+  if (tab === "registros") return <AdminLogPanel />;
+  if (tab === "permissoes") return <AdminPermissionsPanel />;
+  const section = ADMIN_SECTIONS.find((entry) => entry.id === tab);
+  return section ? <section.Panel can={can} /> : null;
+}
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { account, loading } = useAuth();
-  const [chosenTab, setTab] = useState<string | null>(null);
+  const params = useParams<{ tab?: string }>();
+  const tab = isAdminTabId(params.tab) ? params.tab : null;
+  const activeTabRef = useRef<HTMLAnchorElement>(null);
   const [accountModal, setAccountModal] = useState<AccountModalMode | null>(null);
-
-  // /admin?tab=store opens on that tab (the store's "Gerenciar loja" links
-  // here). Read once; a tab the viewer lacks falls back like any other.
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("tab");
-    // The address exists only in the browser; read after hydration.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (wanted) setTab(wanted);
-  }, []);
 
   const isAdmin = Boolean(account?.flags.includes("ADMIN"));
   const isMaster = Boolean(account?.flags.includes("ADMIN_MASTER"));
@@ -66,7 +121,6 @@ export default function AdminPage() {
     () => adminPermissionsFromFlags(flagsKey ? flagsKey.split(",") : []),
     [flagsKey]
   );
-  const can: AdminCan = (...needed) => needed.some((permission) => permissions.has(permission));
   // The red dot on "Anúncios": self-serve ad orders (or edits) waiting for an
   // admin. Polled, and refreshed at once when the panel decides one.
   const canAds = permissions.has("ads");
@@ -89,17 +143,20 @@ export default function AdminPage() {
       window.removeEventListener(PARTNER_ORDERS_CHANGED_EVENT, load);
     };
   }, [canAds]);
-  const sections = ADMIN_SECTIONS.filter(
-    (section) => section.everyAdmin || section.needs.some((permission) => permissions.has(permission))
-  );
-  const tabs = [
-    ...sections.map((section) => ({ id: section.id, label: section.label })),
-    ...(permissions.has("logs") ? [{ id: "registros", label: translate("admin.logs") }] : []),
-    ...(isMaster ? [{ id: "permissoes", label: translate("admin.permissions.tab") }] : []),
+  const can: AdminCan = (...needed) => needed.some((permission) => permissions.has(permission));
+  const tabs: AdminView["tabs"] = [
+    ...ADMIN_SECTIONS.filter((section) => section.everyAdmin || can(...section.needs)).map((section) => ({
+      id: section.id,
+      label: section.label,
+    })),
+    ...(permissions.has("logs") ? [{ id: "registros" as const, label: translate("admin.logs") }] : []),
+    ...(isMaster ? [{ id: "permissoes" as const, label: translate("admin.permissions.tab") }] : []),
   ];
-  // A tab the viewer no longer has (permissions changed under them) falls
-  // back to the first one they do.
-  const tab = tabs.some((entry) => entry.id === chosenTab) ? chosenTab : (tabs[0]?.id ?? null);
+
+  // The bar scrolls sideways: a tab opened by its address may be out of sight.
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab, isAdmin]);
 
   if (loading) {
     return (
@@ -147,7 +204,7 @@ export default function AdminPage() {
     <div className="flex flex-1 flex-col bg-zinc-50 px-4 py-10 dark:bg-black">
       <div
         className={`mx-auto w-full ${
-          sections.find((section) => section.id === tab)?.wide ? "max-w-6xl" : "max-w-3xl"
+          ADMIN_SECTIONS.find((section) => section.id === tab)?.wide ? "max-w-6xl" : "max-w-3xl"
         }`}
       >
         <div className="flex items-center justify-between gap-3">
@@ -174,12 +231,13 @@ export default function AdminPage() {
         {/* Scrolls sideways rather than wrapping: a second row of tabs reads
             as two groups of tabs, and on a phone that is most of the screen
             before any content. */}
-        <div className="mt-6 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+        <div className="mt-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-200 dark:border-zinc-800">
           {tabs.map((entry) => (
-            <button
+            <Link
               key={entry.id}
-              type="button"
-              onClick={() => setTab(entry.id)}
+              ref={tab === entry.id ? activeTabRef : undefined}
+              href={`/admin/${entry.id}`}
+              scroll={false}
               aria-current={tab === entry.id ? "page" : undefined}
               className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
                 tab === entry.id
@@ -196,23 +254,12 @@ export default function AdminPage() {
                   {pendingOrders}
                 </span>
               )}
-            </button>
+            </Link>
           ))}
         </div>
 
         <div className="mt-6">
-          {tab === null ? (
-            // An ADMIN the master has not given anything yet.
-            <p className="rounded-xl border border-zinc-200 bg-white p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
-              {t("admin.permissions.noneYet")}
-            </p>
-          ) : tab === "registros" ? (
-            <AdminLogPanel />
-          ) : tab === "permissoes" ? (
-            <AdminPermissionsPanel />
-          ) : (
-            (sections.find((section) => section.id === tab) ?? sections[0]).Panel({ can })
-          )}
+          <AdminContext.Provider value={{ can, tabs }}>{children}</AdminContext.Provider>
         </div>
       </div>
     </div>

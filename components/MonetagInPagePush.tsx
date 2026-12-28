@@ -11,7 +11,7 @@ import { useAdsAllowed } from "@/lib/useAdsAllowed";
 // Not a box in the layout: the tag floats a notification-style ad over the
 // page wherever Monetag decides. It never loads on a room page (/watch,
 // /groups) or on admin pages (/admin). Gated like every ad (useAdsAllowed):
-// the admin panel's switch (MonetagPanel), Pro's `no_ads`, admin accounts,
+// the admin panel's switch (app/admin/ControlPanel), Pro's `no_ads`, admin accounts,
 // and the desktop/Android shells.
 //
 // When disabled or on ineligible paths, the injected script tag is removed.
