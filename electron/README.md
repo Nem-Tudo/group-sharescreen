@@ -7,7 +7,7 @@ unchanged.
 
 That is deliberate. Bundling the Next build inside the app would buy nothing:
 this is a real-time communication app, so it is useless without a network
-connection anyway, and the site has server-side API routes (`/api/giphy`,
+connection anyway, and the site has server-side API routes (`/api/og`,
 `/api/umami`) that a static export cannot serve. One deploy, one thing to keep
 working, and a shipped app that never falls behind the website.
 

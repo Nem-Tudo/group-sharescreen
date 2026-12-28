@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { GifResult } from "@/app/api/giphy/search/route";
+import { gifSearchAvailable, searchGifs, type GifResult } from "@/lib/gifSearch";
 import { useT } from "@/lib/useI18n";
 
 // Debounce delay between keystrokes and firing a search — short enough to
@@ -18,29 +18,30 @@ export function GifPicker({ onSelect }: { onSelect: (gif: GifResult) => void }) 
   const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GifResult[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error" | "unavailable">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "error" | "unavailable">(
+    gifSearchAvailable ? "loading" : "unavailable",
+  );
 
   useEffect(() => {
+    if (!gifSearchAvailable) return;
+    // Aborted on the next keystroke, so a slow answer to an older query never
+    // lands on top of the newer one.
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setStatus("loading");
       try {
-        const res = await fetch(`/api/giphy/search?q=${encodeURIComponent(query)}`);
-        if (res.status === 404) {
-          setStatus("unavailable");
-          return;
-        }
-        if (!res.ok) {
-          setStatus("error");
-          return;
-        }
-        const body = (await res.json()) as { results: GifResult[] };
-        setResults(body.results);
+        const found = await searchGifs(query, controller.signal);
+        if (controller.signal.aborted) return;
+        setResults(found);
         setStatus("ready");
       } catch {
-        setStatus("error");
+        if (!controller.signal.aborted) setStatus("error");
       }
     }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   return (
@@ -79,9 +80,8 @@ export function GifPicker({ onSelect }: { onSelect: (gif: GifResult) => void }) 
                 onClick={() => onSelect(gif)}
                 className="aspect-square overflow-hidden rounded-md bg-zinc-100 outline-none hover:ring-2 hover:ring-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-500 dark:bg-zinc-800"
               >
-                {/* Giphy renditions are already-compressed GIFs — next/image
-                    would need a remote-pattern allowlist for every Giphy CDN
-                    subdomain and re-encoding risks breaking the animation. */}
+                {/* Straight from KLIPY's own address, which its terms ask for —
+                    and next/image would risk breaking the animation. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={gif.previewUrl}
@@ -101,7 +101,7 @@ export function GifPicker({ onSelect }: { onSelect: (gif: GifResult) => void }) 
       </div>
 
       <div className="border-t border-zinc-200 px-2 py-1 text-right text-[10px] text-zinc-400 dark:border-zinc-800 dark:text-zinc-600">
-        {t("gifPicker.poweredByGiphy")}
+        {t("gifPicker.poweredByKlipy")}
       </div>
     </div>
   );

@@ -7,7 +7,7 @@
 // because the obvious alternative — bundling the Next build inside the app —
 // would buy nothing here: this is a real-time communication app, so it is
 // useless without a network connection anyway, and the site has server-side
-// API routes (/api/giphy, /api/umami) that a static export cannot serve. One
+// API routes (/api/og, /api/umami) that a static export cannot serve. One
 // deploy, one thing to keep working.
 //
 // What the shell genuinely adds, and what all the code below is for:

@@ -41,7 +41,7 @@ import {
   type ProfileCommentGif,
   type ProfileCommentUser,
 } from "@/lib/profileComments";
-import type { GifResult } from "@/app/api/giphy/search/route";
+import type { GifResult } from "@/lib/gifSearch";
 import { UserAvatar } from "@/components/UserAvatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { BotTag } from "@/components/BotTag";

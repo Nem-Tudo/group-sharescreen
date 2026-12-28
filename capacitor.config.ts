@@ -10,7 +10,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 //
 // Bundling the Next build into the APK instead would buy nothing: this is a
 // real-time app that is useless offline anyway, and the site has server-side
-// API routes (/api/giphy, /api/umami) a static export cannot serve. One
+// API routes (/api/og, /api/umami) a static export cannot serve. One
 // deploy, one thing to keep working — see electron/main.ts's own comment,
 // which this mirrors.
 //

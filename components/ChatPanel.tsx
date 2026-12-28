@@ -16,7 +16,7 @@ import {
 } from "react";
 import type { ChatMessage, ChatReplyTo } from "@/lib/signalingClient";
 import { useTypeToFocus } from "@/lib/typeToFocus";
-import type { GifResult } from "@/app/api/giphy/search/route";
+import type { GifResult } from "@/lib/gifSearch";
 import { MdSend } from "react-icons/md";
 import { GifPicker } from "@/components/GifPicker";
 import {

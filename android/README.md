@@ -5,7 +5,7 @@ copy of it. `capacitor.config.ts` (repo root) points the WebView straight at
 `https://golive.nemtudo.me`, and the entire UI — every component, all the
 WebRTC — comes from there unchanged. Bundling the Next build into the APK
 instead would buy nothing: this is a real-time app that is useless offline
-anyway, and the site has server-side API routes (`/api/giphy`, `/api/umami`)
+anyway, and the site has server-side API routes (`/api/og`, `/api/umami`)
 a static export cannot serve. See `capacitor.config.ts`'s own comment, which
 mirrors `electron/main.ts`'s.
 

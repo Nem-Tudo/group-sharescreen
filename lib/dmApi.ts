@@ -158,7 +158,7 @@ export async function sendDirectMessage(
   userId: string,
   payload: {
     text?: string;
-    /** Giphy URL, for a GIF message. */
+    /** KLIPY URL (Giphy's in old messages), for a GIF message. */
     url?: string;
     /** Data URLs, uploaded by the API to the CDN. */
     images?: string[];

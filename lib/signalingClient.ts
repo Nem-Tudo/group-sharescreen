@@ -507,7 +507,7 @@ export type ChatMessage = {
   // See PeerInfo.avatarUrl — captured per-message at send time, same as
   // `name`, so history keeps showing the picture the sender had then.
   avatarUrl?: string | null;
-  // "gif" is a link into Giphy's catalogue, "image" a file somebody uploaded
+  // "gif" is a link into KLIPY's catalogue (Giphy's in old messages), "image" a file somebody uploaded
   // (see lib/chatImage.ts — it goes through the API, never straight to the
   // CDN); both carry the picture in `url`. Missing/anything else (including
   // messages persisted before this field existed) renders as plain text.
