@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "builds/**",
     "next-env.d.ts",
     // Vendored, already-minified third-party assets. Without this, linting
     // the repo reports dozens of warnings from public/rnnoise's minified

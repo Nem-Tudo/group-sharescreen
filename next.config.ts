@@ -124,6 +124,10 @@ const EVENTS_ORIGIN = (
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  // Production serves builds/<commit>-<run>, made on GitHub's machine: the deploy
+  // sends the folder and then points this at it, so the version on air is never
+  // half replaced (see .github/scripts/deploy-site.mjs). Unset everywhere else.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   ...(STABLE_BUILD_ID
     ? {
         generateBuildId: async () => STABLE_BUILD_ID,
