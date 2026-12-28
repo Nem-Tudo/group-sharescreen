@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { learnHosts, parseBuiltIn, pickSocketUrl, readHosts } from "./signalingHosts.ts";
+import { learnHosts, parseBuiltIn, pickSocketUrl, readHosts, readRoom, socketDropped } from "./signalingHosts.ts";
 
 const SHARED = "wss://api.example.com/ws";
 const APPS = ["um.example.app", "dois.example.app", "tres.example.app", "quatro.example.app"];
@@ -92,4 +92,70 @@ test("in a browser, a machine added later is learned in the background", async (
   await answered();
   assert.equal(asked.length, 2);
   assert.equal(reachable(), 5);
+});
+
+test("only real numbers of free places are taken", () => {
+  assert.deepEqual(
+    [...readRoom({ room: { "a.app": 10, "b.app": 0, "c.app": -1, "d.app": "9", "e.app": null, "f/g": 3 } })!],
+    [["a.app", 10], ["b.app", 0]]
+  );
+  for (const bad of [null, {}, { room: null }, { room: {} }, { room: "x" }, { room: [1] }]) assert.equal(readRoom(bad), null);
+});
+
+test("after a drop, people go where there is room", async (t) => {
+  const [full, empty, starting, half] = APPS;
+  const asked: string[] = [];
+  let room: unknown = { [full]: 500, [empty]: 10_000, [starting]: 0, [half]: 5_000 };
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    asked.push(url);
+    if (room === "down") throw new Error("down");
+    return new Response(JSON.stringify({ hosts: APPS, room }));
+  });
+  let now = Date.now() + 60 * 60_000;
+  t.mock.method(Date, "now", () => now);
+  Object.assign(globalThis, { window: {} });
+  t.after(() => void Reflect.deleteProperty(globalThis, "window"));
+  const share = (failures = 0) => {
+    const seen = Object.fromEntries(APPS.map((app) => [app, 0]));
+    for (let i = 0; i < 2000; i++) {
+      // From a fifth machine every time, so all four may be drawn.
+      learnHosts("api.example.com", ["outra.example.app"]);
+      pickSocketUrl(SHARED);
+      learnHosts("api.example.com", APPS);
+      seen[host(pickSocketUrl(SHARED, failures))] += 1 / 2000;
+    }
+    return seen;
+  };
+  const drop = async () => {
+    socketDropped(SHARED);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  const even = (seen: Record<string, number>) => Object.values(seen).every((part) => part > 0.2 && part < 0.3);
+
+  await drop();
+  await drop();
+  assert.deepEqual(asked, ["https://api.example.com/socket-hosts"]);
+  let seen = share();
+  assert.ok(seen[empty] > 0.74 && seen[empty] < 0.86, JSON.stringify(seen));
+  assert.ok(seen[half] > 0.14 && seen[half] < 0.26, JSON.stringify(seen));
+  assert.ok(seen[full] < 0.01 && seen[starting] === 0, JSON.stringify(seen));
+
+  // A machine that says it has room and refuses people is not insisted on.
+  assert.ok(even(share(2)));
+
+  // Old numbers, none, all full, or an API that does not say: plain chance.
+  now += 61_000;
+  assert.ok(even(share()));
+  for (room of [undefined, {}, Object.fromEntries(APPS.map((app) => [app, 0])), "down"]) {
+    now += 61_000;
+    await drop();
+    seen = share();
+    assert.ok(even(seen), JSON.stringify([room, seen]));
+  }
+
+  const before = asked.length;
+  now += 61_000;
+  socketDropped("ws://localhost:4002/ws");
+  socketDropped("nada");
+  assert.equal(asked.length, before);
 });

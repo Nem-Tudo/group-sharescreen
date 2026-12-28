@@ -15,7 +15,10 @@
  *
  * Any machine serves any room, so which one a socket lands on never matters.
  * The next one is never the one just used: if that machine is restarting, the
- * retry already goes elsewhere.
+ * retry already goes elsewhere. Of the others, the ones with more room are
+ * likelier: when a machine restarts everybody on it moves at once, and by
+ * plain chance half of them would pile onto one that is already full while
+ * another has just come back empty.
  */
 
 /** "shared host=address,address", put there by .github/scripts/deploy-site.mjs. */
@@ -25,6 +28,14 @@ const REFRESH_MS = 5 * 60_000;
 // After a failure the list may be the reason, so it is asked for sooner.
 const REFRESH_FAILING_MS = 30_000;
 const FETCH_TIMEOUT_MS = 8_000;
+// How full each machine is changes by the second while one restarts, so past
+// this the numbers say nothing and any machine is as good as another.
+const ROOM_FRESH_MS = 60_000;
+// Tabs that drop together ask together; one that keeps dropping need not.
+const ASK_AGAIN_MS = 5_000;
+// One that says it has room and still does not take people must not be tried
+// for ever: from this many failures in a row on, it is back to plain chance.
+const CHANCE_AFTER_FAILURES = 2;
 // A network that blocks the apps' addresses still gets in through the domain
 // the site has always used, from this many failures in a row on.
 const SHARED_AFTER_FAILURES = 3;
@@ -36,6 +47,7 @@ interface Known {
 }
 
 let known: Known | null | undefined;
+let room: { at: number; by: Map<string, number> } | null = null;
 let askedAt = 0;
 let lastHost: string | null = null;
 
@@ -48,6 +60,16 @@ export function readHosts(value: unknown): string[] | null {
   if (!Array.isArray(hosts)) return null;
   const good = [...new Set(hosts.filter(isHost))];
   return good.length > 0 ? good : null;
+}
+
+/** How many more people each machine takes, or null when the API did not say. */
+export function readRoom(value: unknown): Map<string, number> | null {
+  const by = (value as { room?: unknown } | null)?.room;
+  if (typeof by !== "object" || by === null) return null;
+  const good = Object.entries(by).filter(
+    (entry): entry is [string, number] => isHost(entry[0]) && Number.isFinite(entry[1]) && entry[1] >= 0
+  );
+  return good.length > 0 ? new Map(good) : null;
 }
 
 export function parseBuiltIn(text: string): Known | null {
@@ -85,11 +107,42 @@ async function refresh(shared: string): Promise<void> {
   try {
     const res = await fetch(`https://${shared}/socket-hosts`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     // An API that cannot tell answers with none, and what is known stays.
-    const hosts = res.ok ? readHosts(await res.json()) : null;
-    if (hosts) learnHosts(shared, hosts);
+    const answer: unknown = res.ok ? await res.json() : null;
+    const hosts = readHosts(answer);
+    if (!hosts) return;
+    learnHosts(shared, hosts);
+    const by = readRoom(answer);
+    room = by && { at: Date.now(), by };
   } catch {
     // The list known so far goes on being used.
   }
+}
+
+/**
+ * A socket just dropped and another is about to be opened: asks where there is
+ * room, for the answer to be in by then. If it is not, the next machine is
+ * drawn as if nothing had been asked.
+ */
+export function socketDropped(configured: string): void {
+  if (typeof window === "undefined" || Date.now() - askedAt < ASK_AGAIN_MS) return;
+  try {
+    const url = new URL(configured);
+    if (url.protocol === "wss:") void refresh(url.host);
+  } catch {
+    // Nowhere to ask.
+  }
+}
+
+/** One of `hosts`, the ones with more room likelier. */
+function draw(hosts: string[], failures: number, random: () => number): string {
+  const fresh = room && failures < CHANCE_AFTER_FAILURES && Date.now() - room.at < ROOM_FRESH_MS ? room.by : null;
+  // Squared, so a nearly full one gets next to nobody while there is an empty
+  // one, and ones about as full as each other still share.
+  const weights = hosts.map((host) => (fresh?.get(host) ?? 0) ** 2);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (!(total > 0 && Number.isFinite(total))) return hosts[Math.min(hosts.length - 1, Math.floor(random() * hosts.length))];
+  let left = random() * total;
+  return hosts.find((_, i) => (left -= weights[i]) < 0) ?? hosts[weights.indexOf(Math.max(...weights))];
 }
 
 /**
@@ -119,7 +172,7 @@ export function pickSocketUrl(configured: string, failures = 0, random: () => nu
   if (failures >= SHARED_AFTER_FAILURES && random() < 0.5) return configured;
   const others = list.hosts.filter((host) => host !== lastHost);
   const from = others.length > 0 ? others : list.hosts;
-  lastHost = from[Math.min(from.length - 1, Math.floor(random() * from.length))];
+  lastHost = draw(from, failures, random);
   url.host = lastHost;
   return url.toString();
 }

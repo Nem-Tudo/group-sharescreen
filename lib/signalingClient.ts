@@ -31,7 +31,7 @@ import { isUserMentionedInMessage, containsBroadcastMention } from "./chatMentio
 import { showNotification } from "./notifications";
 import { isObsClient } from "./browserEnv";
 import { getSignalingWsUrl } from "./roomsApi";
-import { pickSocketUrl } from "./signalingHosts";
+import { pickSocketUrl, socketDropped } from "./signalingHosts";
 import { withLocaleParam } from "./apiLocale";
 import { getGroupVoiceSession, setGroupVoiceSession } from "./groupVoiceSession";
 import { groupVoiceHandle } from "./groupLinks";
@@ -1840,6 +1840,7 @@ class SignalingClient {
     const ceiling = Math.min(1000 * 2 ** this.reconnectAttempts, 10000);
     const delay = ceiling / 2 + Math.random() * (ceiling / 2);
     this.reconnectAttempts += 1;
+    socketDropped(getSignalingWsUrl());
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.ensureSocket();
