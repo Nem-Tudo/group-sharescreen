@@ -442,6 +442,8 @@ export interface OpsState {
   configured: boolean;
   workflows: OpsWorkflowState[];
   tags: { desktop: string[]; ios: string[] };
+  /** The API's machines that are up now, by their name in the host's panel. */
+  apiApps?: string[];
 }
 
 export async function fetchOps(): Promise<OpsState> {

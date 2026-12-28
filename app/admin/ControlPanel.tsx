@@ -394,6 +394,8 @@ function WorkflowsCard() {
               key={workflow.key}
               workflow={workflow}
               tags={workflow.key === "release-ios" ? ops.tags.ios : ops.tags.desktop}
+              // Missing from an API older than this page.
+              apiApps={ops.apiApps ?? []}
               configured={ops.configured}
               starting={Boolean(starting[workflow.key])}
               onStarted={() => {
@@ -410,18 +412,20 @@ function WorkflowsCard() {
   );
 }
 
-const API_APPS = ["todas", "1", "2", "3"] as const;
 const NEEDS_TAG: OpsWorkflowKey[] = ["release-desktop", "publish-store", "release-ios"];
 
 function WorkflowRow({
   workflow,
   tags,
+  apiApps,
   configured,
   starting,
   onStarted,
 }: {
   workflow: OpsWorkflowState;
   tags: string[];
+  /** The API's machines that are up, by name. */
+  apiApps: string[];
   configured: boolean;
   starting: boolean;
   onStarted: () => void;
@@ -429,6 +433,7 @@ function WorkflowRow({
   const t = useT();
   const { key, run } = workflow;
   const [app, setApp] = useState<string>("todas");
+  const [noWait, setNoWait] = useState(false);
   const [chosenTag, setChosenTag] = useState("");
   const [certify, setCertify] = useState(false);
   const [rollout, setRollout] = useState("100");
@@ -445,9 +450,11 @@ function WorkflowRow({
 
   function confirmText(): string {
     if (key === "deploy-api") {
-      return app === "todas"
-        ? t("admin.controlPanel.deploy-api.confirmAll")
-        : t("admin.controlPanel.deploy-api.confirmOne", { app });
+      const question =
+        app === "todas"
+          ? t("admin.controlPanel.deploy-api.confirmAll")
+          : t("admin.controlPanel.deploy-api.confirmOne", { app });
+      return noWait ? `${question}\n\n${t("admin.controlPanel.deploy-api.confirmNoWait")}` : question;
     }
     if (key === "publish-store") {
       return certify
@@ -458,7 +465,7 @@ function WorkflowRow({
   }
 
   function options(): Record<string, unknown> {
-    if (key === "deploy-api") return { app };
+    if (key === "deploy-api") return { app, noWait };
     if (key === "publish-store") return { tag, commit: certify, rollout: rolloutNumber };
     return needsTag ? { tag } : {};
   }
@@ -506,19 +513,32 @@ function WorkflowRow({
       {(key === "deploy-api" || needsTag) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-zinc-600 dark:text-zinc-300">
           {key === "deploy-api" && (
-            <select
-              value={app}
-              onChange={(event) => setApp(event.target.value)}
-              disabled={busy}
-              aria-label={t("admin.controlPanel.whichApp")}
-              className={FIELD}
-            >
-              {API_APPS.map((entry) => (
-                <option key={entry} value={entry}>
-                  {entry === "todas" ? t("admin.controlPanel.allApps") : t("admin.controlPanel.oneApp", { app: entry })}
-                </option>
-              ))}
-            </select>
+            <>
+              <select
+                value={app}
+                onChange={(event) => setApp(event.target.value)}
+                disabled={busy}
+                aria-label={t("admin.controlPanel.whichApp")}
+                className={FIELD}
+              >
+                <option value="todas">{t("admin.controlPanel.allApps")}</option>
+                {/* The one chosen stays while it restarts, when it is not on the list. */}
+                {(app === "todas" || apiApps.includes(app) ? apiApps : [...apiApps, app]).map((entry) => (
+                  <option key={entry} value={entry}>
+                    {t("admin.controlPanel.oneApp", { app: entry })}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={noWait}
+                  onChange={(event) => setNoWait(event.target.checked)}
+                  disabled={busy}
+                />
+                {t("admin.controlPanel.deploy-api.noWait")}
+              </label>
+            </>
           )}
           {needsTag && (
             <select

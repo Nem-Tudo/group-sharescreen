@@ -2,31 +2,99 @@
  * Which of the API's machines a socket is opened on.
  *
  * The host caps open WebSockets at about 10 thousand per *domain*, not per
- * app: with the three API apps behind apigolive.nemtudo.me, new connections
- * were refused ("Too many open WebSocket connections for this domain") while
- * each app sat at a third of that. Each app's own address has a count of its
- * own, so sockets go straight to them. Plain HTTP stays on the shared domain,
- * where nothing is held open.
+ * app: with every API app behind the shared domain, new connections were
+ * refused ("Too many open WebSocket connections for this domain") while each
+ * app sat at a third of that. Each app's own address has a count of its own,
+ * so sockets go straight to them. Plain HTTP stays on the shared domain, where
+ * nothing is held open.
+ *
+ * The addresses are not written here. The API knows its machines and says
+ * which they are (GET /socket-hosts), so adding one takes no change to the
+ * site: the build carries the list of that moment, for a first visit to have
+ * one at once, and every browser keeps the newest it was told.
  *
  * Any machine serves any room, so which one a socket lands on never matters.
  * The next one is never the one just used: if that machine is restarting, the
  * retry already goes elsewhere.
  */
-const SHARED_HOST = "apigolive.nemtudo.me";
-const APP_HOSTS = [
-  "golive-backend2.squareweb.app",
-  "aid905720d104ceb3c6bdd3ac6.squareweb.app",
-  "ai5ec2054f326da7cc9b404893.squareweb.app",
-];
+
+/** "shared host=address,address", put there by .github/scripts/deploy-site.mjs. */
+const BUILT_IN = process.env.NEXT_PUBLIC_SOCKET_HOSTS ?? "";
+const STORAGE_KEY = "sharescreen:socketHosts";
+const REFRESH_MS = 5 * 60_000;
+// After a failure the list may be the reason, so it is asked for sooner.
+const REFRESH_FAILING_MS = 30_000;
+const FETCH_TIMEOUT_MS = 8_000;
 // A network that blocks the apps' addresses still gets in through the domain
 // the site has always used, from this many failures in a row on.
 const SHARED_AFTER_FAILURES = 3;
 
+interface Known {
+  /** The shared host this list belongs to. */
+  shared: string;
+  hosts: string[];
+}
+
+let known: Known | null | undefined;
+let askedAt = 0;
 let lastHost: string | null = null;
+
+const isHost = (value: unknown): value is string =>
+  typeof value === "string" && /^(?=.{4,253}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(value);
+
+/** What an API answered, or null when it is not a list to go by. */
+export function readHosts(value: unknown): string[] | null {
+  const hosts = (value as { hosts?: unknown } | null)?.hosts;
+  if (!Array.isArray(hosts)) return null;
+  const good = [...new Set(hosts.filter(isHost))];
+  return good.length > 0 ? good : null;
+}
+
+export function parseBuiltIn(text: string): Known | null {
+  const [shared, list = ""] = text.split("=");
+  const hosts = readHosts({ hosts: list.split(",") });
+  return shared && hosts ? { shared, hosts } : null;
+}
+
+function load(): Known | null {
+  if (known !== undefined) return known;
+  known = parseBuiltIn(BUILT_IN);
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Known | null;
+    const hosts = readHosts(saved);
+    if (saved?.shared && hosts) known = { shared: saved.shared, hosts };
+  } catch {
+    // No storage, or something else in it: the build's list serves.
+  }
+  return known;
+}
+
+/** Takes a list for `shared`, for this page and the next ones. */
+export function learnHosts(shared: string, hosts: string[]): void {
+  known = { shared, hosts };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(known));
+  } catch {
+    // Only this page will know.
+  }
+}
+
+/** Asks for the list in the background, for the next connection. Never throws. */
+async function refresh(shared: string): Promise<void> {
+  askedAt = Date.now();
+  try {
+    const res = await fetch(`https://${shared}/socket-hosts`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    // An API that cannot tell answers with none, and what is known stays.
+    const hosts = res.ok ? readHosts(await res.json()) : null;
+    if (hosts) learnHosts(shared, hosts);
+  } catch {
+    // The list known so far goes on being used.
+  }
+}
 
 /**
  * `configured` (the shared address) with its host swapped for one of the
- * apps'. Returned untouched when it is not the production domain, so local
+ * apps'. Returned untouched when nothing is known of apps behind it, so local
  * and test setups keep their single server.
  *
  * @param failures attempts in a row that did not open, 0 for a first try
@@ -38,13 +106,20 @@ export function pickSocketUrl(configured: string, failures = 0, random: () => nu
   } catch {
     return configured;
   }
-  if (url.host !== SHARED_HOST) return configured;
+  // Without TLS it is a development server, which is the only machine there is.
+  if (url.protocol !== "wss:") return configured;
+  if (typeof window !== "undefined" && Date.now() - askedAt > (failures > 0 ? REFRESH_FAILING_MS : REFRESH_MS)) {
+    void refresh(url.host);
+  }
+  const list = load();
+  if (!list || list.shared !== url.host) return configured;
   // Half the tries from there on, so a full shared domain cannot trap somebody
   // whose apps' addresses work again. Drawn rather than alternated: callers cap
   // their count, and a capped count would always give the same answer.
   if (failures >= SHARED_AFTER_FAILURES && random() < 0.5) return configured;
-  const others = APP_HOSTS.filter((host) => host !== lastHost);
-  lastHost = others[Math.min(others.length - 1, Math.floor(random() * others.length))];
+  const others = list.hosts.filter((host) => host !== lastHost);
+  const from = others.length > 0 ? others : list.hosts;
+  lastHost = from[Math.min(from.length - 1, Math.floor(random() * from.length))];
   url.host = lastHost;
   return url.toString();
 }

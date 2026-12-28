@@ -31,7 +31,7 @@ const PUBLIC_TIMEOUT_MS = Number(process.env.PUBLIC_TIMEOUT_MS || 60_000);
 // Of the running app, not of the build (or set by this script).
 const NOT_FOR_BUILD = new Set([
   "PORT", "HOST", "NODE_ENV", "NODE_OPTIONS", "PATH", "HOME", "CIRCLE_NODE_TOTAL",
-  "NEXT_DIST_DIR", "NEXT_PUBLIC_BUILD_COMMIT", "NEXT_PUBLIC_BUILD_NUMBER",
+  "NEXT_DIST_DIR", "NEXT_PUBLIC_BUILD_COMMIT", "NEXT_PUBLIC_BUILD_NUMBER", "NEXT_PUBLIC_SOCKET_HOSTS",
 ]);
 // Without these the build passes and the site comes up broken.
 const REQUIRED = ["NEXT_PUBLIC_SIGNALING_URL", "UMAMI_URL"];
@@ -41,12 +41,12 @@ const log = (...a) => console.log(...a);
 const warn = (m) => console.log(`::warning::${m}`);
 class Fail extends Error {}
 
-async function square(method, route, body, { tries = 3, timeout = 60_000 } = {}) {
+async function square(method, route, body, { tries = 3, timeout = 60_000, app = process.env.APP_ID } = {}) {
   for (let attempt = 1; ; attempt++) {
     let status = 0, json = null;
     try {
       const isForm = body instanceof FormData;
-      const res = await fetch(`${API}/apps/${process.env.APP_ID}${route}`, {
+      const res = await fetch(`${API}/apps${app ? `/${app}` : ""}${route}`, {
         method,
         headers: { Authorization: TOKEN, ...(body && !isForm ? { "Content-Type": "application/json" } : {}) },
         body: isForm ? body : body && JSON.stringify(body),
@@ -114,10 +114,43 @@ async function build() {
     NEXT_DIST_DIR: DIST,
     NEXT_PUBLIC_BUILD_COMMIT: COMMIT,
     NEXT_PUBLIC_BUILD_NUMBER: buildNumber(),
+    NEXT_PUBLIC_SOCKET_HOSTS: await socketHosts(one.NEXT_PUBLIC_SIGNALING_URL),
   });
   log(`Montando com ${names.size} variáveis lidas da Square.`);
   const run = spawnSync(process.execPath, ["node_modules/next/dist/bin/next", "build"], { stdio: "inherit", env });
   if (run.status !== 0) throw new Fail("O build falhou. Nenhuma app foi tocada.");
+}
+
+/**
+ * The addresses of the API's machines, for lib/signalingHosts.ts. Asked of the
+ * API, which knows who is up; and of Square when it does not say. With no list
+ * every socket would go to the shared domain, which refuses them past 10
+ * thousand, so a build without one is not worth sending.
+ */
+async function socketHosts(signalingUrl) {
+  const shared = new URL(signalingUrl).host;
+  let hosts = [];
+  for (let attempt = 1; attempt <= 3 && !hosts.length; attempt++) {
+    if (attempt > 1) await sleep(3_000);
+    try {
+      const res = await fetch(`${process.env.API_ORIGIN || `https://${shared}`}/socket-hosts`, { signal: AbortSignal.timeout(10_000) });
+      if (res.ok) hosts = (await res.json()).hosts ?? [];
+    } catch { /* asked again, then of Square */ }
+  }
+  if (!hosts.length) {
+    try {
+      const { balancers } = await square("GET", "/load-balancers", undefined, { app: null });
+      const domains = await square("GET", "/domains", undefined, { app: null });
+      const ids = new Set(balancers.find((b) => b.hostname === shared)?.apps.map((a) => a.id));
+      hosts = domains.filter((d) => d.type === "subdomain" && ids.has(d.app_id)).map((d) => d.hostname);
+      warn("A API não disse os endereços das máquinas dela; usei os que a Square tem no domínio.");
+    } catch (err) {
+      warn(err.message);
+    }
+  }
+  if (!hosts.length) throw new Fail(`Nem a API nem a Square disseram quais apps estão em ${shared}. Nenhuma app foi tocada.`);
+  log(`Máquinas da API: ${hosts.join(", ")}`);
+  return `${shared}=${hosts.join(",")}`;
 }
 
 const buildNumber = () => execFileSync("git", ["rev-list", "--count", "HEAD"]).toString().trim();
@@ -249,7 +282,7 @@ async function checkStartCommand() {
       content = Buffer.from(r.data, "base64").toString("utf8");
     } catch { continue; }
     const start = /^\s*START\s*=(.*)$/m.exec(content)?.[1] ?? "";
-    if (/next\s+build/.test(start)) throw new Fail("O comando de início da app roda `next build` direto. Troque para `npm run start` no painel.");
+    if (/next\s+build/.test(start)) throw new Fail("O comando de início da app roda `next build` direto. Troque para `npm install && npm run start` no painel.");
     return;
   }
   warn("Não consegui ler o comando de início da app.");
