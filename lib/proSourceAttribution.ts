@@ -62,6 +62,7 @@ export const PRO_SOURCES = [
   // Links to the page.
   "home_seo", // home page text
   "workshop", // workshop page
+  "sale_bar", // the sale's bar at the top of the site (components/SaleTopBar)
   "gift_notice", // "you got a plan" notification
   "gift_dialog", // gift dialog's link to the full page
   "unlock_guide", // "ainda dá para ir além" in the plan unlock guide

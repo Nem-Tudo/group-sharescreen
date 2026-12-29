@@ -15,6 +15,7 @@ import { InstallAppButton } from "@/components/InstallAppButton";
 import { EventPromoWidget } from "@/components/EventPromoWidget";
 import { AnniversaryPopup } from "@/components/AnniversaryPopup";
 import { AnniversaryBanner } from "@/components/AnniversaryBanner";
+import { SaleTopBar } from "@/components/SaleTopBar";
 import { RegionalPopup } from "@/components/RegionalPopup";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { AuthProvider } from "@/lib/AuthContext";
@@ -428,6 +429,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 {/* "3 meses" bar for whoever has not seen the page yet —
                     experiment, see components/AnniversaryBanner. */}
                 <AnniversaryBanner />
+                {/* The sale on the plans, animated, while one runs — experiment,
+                    see components/SaleTopBar. */}
+                <SaleTopBar />
                 {/* Desktop app below the admin's minimum version: send it to
                     /download — see components/DesktopVersionGate. */}
                 <DesktopVersionGate />

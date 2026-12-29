@@ -7174,6 +7174,8 @@
   "videoTile.stallReportSent": "Thanks! We saved the last minute of this stream to look into it.",
   "videoTile.stallReportTooSoon": "Already received, thanks.",
   "videoTile.stallReportFailed": "Could not send right now.",
+  "saleBar.text": "{percent}% off Pro, Pro Max and Pro Ultra.",
+  "saleBar.cta": "See the offer",
   "proSale.label": "{name}: {percent}% off Go Live Pro",
   "proSale.name.blackFriday": "Black Friday",
   "proSale.name.yearEnd": "Year-end sale",
