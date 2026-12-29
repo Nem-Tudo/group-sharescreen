@@ -156,6 +156,8 @@ export async function removePushDevice(id: string): Promise<boolean> {
 // ─── Preferences ──────────────────────────────────────────────────────────
 
 export async function fetchNotifyPrefs(): Promise<NotifyPrefs | null> {
+  // They belong to an account: without one the API can only refuse.
+  if (!getAccountToken()) return null;
   try {
     const res = await fetch(`${getSignalingHttpBase()}/push/prefs`, { headers: authHeaders() });
     if (!res.ok) return null;
