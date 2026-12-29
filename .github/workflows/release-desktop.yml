@@ -266,4 +266,30 @@ jobs:
               "-c.win.publisherName=$AZURE_SIGN_PUBLISHER"
             )
           fi
-          npx electron-builder ${{ matrix.args }} "${signing[@]}" -c.publish.releaseType=release --publish always
+          npx electron-builder ${{ matrix.args }} "${signing[@]}" --publish never
+
+      # electron-builder does not find a release that is already public and tries
+      # to create it again, so the files are sent from here. latest-mac.yml goes
+      # last: it is what tells the installed apps there is a new version.
+      - name: Check the signature and upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd electron/release
+          ls -la
+          test -f latest-mac.yml
+          app="mac-universal/Go Live.app"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute -vv "$app"
+          lipo -archs "$app/Contents/MacOS/Go Live"
+          for f in "Go Live-1.1.19"*; do mv "$f" "${f/Go Live/Go-Live}"; done
+          cat latest-mac.yml
+          for f in $(sed -n 's/.*url: //p' latest-mac.yml); do
+            want="$(grep -A1 "url: $f" latest-mac.yml | sed -n 's/.*sha512: //p')"
+            test "$(openssl dgst -sha512 -binary "$f" | base64 | tr -d '\n')" = "$want"
+          done
+          gh release upload v1.1.19 Go-Live-1.1.19* --clobber
+          gh release upload v1.1.19 latest-mac.yml --clobber
