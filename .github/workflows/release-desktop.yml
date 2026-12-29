@@ -39,10 +39,6 @@ jobs:
         include:
           - os: macos-latest
             args: --mac
-          - os: windows-latest
-            args: --win
-          - os: ubuntu-latest
-            args: --linux
 
     runs-on: ${{ matrix.os }}
 
@@ -137,6 +133,8 @@ jobs:
           # Provided automatically by Actions — no secret to configure for
           # publishing to this repo's own releases.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The release is already public, with the 1.1.18 Mac files standing in.
+          EP_GH_IGNORE_TIME: "true"
           # Read under neutral names and only promoted to the ones
           # electron-builder looks at when they actually hold something —
           # see the conditional below for why that matters.
@@ -268,4 +266,4 @@ jobs:
               "-c.win.publisherName=$AZURE_SIGN_PUBLISHER"
             )
           fi
-          npx electron-builder ${{ matrix.args }} "${signing[@]}" --publish always
+          npx electron-builder ${{ matrix.args }} "${signing[@]}" -c.publish.releaseType=release --publish always
