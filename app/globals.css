@@ -397,6 +397,51 @@ html[data-room-theme="gradient"] [data-room-page] {
   background-color: transparent;
 }
 
+/* The group shell while a finger drags it aside to uncover the group's rooms
+   (see lib/useSwipeBack). Under a wallpaper or a gradient the page is
+   see-through (above), and the rooms underneath would show through the
+   conversation — so for as long as it moves, it carries a copy of the
+   background with it. The transform makes it a stacking context, which is what
+   keeps the z-index: -1 layers inside it. */
+[data-swipe-panel] {
+  position: relative;
+  overflow: hidden;
+  will-change: transform;
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.35);
+}
+
+html[data-room-theme="image"] [data-room-page][data-swipe-panel],
+html[data-room-theme="gradient"] [data-room-page][data-swipe-panel] {
+  background-color: var(--room-page-solid, #101014);
+}
+
+html[data-room-theme="image"] [data-swipe-panel]::before,
+html[data-room-theme="image"] [data-swipe-panel]::after,
+html[data-room-theme="gradient"] [data-swipe-panel]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+html[data-room-theme="gradient"] [data-swipe-panel]::before {
+  background-image: var(--room-gradient);
+}
+
+html[data-room-theme="image"] [data-swipe-panel]::before {
+  background-image: var(--room-background-image);
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--room-background-blur, 0px));
+  transform: scale(1.08);
+}
+
+html[data-room-theme="image"] [data-swipe-panel]::after {
+  background: var(--room-page-solid, #101014);
+  opacity: var(--room-background-dim, 0);
+}
+
 /* ─── Themes, and the things that float above a room ──────────────────────
    A room theme's surfaces may be translucent on purpose: the author sets an
    opacity per colour so their wallpaper reads through the chat and the

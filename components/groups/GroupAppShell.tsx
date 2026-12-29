@@ -19,7 +19,7 @@ import { RoomAccountCard } from "@/components/RoomAccountCard";
 import { Tooltip } from "@/components/Tooltip";
 import { UpdateAppButton } from "@/components/UpdateAppButton";
 import { GroupNavContext } from "@/components/groups/groupNav";
-import { GroupMobileBar } from "@/components/groups/GroupMobile";
+import { GroupMobileBar, GroupMobilePeek } from "@/components/groups/GroupMobile";
 import { MobileSheet } from "@/components/MobileSheet";
 import { GroupMembersPanel } from "@/components/groups/GroupMembersPanel";
 import { GroupPartnerSlot } from "@/components/groups/GroupPartnerSlot";
@@ -41,7 +41,8 @@ import {
 } from "@/components/groups/GroupSidebar";
 import { useAccountToken } from "@/lib/accountApi";
 import { setCallChrome, useCallSession } from "@/lib/callSession";
-import { trackFeatureEvent } from "@/lib/features";
+import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { useSwipeBack } from "@/lib/useSwipeBack";
 import { useSwipeToOpen } from "@/lib/useSwipeToOpen";
 import { useAccountCardOnScreen } from "@/lib/settingsHub";
 import { useGuestToken } from "@/lib/guestToken";
@@ -75,7 +76,12 @@ import { LG_BREAKPOINT_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useHeaderFit } from "@/lib/headerFit";
 import { useRoomTheme } from "@/lib/useRoomTheme";
 import { useT } from "@/lib/useI18n";
-import { SWIPE_ROOMS_EVENTS, SWIPE_ROOMS_FEATURE } from "@/components/groups/GroupMobile";
+import {
+  SWIPE_FOLLOW_EVENTS,
+  SWIPE_FOLLOW_FEATURE,
+  SWIPE_ROOMS_EVENTS,
+  SWIPE_ROOMS_FEATURE,
+} from "@/components/groups/GroupMobile";
 import { haptic } from "@/lib/nativeApp";
 
 // The rooms column's gap-3, between the rooms and the ad under them.
@@ -253,11 +259,35 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
   const [middleColumn, setMiddleColumn] = useState<HTMLDivElement | null>(null);
   const swipeAvailable =
     !isWide && Boolean(groupId && roomId) && !(session && session.groupId === groupId && session.channelId === roomId);
-  useSwipeToOpen(middleColumn, swipeAvailable && !navOpen && !membersOpen, () => {
+  const swipeReady = swipeAvailable && !navOpen && !membersOpen;
+  const goToRooms = () => {
     if (!groupId) return;
     haptic("tap");
     trackFeatureEvent(SWIPE_ROOMS_EVENTS.swipe, { feature: SWIPE_ROOMS_FEATURE });
+    trackFeatureEvent(SWIPE_FOLLOW_EVENTS.open, { feature: SWIPE_FOLLOW_FEATURE });
     navigation.push(groupPath(groupId));
+  };
+  // In the experiment SWIPE_FOLLOW_FEATURE the whole of this shell — the bar
+  // and the room — follows the finger, over the group's page (GroupMobilePeek).
+  const swipeFollows = useFeature(SWIPE_FOLLOW_FEATURE, { track: swipeAvailable }).enabled;
+  const [shell, setShell] = useState<HTMLDivElement | null>(null);
+  const [peek, setPeek] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+    music: number;
+  } | null>(null);
+  useSwipeToOpen(middleColumn, swipeReady && !swipeFollows, goToRooms);
+  useSwipeBack(middleColumn, shell, swipeReady && swipeFollows && detail !== null, {
+    onStart: () => {
+      if (!shell) return;
+      const { top, left, width, height } = shell.getBoundingClientRect();
+      setPeek({ top, left, width, height, music: musicSlot?.offsetHeight ?? 0 });
+    },
+    onOpen: goToRooms,
+    onCancel: () => trackFeatureEvent(SWIPE_FOLLOW_EVENTS.cancel, { feature: SWIPE_FOLLOW_FEATURE }),
+    onSettled: () => setPeek(null),
   });
   // Only while the frame is drawn: on an unframed room's page the room has its
   // own header, and lending it this bar's (empty) slots would hide that one.
@@ -450,14 +480,25 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
   // anywhere else the bar is what it always was.
   const headerFit = useHeaderFit(headerRow, [headerCenter, headerRight], Boolean(call) && isWide);
 
+  // Below lg the call gets a strip of its own under the bar.
+  const callStrip =
+    framed && call && !callOnScreen ? (
+      <div className="shrink-0 border-b border-black/10 bg-white px-3 py-1.5 lg:hidden dark:border-white/10 dark:bg-zinc-950">
+        <VoiceControls className="w-full" />
+      </div>
+    ) : null;
+
   return (
     <GroupNavContext.Provider value={{ openNav: () => setNavOpen(true), openMembers: () => setMembersOpen(true) }}>
+      {/* Before the shell, so the shell is drawn over it. */}
+      {peek && detail && <GroupMobilePeek detail={detail} rect={peek} strip={callStrip} />}
       {/* data-room-page: a group's voice room wears its theme inside this
           shell, and this is the element painting the page behind it.
           Unframed (a room's page outside the experiment) it is a bare box:
           no marks, no colour of its own — the room inside is the page, and
           paints it, wallpapers included. */}
       <div
+        ref={setShell}
         data-group-shell={framed ? "" : undefined}
         data-room-page={framed ? "" : undefined}
         data-rr-tint={roomTint ? "" : undefined}
@@ -612,12 +653,7 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
             framed or not (see WatchRoom's groupMusicSlot). */}
         {framed && <div ref={setMusicSlot} className="flex shrink-0 flex-col" />}
 
-        {/* Below lg the call gets a strip of its own under the bar. */}
-        {framed && call && !callOnScreen && (
-          <div className="shrink-0 border-b border-black/10 bg-white px-3 py-1.5 lg:hidden dark:border-white/10 dark:bg-zinc-950">
-            <VoiceControls className="w-full" />
-          </div>
-        )}
+        {callStrip}
 
         <div className={plainPage ? "contents" : `flex min-h-0 flex-1 ${framed ? "lg:gap-3 lg:p-3" : ""}`}>
           {/* Every group, down the left edge — from lg up; below that the

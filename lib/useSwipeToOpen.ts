@@ -27,7 +27,7 @@ const FLICK_DISTANCE = 35;
 /** ...when it moves at least this fast (px/ms). */
 const FLICK_SPEED = 0.45;
 
-function startsOnSomethingElse(target: EventTarget | null, root: HTMLElement): boolean {
+export function startsOnSomethingElse(target: EventTarget | null, root: HTMLElement): boolean {
   let el = target instanceof Element ? target : null;
   while (el && el !== root) {
     if (el instanceof HTMLElement) {

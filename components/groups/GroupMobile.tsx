@@ -47,6 +47,19 @@ import { trackFeatureEvent } from "@/lib/features";
 export const SWIPE_ROOMS_FEATURE = "group-swipe-rooms";
 export const SWIPE_ROOMS_EVENTS = { swipe: "rooms_open.swipe", button: "rooms_open.button" } as const;
 
+/**
+ * The experiment: that same drag with the room following the finger and the
+ * rooms showing underneath (see lib/useSwipeBack), instead of nothing moving
+ * until the finger lifts. Trips by either gesture and by the arrow count on
+ * both sides; `cancel` (let go halfway) only exists where the room follows.
+ */
+export const SWIPE_FOLLOW_FEATURE = "group-swipe-follow";
+export const SWIPE_FOLLOW_EVENTS = {
+  open: "swipe_follow_open",
+  cancel: "swipe_follow_cancel",
+  button: "swipe_follow_button",
+} as const;
+
 // The groups on a phone, laid out the way a chat app is: a screen per level.
 //
 //   /groups            your groups (GroupsHome), with the bottom tabs
@@ -97,7 +110,10 @@ export function GroupMobileBar({
     haptic("tap");
     if (kind === "room" && groupId) {
       // A voice room has no swipe (see GroupAppShell), so it is no comparison.
-      if (!voiceVisible) trackFeatureEvent(SWIPE_ROOMS_EVENTS.button, { feature: SWIPE_ROOMS_FEATURE });
+      if (!voiceVisible) {
+        trackFeatureEvent(SWIPE_ROOMS_EVENTS.button, { feature: SWIPE_ROOMS_FEATURE });
+        trackFeatureEvent(SWIPE_FOLLOW_EVENTS.button, { feature: SWIPE_FOLLOW_FEATURE });
+      }
       navigation.push(groupPath(groupId));
     }
     else navigation.push("/groups");
@@ -212,6 +228,54 @@ export function GroupMobileBar({
             would be a guessing game. */}
         {!voiceVisible && !(kind === "room" && channel?.kind === "text") && <GroupHeaderMenu />}
       </div>
+    </div>
+  );
+}
+
+const noSlot = () => {};
+
+/**
+ * The group's own page, drawn under a room being dragged away (see
+ * lib/useSwipeBack): the same bar and the same rooms the drag lands on, in the
+ * place the shell occupies, so the page that takes over is already there.
+ * Only to be looked at — it is inert, and gone once the drag is over.
+ */
+export function GroupMobilePeek({
+  detail,
+  rect,
+  strip,
+}: {
+  detail: GroupDetail;
+  /** Where the shell is on screen, and how tall the music bars in it are. */
+  rect: { top: number; left: number; width: number; height: number; music: number };
+  /** The call's strip under the bar, when there is one. */
+  strip: React.ReactNode;
+}) {
+  return (
+    <div
+      aria-hidden
+      inert
+      data-room-page=""
+      style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+      className="fixed flex flex-col overflow-hidden bg-zinc-50 select-none dark:bg-black"
+    >
+      <div className="shrink-0 border-b border-black/10 bg-white px-2 dark:border-white/10 dark:bg-zinc-950">
+        <GroupMobileBar
+          route={{ kind: "group", groupId: detail.group.id }}
+          detail={detail}
+          channel={null}
+          setRightSlot={noSlot}
+          setEndSlot={noSlot}
+          setCenterSlot={noSlot}
+          onOpenMembers={noSlot}
+          voiceVisible={false}
+        />
+      </div>
+      {rect.music > 0 && <div className="shrink-0" style={{ height: rect.music }} />}
+      {strip}
+      <GroupMobileHome detail={detail} onOpenMembers={noSlot} />
+      {/* Cleared by lib/useSwipeBack as the drag goes on. */}
+      <div data-swipe-shade="" className="pointer-events-none absolute inset-0 bg-[#000] opacity-35" />
     </div>
   );
 }
