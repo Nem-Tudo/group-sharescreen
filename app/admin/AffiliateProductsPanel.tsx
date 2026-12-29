@@ -28,6 +28,7 @@ import { useT } from "@/lib/useI18n";
 import { PartnerMediaDrop } from "./PartnerMediaDrop";
 import { AffiliateInterestChips, interestLabel } from "./AffiliateInterestChips";
 import { AffiliateShopeePanel } from "./AffiliateShopeePanel";
+import { AffiliateBulkImport } from "./AffiliateBulkImport";
 import { AFFILIATE_PERSONALIZED_FEATURE } from "@/lib/affiliateInterests";
 
 const STATS_POLL_INTERVAL_MS = 3000;
@@ -437,6 +438,8 @@ export function AffiliateProductsPanel({ context = "ads" }: { context?: "ads" | 
       )}
 
       <AffiliateShopeePanel shopee={shopee} configured={shopeeConfigured} onList={applyList} />
+
+      <AffiliateBulkImport products={products ?? []} placement={isStore ? "store" : "both"} onList={applyList} />
 
       {!isStore && (
       <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/40">
