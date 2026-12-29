@@ -40,6 +40,14 @@ const CHANCE_AFTER_FAILURES = 2;
 // the site has always used, from this many failures in a row on.
 const SHARED_AFTER_FAILURES = 3;
 
+// Opening the site waits this long for the answer, no more.
+const ANSWER_WAIT_MS = 500;
+// How long a socket may take to open before a second machine is tried beside
+// it. Longer when the API just said the first is up: then it is likely slow
+// for everybody, and a second connection from each would only make it worse.
+const PATIENCE_MS = 2_000;
+const PATIENCE_IF_UP_MS = 4_000;
+
 interface Known {
   /** The shared host this list belongs to. */
   shared: string;
@@ -49,6 +57,7 @@ interface Known {
 let known: Known | null | undefined;
 let room: { at: number; by: Map<string, number> } | null = null;
 let askedAt = 0;
+let asking: Promise<void> | null = null;
 let lastHost: string | null = null;
 
 const isHost = (value: unknown): value is string =>
@@ -85,24 +94,38 @@ function load(): Known | null {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Known | null;
     const hosts = readHosts(saved);
     if (saved?.shared && hosts) known = { shared: saved.shared, hosts };
+    // What another page was told a moment ago serves this one.
+    const { at, room: by } = (saved ?? {}) as { at?: unknown; room?: unknown };
+    const free = readRoom({ room: by });
+    if (hosts && free && !room && typeof at === "number" && at <= Date.now()) room = { at, by: free };
   } catch {
     // No storage, or something else in it: the build's list serves.
   }
   return known;
 }
 
-/** Takes a list for `shared`, for this page and the next ones. */
-export function learnHosts(shared: string, hosts: string[]): void {
+/** Takes a list for `shared`, and the room in each when it came along, for this page and the next ones. */
+export function learnHosts(shared: string, hosts: string[], by?: Map<string, number> | null): void {
   known = { shared, hosts };
+  if (by !== undefined) room = by && { at: Date.now(), by };
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(known));
+    const free = room && { at: room.at, room: Object.fromEntries(room.by) };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...known, ...free }));
   } catch {
     // Only this page will know.
   }
 }
 
 /** Asks for the list in the background, for the next connection. Never throws. */
-async function refresh(shared: string): Promise<void> {
+function refresh(shared: string): Promise<void> {
+  const mine = ask(shared).finally(() => {
+    if (asking === mine) asking = null;
+  });
+  asking = mine;
+  return mine;
+}
+
+async function ask(shared: string): Promise<void> {
   askedAt = Date.now();
   try {
     const res = await fetch(`https://${shared}/socket-hosts`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
@@ -110,9 +133,7 @@ async function refresh(shared: string): Promise<void> {
     const answer: unknown = res.ok ? await res.json() : null;
     const hosts = readHosts(answer);
     if (!hosts) return;
-    learnHosts(shared, hosts);
-    const by = readRoom(answer);
-    room = by && { at: Date.now(), by };
+    learnHosts(shared, hosts, readRoom(answer));
   } catch {
     // The list known so far goes on being used.
   }
@@ -133,9 +154,47 @@ export function socketDropped(configured: string): void {
   }
 }
 
+const roomIsFresh = () => room !== null && Date.now() - room.at < ROOM_FRESH_MS;
+
+/**
+ * What to wait for before choosing where to open the first socket, or null
+ * when there is nothing to wait for. Settles as soon as the API says where
+ * there is room, which leaves out a machine that is restarting, and in
+ * ANSWER_WAIT_MS at most.
+ */
+export function roomToCome(configured: string): Promise<void> | null {
+  if (typeof window === "undefined" || !configured.startsWith("wss:")) return null;
+  const list = load();
+  if (roomIsFresh() || !list || list.hosts.length < 2) return null;
+  let host: string;
+  try {
+    host = new URL(configured).host;
+  } catch {
+    return null;
+  }
+  if (list.shared !== host) return null;
+  // One that was asked and could not tell is not asked again right away.
+  if (!asking && Date.now() - askedAt < ASK_AGAIN_MS) return null;
+  const answer = asking ?? refresh(host);
+  return Promise.race([answer, new Promise<void>((resolve) => setTimeout(resolve, ANSWER_WAIT_MS))]);
+}
+
+/** How long to give the socket just drawn before trying a second one. Spread out, for tabs not to do it together. */
+export function patienceMs(random: () => number = Math.random): number {
+  const up = lastHost !== null && roomIsFresh() && (room?.by.get(lastHost) ?? 0) > 0;
+  return (up ? PATIENCE_IF_UP_MS : PATIENCE_MS) * (1 + random() / 2);
+}
+
+/** Another machine to try beside the one just drawn, or null when there is none. */
+export function pickRivalUrl(configured: string): string | null {
+  if (!configured.startsWith("wss:") || !hasOtherHost(lastHost)) return null;
+  const url = pickSocketUrl(configured);
+  return url === configured ? null : url;
+}
+
 /** One of `hosts`, the ones with more room likelier. */
 function draw(hosts: string[], failures: number, random: () => number): string {
-  const fresh = room && failures < CHANCE_AFTER_FAILURES && Date.now() - room.at < ROOM_FRESH_MS ? room.by : null;
+  const fresh = room && failures < CHANCE_AFTER_FAILURES && roomIsFresh() ? room.by : null;
   // Squared, so a nearly full one gets next to nobody while there is an empty
   // one, and ones about as full as each other still share.
   const weights = hosts.map((host) => (fresh?.get(host) ?? 0) ** 2);

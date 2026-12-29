@@ -31,7 +31,15 @@ import { isUserMentionedInMessage, containsBroadcastMention } from "./chatMentio
 import { showNotification } from "./notifications";
 import { isObsClient } from "./browserEnv";
 import { getSignalingWsUrl } from "./roomsApi";
-import { connectedTo, pickSocketUrl, socketDropped, socketUrlAt } from "./signalingHosts";
+import {
+  connectedTo,
+  patienceMs,
+  pickRivalUrl,
+  pickSocketUrl,
+  roomToCome,
+  socketDropped,
+  socketUrlAt,
+} from "./signalingHosts";
 import { withLocaleParam } from "./apiLocale";
 import { getGroupVoiceSession, setGroupVoiceSession } from "./groupVoiceSession";
 import { groupVoiceHandle } from "./groupLinks";
@@ -1355,6 +1363,15 @@ function msSinceFocus(): number {
 
 class SignalingClient {
   private ws: WebSocket | null = null;
+  // A second connection, to another machine, while `ws` takes too long to
+  // open. The first of the two to open stays as `ws` and the other is closed
+  // without a word said on it, so the server only ever meets one of them.
+  private rival: WebSocket | null = null;
+  // One per connection made: an API that is slow as a whole must not get twice
+  // the connections on every retry.
+  private rivalTried = false;
+  // Waiting to hear where there is room (see roomToCome).
+  private choosing: Promise<void> | null = null;
   // How far this browser's clock is behind the server's, in ms (see
   // serverNow). Zero until the first sample lands, which is the honest
   // starting point: no measurement yet means no correction.
@@ -1534,6 +1551,9 @@ class SignalingClient {
   state: SignalingState = initialState;
 
   constructor() {
+    // Asked as early as there is code to ask with, so that the answer is in by
+    // the time the first socket is opened.
+    void roomToCome(getSignalingWsUrl());
     // The server holds a dropped connection's place in the room for a few
     // seconds in case it comes back (see the API's departureHold.ts), so a page
     // that is really going says so, and the room hears about it right away.
@@ -1745,14 +1765,47 @@ class SignalingClient {
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
+    if (this.choosing) return;
     this.setState({ status: "connecting" });
+    const room = this.nextHost || this.reconnectAttempts > 0 ? null : roomToCome(getSignalingWsUrl());
+    if (!room) return this.openSocket();
+    this.choosing = room;
+    void room.then(() => {
+      if (this.choosing !== room) return;
+      this.choosing = null;
+      this.openSocket();
+    });
+  }
+
+  private openSocket() {
     // `lang` so the server's refusals ("Invalid room.") arrive in the site's
     // language — see lib/apiLocale.ts.
     const configured = getSignalingWsUrl();
     const chosen = this.nextHost && socketUrlAt(configured, this.nextHost);
     this.nextHost = null;
-    const ws = new WebSocket(withLocaleParam(chosen || pickSocketUrl(configured, this.reconnectAttempts)));
+    const ws = this.dial(chosen || pickSocketUrl(configured, this.reconnectAttempts));
     this.ws = ws;
+    if (this.rivalTried) return;
+    setTimeout(() => {
+      if (this.ws !== ws || ws.readyState !== WebSocket.CONNECTING || this.rival) return;
+      const other = pickRivalUrl(configured);
+      if (!other) return;
+      this.rivalTried = true;
+      this.rival = this.dial(other);
+    }, patienceMs());
+  }
+
+  // Lets go of the connection there is, and of any on the way.
+  private dropSocket() {
+    const sockets = [this.ws, this.rival];
+    this.ws = null;
+    this.rival = null;
+    this.choosing = null;
+    for (const ws of sockets) ws?.close();
+  }
+
+  private dial(url: string): WebSocket {
+    const ws = new WebSocket(withLocaleParam(url));
     // A machine that is restarting may leave the attempt hanging instead of
     // refusing it, and the others are up: give up on it and try the next.
     const connectTimer = setTimeout(() => {
@@ -1761,12 +1814,17 @@ class SignalingClient {
 
     ws.onopen = () => {
       clearTimeout(connectTimer);
+      const loser = ws === this.rival ? this.ws : ws === this.ws ? this.rival : null;
+      if (ws === this.rival) this.ws = ws;
+      if (this.ws === ws) this.rival = null;
+      loser?.close();
       // A socket this client has already replaced must not report anything
       // about the current one. Without the guard a stale close in particular
       // could wipe `desiredName` (see the banned branch below) and silently
       // disable reconnection for a connection that is perfectly healthy.
       if (this.ws !== ws) return;
       this.reconnectAttempts = 0;
+      this.rivalTried = false;
       this.setState({ status: "open" });
       this.startClockSync();
       // The presence subscription belongs to the connection, so a reconnect
@@ -1792,7 +1850,14 @@ class SignalingClient {
 
     ws.onclose = (event) => {
       clearTimeout(connectTimer);
+      if (ws === this.rival) this.rival = null;
       if (this.ws !== ws) return;
+      if (this.rival) {
+        // The other one may still open.
+        this.ws = this.rival;
+        this.rival = null;
+        return;
+      }
       this.clearRegisterAck();
       this.lastCloseCode = event.code;
       // Deliberately keep the last-known room/peers instead of blanking
@@ -1830,6 +1895,7 @@ class SignalingClient {
     ws.onerror = () => {
       ws.close();
     };
+    return ws;
   }
 
   private scheduleReconnect() {
@@ -3486,9 +3552,7 @@ class SignalingClient {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    const ws = this.ws;
-    this.ws = null;
-    if (ws) ws.close();
+    this.dropSocket();
     this.clearRegisterAck();
     this.setState({ status: "closed" });
   }
@@ -3508,8 +3572,7 @@ class SignalingClient {
     if (!ws || ws.readyState !== WebSocket.OPEN || (!this.desiredName && !this.wantsConnection)) return false;
     // Said again because a phone camera's socket draws from the same list.
     connectedTo(this.state.node?.address ?? null);
-    this.ws = null;
-    ws.close();
+    this.dropSocket();
     this.clearRegisterAck();
     this.setState({ status: "closed" });
     this.scheduleReconnect();
@@ -3578,8 +3641,7 @@ class SignalingClient {
     if (this.state.room) this.rawSend({ type: "leave" });
     this.refusedJoin = null;
     this.clearedRefusal = null;
-    this.ws?.close();
-    this.ws = null;
+    this.dropSocket();
     this.setState({ ...initialState });
   }
 

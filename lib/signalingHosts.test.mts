@@ -5,9 +5,12 @@ import {
   hasOtherHost,
   learnHosts,
   parseBuiltIn,
+  patienceMs,
+  pickRivalUrl,
   pickSocketUrl,
   readHosts,
   readRoom,
+  roomToCome,
   socketDropped,
   socketUrlAt,
 } from "./signalingHosts.ts";
@@ -187,4 +190,64 @@ test("after a drop, people go where there is room", async (t) => {
   socketDropped("ws://localhost:4002/ws");
   socketDropped("nada");
   assert.equal(asked.length, before);
+});
+
+test("opening waits for the answer, half a second at most, and not when it is known", async (t) => {
+  const [closing, up] = APPS;
+  learnHosts("api.example.com", APPS, null);
+  // Later than any answer the other tests got.
+  let now = Date.now() + 5 * 60 * 60_000;
+  t.mock.method(Date, "now", () => now);
+  assert.equal(roomToCome(SHARED), null, "nothing to ask with on the server");
+  Object.assign(globalThis, { window: {} });
+  t.after(() => void Reflect.deleteProperty(globalThis, "window"));
+  let asked = 0;
+  let answer: () => void = () => {};
+  t.mock.method(globalThis, "fetch", () => {
+    asked++;
+    const room = Object.fromEntries(APPS.map((app) => [app, app === closing ? 0 : 5_000]));
+    return new Promise((resolve) => (answer = () => resolve(new Response(JSON.stringify({ hosts: APPS, room })))));
+  });
+
+  // An answer that takes too long.
+  let started = performance.now();
+  const both = [roomToCome(SHARED), roomToCome(SHARED)];
+  assert.ok(both[0] && both[1]);
+  await Promise.all(both);
+  const waited = performance.now() - started;
+  assert.ok(waited > 450 && waited < 900, String(waited));
+  assert.equal(asked, 1);
+
+  // It arrives while somebody waits: they go on at once, and not to the one closing.
+  started = performance.now();
+  const wait = roomToCome(SHARED);
+  answer();
+  await wait;
+  assert.ok(performance.now() - started < 200);
+  for (let i = 0; i < 300; i++) assert.notEqual(host(pickSocketUrl(SHARED)), closing);
+  assert.equal(roomToCome(SHARED), null);
+  now += 61_000;
+  assert.ok(roomToCome(SHARED));
+  answer();
+
+  assert.equal(roomToCome("ws://localhost:4002/ws"), null);
+  learnHosts("api.example.com", [up]);
+  assert.equal(roomToCome(SHARED), null);
+});
+
+test("a second machine is tried sooner when the first is not known to be up, and never the same one", () => {
+  learnHosts("api.example.com", APPS, null);
+  pickSocketUrl(SHARED);
+  assert.deepEqual([patienceMs(() => 0), patienceMs(() => 1)], [2_000, 3_000]);
+  learnHosts("api.example.com", APPS, new Map(APPS.map((app) => [app, 100])));
+  assert.deepEqual([patienceMs(() => 0), patienceMs(() => 1)], [4_000, 6_000]);
+  for (let i = 0; i < 300; i++) {
+    const first = host(pickSocketUrl(SHARED));
+    const rival = pickRivalUrl(SHARED);
+    assert.ok(rival && host(rival) !== first);
+  }
+  learnHosts("api.example.com", ["um.example.app"]);
+  pickSocketUrl(SHARED);
+  assert.equal(pickRivalUrl(SHARED), null);
+  assert.equal(pickRivalUrl("ws://localhost:4002/ws"), null);
 });
