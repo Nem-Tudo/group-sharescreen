@@ -2174,8 +2174,16 @@ html[data-app-shell="ios"][data-iap] [data-iap-only] {
   }
 }
 
-/* Black Friday on /pro (components/ProSaleBanner): the tape runs, the price
-   tag swings on its string. Both stand still for reduced motion. */
+/* The sale on /pro (components/ProSaleBanner): the tape runs, the price tag
+   swings on its string, and at new year paper confetti falls. All of it stands
+   still for reduced motion. */
+@keyframes golive-ny-fall {
+  from { transform: translateY(-1.5rem) rotate(0deg); }
+  to { transform: translateY(24rem) rotate(540deg); }
+}
+.golive-ny-paper {
+  animation: golive-ny-fall linear infinite;
+}
 @keyframes golive-bf-tape {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
@@ -2192,8 +2200,12 @@ html[data-app-shell="ios"][data-iap] [data-iap-only] {
 }
 @media (prefers-reduced-motion: reduce) {
   .golive-bf-tape,
-  .golive-bf-swing {
+  .golive-bf-swing,
+  .golive-ny-paper {
     animation: none;
+  }
+  .golive-ny-paper {
+    display: none;
   }
   .golive-bf-swing {
     transform: rotate(-4deg);

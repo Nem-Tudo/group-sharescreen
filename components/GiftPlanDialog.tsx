@@ -28,7 +28,7 @@ import { useI18n } from "@/lib/useI18n";
 import { holdPaymentShake, useShake } from "@/lib/useShake";
 import { proHref } from "@/lib/proSourceAttribution";
 import { ProSaleBanner } from "@/components/ProSaleBanner";
-import { saleOf } from "@/lib/proSale";
+import { saleOf, useSaleEpoch } from "@/lib/proSale";
 import { useAppStoreBilling } from "@/components/NotSoldInApp";
 import { buyAppleGift, planEntry, productFor, trackAppleStoreView, useAppleStore } from "@/lib/appleStore";
 
@@ -312,10 +312,19 @@ export function GiftPlanDialog({
   // on this card inside it, which would jitter within a frame that stood still.
   useShake(() => rootRef.current?.closest("[data-popup-id]"), busy);
 
+  // Read again when a running sale ends (see lib/proSale).
+  const saleEpoch = useSaleEpoch(saleOf(plans)?.endsAt ?? null);
   useEffect(() => {
     const controller = new AbortController();
     // Personal: the buyer's own side of the Pro price experiment.
-    void fetchPremiumPlans(controller.signal, { personal: true }).then(setPlans);
+    void fetchPremiumPlans(controller.signal, { personal: true }).then((loaded) => {
+      if (controller.signal.aborted) return;
+      setPlans((current) => (loaded.length > 0 ? loaded : current));
+    });
+    return () => controller.abort();
+  }, [saleEpoch]);
+  useEffect(() => {
+    const controller = new AbortController();
     void fetchMyGifts(controller.signal).then(setMyGifts);
     return () => controller.abort();
   }, []);
@@ -657,7 +666,7 @@ export function GiftPlanDialog({
                   )}
                 </div>
 
-                {/* Black Friday, while it runs (see lib/proSale). Not once a
+                {/* The sale, while one runs (see lib/proSale). Not once a
                     code is on screen: by then the price is settled. */}
                 {saleOf(plans) && !charge && !billing && <ProSaleBanner sale={saleOf(plans)!} compact gift />}
 

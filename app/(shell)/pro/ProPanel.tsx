@@ -40,7 +40,7 @@ import { holdPaymentShake } from "@/lib/useShake";
 import { noteProPageVisit, trackProEntryCheckout, trackProSourceCheckout } from "@/lib/proSourceAttribution";
 import { CardCheckoutModal } from "@/components/CardCheckoutModal";
 import { ProSaleBanner } from "@/components/ProSaleBanner";
-import { saleOf } from "@/lib/proSale";
+import { saleLook, saleOf, useSaleEpoch } from "@/lib/proSale";
 import { DeferredDowngradeModal } from "@/components/DeferredDowngradeModal";
 import useNtPopups from "ntpopups";
 import { isIosDevice, isStandaloneDisplay } from "@/lib/browserEnv";
@@ -950,21 +950,14 @@ export function ProPanel({
   }, [accountId]);
   // Bumped when a running sale ends, so the page reads its prices again rather
   // than keep showing the sale's after the API has stopped charging them.
-  const [saleEpoch, setSaleEpoch] = useState(0);
   const sale = saleOf(plans);
-  const saleEndsAt = sale?.endsAt ?? null;
-  useEffect(() => {
-    if (saleEndsAt === null) return;
-    // A couple of seconds past the end, so this worker's clock and the API's
-    // agree that it is over. Capped: setTimeout overflows past ~24.8 days.
-    const wait = Math.min(saleEndsAt - Date.now() + 2000, 2_000_000_000);
-    const timer = setTimeout(() => setSaleEpoch((n) => n + 1), Math.max(0, wait));
-    return () => clearTimeout(timer);
-  }, [saleEndsAt]);
+  const saleEpoch = useSaleEpoch(sale?.endsAt ?? null);
   useEffect(() => {
     const controller = new AbortController();
     void fetchPremiumPlans(controller.signal, { personal: true }).then((loaded) => {
-      setPlans(loaded);
+      if (controller.signal.aborted) return;
+      // A failed re-read keeps the plans already on screen.
+      setPlans((current) => (loaded.length > 0 ? loaded : current));
       setLoadingPlan(false);
     });
     return () => controller.abort();
@@ -1704,11 +1697,11 @@ export function ProPanel({
                 <span
                   className={
                     sale
-                      ? "rounded-md bg-zinc-950 px-2 py-0.5 text-xs font-black uppercase tracking-wide text-[#FFD400] dark:bg-[#FFD400] dark:text-black"
+                      ? `rounded-md px-2 py-0.5 text-xs font-black uppercase tracking-wide ${saleLook(sale.id).badge}`
                       : "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
                   }
                 >
-                  {sale ? `Black Friday -${pricing.discountPercent}%` : `${pricing.discountPercent}% de desconto`}
+                  {sale ? `${t(saleLook(sale.id).name)} -${pricing.discountPercent}%` : `${pricing.discountPercent}% de desconto`}
                 </span>
               )}
             </div>
