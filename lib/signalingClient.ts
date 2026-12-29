@@ -31,7 +31,7 @@ import { isUserMentionedInMessage, containsBroadcastMention } from "./chatMentio
 import { showNotification } from "./notifications";
 import { isObsClient } from "./browserEnv";
 import { getSignalingWsUrl } from "./roomsApi";
-import { pickSocketUrl, socketDropped } from "./signalingHosts";
+import { connectedTo, pickSocketUrl, socketDropped, socketUrlAt } from "./signalingHosts";
 import { withLocaleParam } from "./apiLocale";
 import { getGroupVoiceSession, setGroupVoiceSession } from "./groupVoiceSession";
 import { groupVoiceHandle } from "./groupLinks";
@@ -634,6 +634,9 @@ export type GroupNotifyEvent = {
 export type SignalingState = {
   status: SignalingStatus;
   selfId: string | null;
+  // Which of the API's machines this socket is on (see lib/nodeSwitch.ts).
+  // Null with a single machine, or an API that does not say.
+  node: { name: string; address: string | null } | null;
   // This connection's *stable* identity (account id, or the guest id minted
   // at register) — what a room video source is attributed to, and therefore
   // what says whether this viewer is the one allowed to steer it. The
@@ -1045,9 +1048,14 @@ const SUPERSEDED_CLOSE_CODE = 4000;
 // Mirrors server/signaling.ts's BANNED_CLOSE_CODE.
 const BANNED_CLOSE_CODE = 4003;
 
+// An admin moved this connection to another machine: the reason of a 1012
+// close, with the address when one was chosen. Mirrors the API's nodeMove.ts.
+const NODE_MOVE_REASON = /^node-move:(.+)$/;
+
 const initialState: SignalingState = {
   status: "idle",
   selfId: null,
+  node: null,
   selfUserId: null,
   selfDevice: null,
   selfScreen: false,
@@ -1498,6 +1506,9 @@ class SignalingClient {
   // HOTFIX socket-limit (see components/SocketIdleNotice.tsx): while true no
   // socket is opened and nothing reconnects. Remove with that component.
   private parked = false;
+  // Where the next socket has to be opened, when an admin said (see
+  // NODE_MOVE_REASON). For one attempt: if it fails, any machine will do.
+  private nextHost: string | null = null;
   // Backs REGISTER_ACK_TIMEOUT_MS.
   private registerAckTimer: ReturnType<typeof setTimeout> | null = null;
   // The socket a "registered" was last received on. Compared by identity, not
@@ -1737,7 +1748,10 @@ class SignalingClient {
     this.setState({ status: "connecting" });
     // `lang` so the server's refusals ("Invalid room.") arrive in the site's
     // language — see lib/apiLocale.ts.
-    const ws = new WebSocket(withLocaleParam(pickSocketUrl(getSignalingWsUrl(), this.reconnectAttempts)));
+    const configured = getSignalingWsUrl();
+    const chosen = this.nextHost && socketUrlAt(configured, this.nextHost);
+    this.nextHost = null;
+    const ws = new WebSocket(withLocaleParam(chosen || pickSocketUrl(configured, this.reconnectAttempts)));
     this.ws = ws;
     // A machine that is restarting may leave the attempt hanging instead of
     // refusing it, and the others are up: give up on it and try the next.
@@ -1808,6 +1822,7 @@ class SignalingClient {
         this.setState({ status: "banned" });
         return;
       }
+      this.nextHost = NODE_MOVE_REASON.exec(event.reason)?.[1] ?? null;
       this.setState({ status: "closed" });
       this.scheduleReconnect();
     };
@@ -1857,7 +1872,9 @@ class SignalingClient {
     }
     switch (msg.type) {
       case "welcome": {
-        this.setState({ selfId: msg.id as string, eventPromos: [] });
+        const node = (msg.node as SignalingState["node"] | undefined) ?? null;
+        connectedTo(node?.address ?? null);
+        this.setState({ selfId: msg.id as string, node, eventPromos: [] });
         // The server says which topwarn is live (null = none). If the one we
         // hold — in state, kept across a reconnect, or cached in localStorage
         // as persistent — is not it, the admin removed/replaced it while we
@@ -3480,6 +3497,23 @@ class SignalingClient {
     if (!this.parked) return;
     this.parked = false;
     this.retryNow();
+  }
+
+  // Leaves the machine this socket is on for another (see lib/nodeSwitch.ts).
+  // To the room it is a drop like any other: the place in it is held, and the
+  // video, which does not go through here, carries on. False when there is no
+  // connection to move.
+  switchNode(): boolean {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN || (!this.desiredName && !this.wantsConnection)) return false;
+    // Said again because a phone camera's socket draws from the same list.
+    connectedTo(this.state.node?.address ?? null);
+    this.ws = null;
+    ws.close();
+    this.clearRegisterAck();
+    this.setState({ status: "closed" });
+    this.scheduleReconnect();
+    return true;
   }
 
   // Try again *now*, throwing away whatever backoff was pending.

@@ -61,6 +61,7 @@ import { useT } from "@/lib/useI18n";
 import { avatarShapeClass } from "@/lib/avatarShape";
 import useNtPopups from "ntpopups";
 import { NewBadge } from "@/components/NewBadge";
+import { NodeLine } from "@/components/NodeStatus";
 import { PartnerAdsChoice } from "@/components/PartnerAdsChoice";
 import { ReceiveCameraEffectsSetting } from "@/components/CameraEffectForOthers";
 import { PlanLink, PlanRing, planRowClass } from "@/components/UserProfileCard";
@@ -399,6 +400,7 @@ export function MeScreen() {
         <img src="https://cdn.squarecloud.app/assets/powered-by.svg" alt={t("siteHeader.squareCloud")} className="w-44" />
       </a>
       <AppVersion />
+      <NodeLine />
     </Screen>
   );
 }

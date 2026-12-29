@@ -13,6 +13,8 @@ import {
   type RouteKind,
 } from "@/lib/connectionDiagnostics";
 import { connectionRegistry, createStatsSampler } from "@/lib/connectionRegistry";
+import { NodeStatsRow } from "@/components/NodeStatus";
+import { signalingClient } from "@/lib/signalingClient";
 import { connectionDiagLink, type RemoteDiag } from "@/lib/connectionDiagLink";
 import type { QualityChannel } from "@/lib/qualityNegotiation";
 import { isTurnAllowed, turnProvider, type TurnProvider } from "@/lib/iceConfig";
@@ -174,6 +176,7 @@ export function ConnectionStatsOverlay({
     const report = {
       at: new Date().toISOString(),
       channel,
+      node: signalingClient.state.node?.name ?? null,
       originId,
       route,
       iceState,
@@ -247,6 +250,8 @@ export function ConnectionStatsOverlay({
           </span>
         ))}
       </Row>
+
+      <NodeStatsRow />
 
       <Row label={t("connectionStats.receiving")}>
         {recv ? (

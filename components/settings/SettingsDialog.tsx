@@ -46,6 +46,7 @@ import { EmailVerification } from "@/components/EmailVerification";
 import { ClearShortcutsButton, KeyboardShortcutsContent } from "@/components/KeyboardShortcutsModal";
 import { LanguagePicker } from "@/components/LanguageToggle";
 import { markFeatureUsed } from "@/components/NewBadge";
+import { NodeLine } from "@/components/NodeStatus";
 import { AuthorizedApps } from "@/components/oauth2/AuthorizedApps";
 import {
   DoubleClickFocusToggle,
@@ -543,6 +544,7 @@ function AboutSection() {
       </Section>
       <SocialLinks title={null} className="text-center" />
       <AppVersion />
+      <NodeLine />
     </div>
   );
 }

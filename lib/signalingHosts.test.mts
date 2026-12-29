@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { learnHosts, parseBuiltIn, pickSocketUrl, readHosts, readRoom, socketDropped } from "./signalingHosts.ts";
+import {
+  connectedTo,
+  hasOtherHost,
+  learnHosts,
+  parseBuiltIn,
+  pickSocketUrl,
+  readHosts,
+  readRoom,
+  socketDropped,
+  socketUrlAt,
+} from "./signalingHosts.ts";
 
 const SHARED = "wss://api.example.com/ws";
 const APPS = ["um.example.app", "dois.example.app", "tres.example.app", "quatro.example.app"];
@@ -28,6 +38,25 @@ test("a retry never goes to the machine just tried", () => {
     assert.notEqual(next, last);
     last = next;
   }
+});
+
+test("switching leaves the machine the API said it was, however it was reached", () => {
+  for (let i = 0; i < 200; i++) {
+    pickSocketUrl(SHARED);
+    connectedTo("dois.example.app");
+    assert.notEqual(host(pickSocketUrl(SHARED, 1)), "dois.example.app");
+  }
+  assert.equal(hasOtherHost("dois.example.app"), true);
+  learnHosts("api.example.com", ["dois.example.app"]);
+  assert.equal(hasOtherHost("dois.example.app"), false);
+});
+
+test("an admin's choice is followed only to a machine that is known", () => {
+  assert.equal(socketUrlAt(SHARED, "tres.example.app"), "wss://tres.example.app/ws");
+  assert.notEqual(host(pickSocketUrl(SHARED, 1)), "tres.example.app");
+  assert.equal(socketUrlAt(SHARED, "outro.example.com"), null);
+  assert.equal(socketUrlAt("wss://other.example.com/ws", "tres.example.app"), null);
+  assert.equal(socketUrlAt("ws://localhost:4002/ws", "tres.example.app"), null);
 });
 
 test("a single app is used again rather than nothing", () => {

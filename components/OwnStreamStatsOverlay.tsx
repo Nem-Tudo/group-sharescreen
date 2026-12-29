@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { NodeStatsRow } from "@/components/NodeStatus";
 import { useT } from "@/lib/useI18n";
 import { diagnose, iceIsUp, isRelayed, NOT_CONNECTED_MS, type PcSnapshot } from "@/lib/connectionDiagnostics";
 import { connectionRegistry, createStatsSampler } from "@/lib/connectionRegistry";
@@ -158,6 +159,7 @@ export function OwnStreamStatsOverlay({
     const report = {
       at: new Date().toISOString(),
       channel,
+      node: signalingClient.state.node?.name ?? null,
       capture,
       totalKbps,
       viewers: (rows ?? []).map((row) => ({
@@ -221,6 +223,8 @@ export function OwnStreamStatsOverlay({
           <span className="text-zinc-400">{t("connectionStats.waiting")}</span>
         )}
       </Row>
+
+      <NodeStatsRow />
 
       <Row label={t("ownStreamStats.sending")}>
         {rows === null ? (

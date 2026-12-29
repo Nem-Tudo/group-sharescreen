@@ -145,6 +145,26 @@ function draw(hosts: string[], failures: number, random: () => number): string {
   return hosts.find((_, i) => (left -= weights[i]) < 0) ?? hosts[weights.indexOf(Math.max(...weights))];
 }
 
+/** A socket opened on `host`: the next one drawn is another, however this one was reached. */
+export function connectedTo(host: string | null): void {
+  if (host) lastHost = host;
+}
+
+/** Whether there is any machine to go to besides `host`. */
+export function hasOtherHost(host: string | null): boolean {
+  return load()?.hosts.some((other) => other !== host) ?? false;
+}
+
+/** `configured` on one machine in particular, or null when it is not one of those known. */
+export function socketUrlAt(configured: string, host: string): string | null {
+  const list = load();
+  if (!configured.startsWith("wss:") || !list?.hosts.includes(host)) return null;
+  const url = new URL(configured);
+  if (list.shared !== url.host) return null;
+  url.host = lastHost = host;
+  return url.toString();
+}
+
 /**
  * `configured` (the shared address) with its host swapped for one of the
  * apps'. Returned untouched when nothing is known of apps behind it, so local
