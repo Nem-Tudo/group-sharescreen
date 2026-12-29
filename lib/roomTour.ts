@@ -18,7 +18,10 @@ export const ROOM_TOUR_EVENTS = {
   start: "room_tour_start", // value: quantos passos este layout tem
   step: "room_tour_step", // value: número do passo que apareceu (1, 2, ...)
   skip: "room_tour_skip", // value: em que passo pulou
-  complete: "room_tour_complete", // chegou ao fim e clicou em "Concluir"
+  complete: "room_tour_complete", // terminou o básico ("Concluir" ou "Ver mais")
+  more: "room_tour_more", // pediu "Ver mais" no fim do básico
+  moreSkip: "room_tour_more_skip", // value: em que passo saiu do "Ver mais"
+  moreDone: "room_tour_more_done", // viu o "Ver mais" até o fim
 } as const;
 
 const STATE_KEY = "sharescreen:roomTour";

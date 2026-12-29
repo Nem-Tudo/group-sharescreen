@@ -1,0 +1,247 @@
+/* O tutorial da sala (components/RoomTour e RoomTourScenes).
+ *
+ * O balão e o destaque viajam entre os controles por transição; a entrada, o
+ * "pouso" e a saída são WAAPI no RoomTour; aqui ficam as cenas. Nada anima
+ * layout: só transform, opacity e stroke-dashoffset. */
+
+.rt-bubble-move {
+  transition:
+    translate 460ms cubic-bezier(0.3, 1.3, 0.45, 1),
+    height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rt-arrow {
+  transition: translate 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rt-spot {
+  animation: rt-fade 260ms ease-out;
+  transition:
+    top 420ms cubic-bezier(0.3, 1.2, 0.4, 1),
+    left 420ms cubic-bezier(0.3, 1.2, 0.4, 1),
+    width 420ms cubic-bezier(0.3, 1.2, 0.4, 1),
+    height 420ms cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.rt-leaving {
+  opacity: 0;
+  transition: opacity 260ms ease-out;
+}
+/* As ondas que saem do controle quando o destaque chega nele. */
+.rt-ping {
+  opacity: 0;
+  animation: rt-ping 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) 320ms 3;
+}
+.rt-seg {
+  transform-origin: 0 50%;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* O texto entra em fila, vindo do lado para onde o tour está andando. */
+.rt-in {
+  animation: rt-in 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* Confete que escapa do balão no fim do básico. */
+.rt-burst {
+  opacity: 0;
+  animation: rt-burst 950ms cubic-bezier(0.15, 0.7, 0.4, 1) 120ms;
+}
+
+@keyframes rt-fade { from { opacity: 0; } }
+@keyframes rt-ping {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(var(--ping-x, 1.3), var(--ping-y, 1.3)); }
+}
+@keyframes rt-in {
+  from { opacity: 0; transform: translateX(var(--rt-from, 22px)); }
+}
+@keyframes rt-burst {
+  0% { opacity: 1; transform: translate(0, 0) scale(0.4); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--bx), var(--by)) rotate(var(--br)) scale(1); }
+}
+
+/* ── Cenas ──────────────────────────────────────────────────────────────── */
+
+.rt-scene [class*="rt-"] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rt-pop { animation: rt-pop 480ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+@keyframes rt-pop { from { opacity: 0; transform: scale(0.2); } }
+
+.rt-drop { animation: rt-drop 620ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes rt-drop { from { opacity: 0; transform: translateY(-46px); } }
+
+.rt-blink { animation: rt-blink 3.8s infinite; }
+@keyframes rt-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+.rt-dot { animation: rt-dot 1.2s ease-in-out infinite; }
+@keyframes rt-dot { 50% { opacity: 0.25; } }
+
+.rt-beat { animation: rt-beat 1.4s ease-in-out infinite; }
+@keyframes rt-beat { 50% { transform: scale(1.12); } }
+
+.rt-hop { animation: rt-hop 1.3s ease-in-out infinite; }
+@keyframes rt-hop { 45% { transform: translateY(-5px); } }
+
+.rt-bar { animation: rt-bar 0.9s ease-in-out infinite; }
+@keyframes rt-bar { 50% { transform: scaleY(0.35); } }
+
+.rt-typing { animation: rt-typing 1.1s ease-in-out infinite; }
+@keyframes rt-typing { 0%, 60%, 100% { opacity: 1; } 30% { opacity: 0.3; } }
+
+/* Microfone / silenciar: ligado, corta, volta. Os três andam juntos. */
+.rt-slash { stroke-dashoffset: 0; animation: rt-slash 4.4s ease-in-out infinite; }
+@keyframes rt-slash {
+  0%, 50% { stroke-dashoffset: 67; opacity: 0; }
+  51% { opacity: 1; }
+  58%, 92% { stroke-dashoffset: 0; opacity: 1; }
+  98%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.rt-quiet { animation: rt-quiet 4.4s ease-in-out infinite; }
+@keyframes rt-quiet { 0%, 52%, 98%, 100% { transform: scaleY(1); } 58%, 92% { transform: scaleY(0.1); } }
+.rt-quiet-fade { animation: rt-quiet-fade 4.4s ease-in-out infinite; }
+@keyframes rt-quiet-fade { 0%, 52%, 98%, 100% { opacity: 1; } 58%, 92% { opacity: 0; } }
+
+/* Tela: o quadro sai de um monitor e acende no outro. */
+.rt-send { opacity: 0; animation: rt-send 3s ease-in-out infinite; }
+@keyframes rt-send {
+  0% { opacity: 0; transform: translateX(-30px) scale(0.7); }
+  12% { opacity: 1; }
+  36% { opacity: 1; transform: translateX(44px) scale(1); }
+  44%, 100% { opacity: 0; transform: translateX(66px) scale(0.8); }
+}
+.rt-receive { animation: rt-receive 3s ease-out infinite; }
+@keyframes rt-receive {
+  0%, 38% { opacity: 0; transform: scale(0.6); }
+  48% { opacity: 1; transform: scale(1.05); }
+  54%, 94% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+.rt-peek { animation: rt-peek 4s cubic-bezier(0.3, 1.2, 0.4, 1) infinite; }
+@keyframes rt-peek {
+  0% { transform: translateY(70px); }
+  16%, 40% { transform: translateY(0) rotate(0deg); }
+  50% { transform: rotate(-9deg); }
+  62% { transform: rotate(9deg); }
+  72%, 90% { transform: translateY(0) rotate(0deg); }
+  100% { transform: translateY(70px); }
+}
+
+.rt-drawer { animation: rt-drawer 2.8s cubic-bezier(0.3, 1, 0.4, 1) infinite; }
+@keyframes rt-drawer { 0%, 10% { transform: translateY(44px); } 40%, 88% { transform: translateY(0); } 100% { transform: translateY(44px); } }
+.rt-swipe { animation: rt-swipe 2.8s cubic-bezier(0.3, 1, 0.4, 1) infinite; }
+@keyframes rt-swipe { 0%, 10% { opacity: 1; transform: translateY(14px); } 40% { opacity: 1; transform: translateY(-14px); } 55%, 100% { opacity: 0; transform: translateY(-14px); } }
+
+.rt-progress { animation: rt-progress 5s linear infinite; }
+@keyframes rt-progress { from { stroke-dashoffset: 108; } to { stroke-dashoffset: 0; } }
+
+.rt-scene .rt-msg-l { transform-origin: 0 100%; animation: rt-msg 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+.rt-scene .rt-msg-r { transform-origin: 100% 100%; animation: rt-msg 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+@keyframes rt-msg { from { opacity: 0; transform: translateY(10px) scale(0.5); } }
+
+/* Convite: o clique, o "copiado" e os amigos chegando, no mesmo relógio. */
+.rt-click { animation: rt-click 3.6s ease-in-out infinite; }
+@keyframes rt-click {
+  0% { transform: translate(34px, 26px); }
+  18%, 22% { transform: translate(0, 0) scale(1); }
+  25% { transform: scale(0.82); }
+  30%, 60% { transform: scale(1); }
+  100% { transform: translate(34px, 26px); }
+}
+.rt-press { animation: rt-press 3.6s ease-in-out infinite; }
+@keyframes rt-press { 0%, 22%, 32%, 100% { transform: scale(1); } 26% { transform: scale(0.9); } }
+.rt-check-loop { animation: rt-check-loop 3.6s ease-out infinite; }
+@keyframes rt-check-loop { 0%, 27% { stroke-dashoffset: 28; opacity: 0; } 28% { opacity: 1; } 38%, 94% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.rt-arrive { animation: rt-arrive 3.6s cubic-bezier(0.3, 1, 0.4, 1) infinite; }
+@keyframes rt-arrive {
+  0%, 36% { opacity: 0; transform: translateX(60px); }
+  50% { opacity: 1; transform: translateX(-3px); }
+  54%, 90% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(0); }
+}
+
+.rt-check { animation: rt-check 380ms ease-out 320ms both; }
+@keyframes rt-check { from { stroke-dashoffset: 47; opacity: 0; } 5% { opacity: 1; } }
+.rt-confetti { animation: rt-confetti 2.9s linear infinite; }
+@keyframes rt-confetti {
+  0% { opacity: 0; transform: translateY(-50px) rotate(0deg); }
+  15%, 75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(50px) rotate(320deg); }
+}
+
+.rt-spin { animation: rt-spin 3.4s linear infinite; }
+@keyframes rt-spin { to { transform: rotate(360deg); } }
+.rt-note { animation: rt-note 2.4s ease-in-out infinite; }
+@keyframes rt-note { 0% { opacity: 0; transform: translateY(16px) rotate(-10deg); } 35%, 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) rotate(12deg); } }
+
+.rt-write { animation: rt-write 3.4s ease-in-out infinite; }
+@keyframes rt-write { 0% { stroke-dashoffset: 151; opacity: 0; } 3% { opacity: 1; } 50%, 92% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.rt-type { animation: rt-type 420ms ease-out both; }
+@keyframes rt-type { from { stroke-dashoffset: 93; opacity: 0; } 10% { opacity: 1; } }
+.rt-scene .rt-grow { transform-origin: 50% 100%; animation: rt-grow 620ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+@keyframes rt-grow { from { transform: scaleY(0); } }
+
+.rt-raise { animation: rt-raise 2.8s cubic-bezier(0.3, 1.3, 0.4, 1) infinite; }
+@keyframes rt-raise { 0%, 12% { transform: translateY(46px); } 32%, 84% { transform: translateY(0); } 100% { transform: translateY(46px); } }
+
+.rt-reveal { animation: rt-reveal 4.5s linear infinite; }
+@keyframes rt-reveal { 0% { clip-path: inset(0 100% 0 0); } 85%, 100% { clip-path: inset(0 0 0 0); } }
+
+.rt-speak { animation: rt-speak 2.7s ease-in-out infinite; }
+@keyframes rt-speak { 0%, 34%, 100% { opacity: 0; transform: scale(0.85); } 8%, 26% { opacity: 1; transform: scale(1); } 17% { opacity: 1; transform: scale(1.08); } }
+
+/* Uma cor por vez: cada camada fica acesa um terço do ciclo. */
+.rt-swap { opacity: 0; animation: rt-swap 4.5s ease-in-out infinite; }
+@keyframes rt-swap { 0%, 30% { opacity: 1; } 36%, 94% { opacity: 0; } 100% { opacity: 1; } }
+
+.rt-toggle { animation: rt-toggle 300ms cubic-bezier(0.3, 1.3, 0.4, 1) both; }
+@keyframes rt-toggle { from { transform: translateX(-16px); } }
+.rt-scene .rt-unfold { transform-origin: 0 50%; animation: rt-pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.15) 120ms both; }
+
+.rt-scene .rt-censor { transform-origin: 0 50%; animation: rt-censor 3.6s cubic-bezier(0.6, 0, 0.2, 1) infinite; }
+@keyframes rt-censor { 0%, 26% { transform: scaleX(0); } 42%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+
+.rt-nudge { animation: rt-nudge 1.1s ease-in-out infinite; }
+@keyframes rt-nudge { 50% { transform: translateX(5px); } }
+
+.rt-key { animation: rt-key 2.4s ease-in-out infinite; }
+@keyframes rt-key { 0%, 24%, 46%, 100% { transform: translateY(0); } 32%, 38% { transform: translateY(7px); } }
+.rt-key-toggle { animation: rt-key-toggle 2.4s ease-in-out infinite; }
+@keyframes rt-key-toggle { 0%, 34% { transform: translateX(-24px); } 46%, 92% { transform: translateX(0); } 100% { transform: translateX(-24px); } }
+
+.rt-shake { animation: rt-shake 0.28s linear infinite; }
+@keyframes rt-shake { 50% { transform: scaleY(0.82); } }
+
+.rt-lift { animation: rt-lift 3s cubic-bezier(0.3, 1.2, 0.4, 1) infinite; }
+@keyframes rt-lift { 0%, 20% { transform: translateY(0); } 42%, 86% { transform: translateY(-40px) rotate(-3deg) scale(1.06); } 100% { transform: translateY(0); } }
+
+.rt-fan-l { animation: rt-fan-l 620ms cubic-bezier(0.3, 1.2, 0.4, 1) 260ms both; }
+@keyframes rt-fan-l { from { transform: translateX(56px); } }
+.rt-fan-r { animation: rt-fan-r 620ms cubic-bezier(0.3, 1.2, 0.4, 1) 420ms both; }
+@keyframes rt-fan-r { from { transform: translateX(-56px); } }
+
+.rt-sun { animation: rt-sun 4s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+@keyframes rt-sun { 0%, 38%, 100% { transform: translateX(0) rotate(0deg); } 52%, 86% { transform: translateX(80px) rotate(180deg); } }
+
+.rt-scene .rt-wave { transform-origin: 0 100%; animation: rt-wave 0.9s ease-in-out infinite; }
+@keyframes rt-wave { 50% { transform: rotate(18deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-bubble-move,
+  .rt-arrow,
+  .rt-spot,
+  .rt-seg,
+  .rt-leaving {
+    transition: none;
+  }
+  .rt-spot,
+  .rt-ping,
+  .rt-in,
+  .rt-burst,
+  .rt-scene [class*="rt-"] {
+    animation: none !important;
+  }
+}

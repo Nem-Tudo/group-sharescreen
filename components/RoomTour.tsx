@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/lib/useI18n";
 import { ROOM_TOUR_EVENTS, trackRoomTour, useRoomTour } from "@/lib/roomTour";
+import { RoomTourScene } from "./RoomTourScenes";
+import "./RoomTour.css";
 
 // O tutorial da primeira sala (ver lib/roomTour): um balão azul que passa por
 // cada controle, com um destaque em volta dele. Os alvos são marcados no
@@ -18,42 +20,51 @@ import { ROOM_TOUR_EVENTS, trackRoomTour, useRoomTour } from "@/lib/roomTour";
 // mais dele. Um alvo marcado com `className="contents"` (um invólucro sem
 // caixa própria) é medido pelos filhos.
 //
+// Dois trechos: o básico (poucas paradas, terminando no convite) e, só para
+// quem pedir em "Ver mais", todo o resto. Era tudo uma fila só de até 27
+// passos, e em dezembro de 2026 78% pulavam, em média no quinto.
+//
 // O destaque não bloqueia nada: a sala continua clicável durante o tour, e
 // clicar no controle apontado é exatamente o que se espera de alguém curioso.
 
 export type TourContainer = "menu" | "extras";
-type Step = { id: string; target: string | null; containers?: TourContainer[] };
+// `n` é o número do passo nas estatísticas (room_tour_step / room_tour_skip):
+// fixo, para os números de antes continuarem comparáveis se a ordem mudar.
+type Step = { id: string; n: number; target: string | null; containers?: TourContainer[]; extra?: boolean };
+
+const FINISH: Step = { id: "finish", n: 28, target: null };
 
 // Agrupados por onde moram, para o "⋯" e a gaveta abrirem uma vez só por
 // trecho em vez de abrir e fechar a cada passo.
 const STEPS: Step[] = [
-  { id: "welcome", target: null },
-  { id: "mic", target: "mic" },
-  { id: "deafen", target: "deafen" },
-  { id: "screen", target: "screen" },
-  { id: "camera", target: "camera" },
-  { id: "extras", target: "extras" },
-  { id: "video", target: "video", containers: ["extras"] },
-  { id: "music", target: "music", containers: ["extras"] },
-  { id: "tools", target: "tools", containers: ["extras"] },
-  { id: "raiseHand", target: "raiseHand", containers: ["extras"] },
-  { id: "record", target: "record", containers: ["extras"] },
-  { id: "invite", target: "invite" },
-  { id: "people", target: "people" },
-  { id: "chat", target: "chat" },
-  { id: "roomTheme", target: "roomTheme" },
-  { id: "manage", target: "manage" },
-  { id: "more", target: "more" },
-  { id: "streamer", target: "streamer", containers: ["extras", "menu"] },
-  { id: "transcript", target: "transcript", containers: ["menu"] },
-  { id: "translation", target: "translation", containers: ["menu"] },
-  { id: "shortcuts", target: "shortcuts", containers: ["menu"] },
-  { id: "noise", target: "noise", containers: ["menu"] },
-  { id: "clips", target: "clips", containers: ["menu"] },
-  { id: "recordingMode", target: "recordingMode", containers: ["menu"] },
-  { id: "multiScreen", target: "multiScreen", containers: ["menu"] },
-  { id: "theme", target: "theme", containers: ["menu"] },
-  { id: "leave", target: "leave" },
+  { id: "welcome", n: 1, target: null },
+  { id: "mic", n: 2, target: "mic" },
+  { id: "screen", n: 4, target: "screen" },
+  { id: "camera", n: 5, target: "camera" },
+  { id: "extras", n: 6, target: "extras" },
+  { id: "video", n: 7, target: "video", containers: ["extras"] },
+  { id: "chat", n: 14, target: "chat" },
+  { id: "invite", n: 12, target: "invite" },
+  FINISH,
+  { id: "deafen", n: 3, target: "deafen", extra: true },
+  { id: "music", n: 8, target: "music", containers: ["extras"], extra: true },
+  { id: "tools", n: 9, target: "tools", containers: ["extras"], extra: true },
+  { id: "raiseHand", n: 10, target: "raiseHand", containers: ["extras"], extra: true },
+  { id: "record", n: 11, target: "record", containers: ["extras"], extra: true },
+  { id: "people", n: 13, target: "people", extra: true },
+  { id: "roomTheme", n: 15, target: "roomTheme", extra: true },
+  { id: "manage", n: 16, target: "manage", extra: true },
+  { id: "more", n: 17, target: "more", extra: true },
+  { id: "streamer", n: 18, target: "streamer", containers: ["extras", "menu"], extra: true },
+  { id: "transcript", n: 19, target: "transcript", containers: ["menu"], extra: true },
+  { id: "translation", n: 20, target: "translation", containers: ["menu"], extra: true },
+  { id: "shortcuts", n: 21, target: "shortcuts", containers: ["menu"], extra: true },
+  { id: "noise", n: 22, target: "noise", containers: ["menu"], extra: true },
+  { id: "clips", n: 23, target: "clips", containers: ["menu"], extra: true },
+  { id: "recordingMode", n: 24, target: "recordingMode", containers: ["menu"], extra: true },
+  { id: "multiScreen", n: 25, target: "multiScreen", containers: ["menu"], extra: true },
+  { id: "theme", n: 26, target: "theme", containers: ["menu"], extra: true },
+  { id: "leave", n: 27, target: "leave", extra: true },
 ];
 
 const START_DELAY_MS = 1500;
@@ -62,14 +73,21 @@ const START_DELAY_MS = 1500;
 const PROBE_MS = 100;
 const PROBE_TRIES = 15;
 const MEASURE_MS = 200;
-// Medidas sem achar o alvo antes de desistir: mais folga logo depois de abrir
+// Enquanto o alvo não aparece, mede mais rápido: é o tempo que a pessoa
+// espera entre clicar em "Próximo" e o balão sair andando.
+const SEEK_MS = 50;
+// Quanto procurar o alvo antes de desistir: mais folga logo depois de abrir
 // um contêiner (o "⋯" entra animado), quase nenhuma quando ele já estava aberto.
-const WAIT_AFTER_OPEN = 4;
-const WAIT_ALREADY_OPEN = 1;
-const BUBBLE_WIDTH = 300;
+const WAIT_AFTER_OPEN_MS = 800;
+const WAIT_ALREADY_OPEN_MS = 200;
+const EXIT_MS = 260;
+const BUBBLE_WIDTH = 320;
 const MARGIN = 12;
-const GAP = 12;
+const GAP = 14;
 const PAD = 6;
+const ARROW = 12;
+// Tela baixa (celular deitado): sem a ceninha, para o balão caber.
+const SCENE_MIN_VIEWPORT = 480;
 
 type Rect = { top: number; left: number; width: number; height: number };
 
@@ -127,6 +145,75 @@ function sameRect(a: Rect | null, b: Rect | null) {
   return a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height;
 }
 
+type Shown = { step: Step; rect: Rect | null; box: Rect | null; dir: 1 | -1 };
+type Side = "top" | "bottom" | "left" | "right";
+type Placement = { x: number; y: number; arrow: { side: Side; offset: number } | null };
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+
+/** Onde o balão fica, dado o alvo. Sempre em x/y, para ele poder deslizar de um passo ao outro. */
+function placeBubble(rect: Rect | null, box: Rect | null, width: number, height: number, vw: number, vh: number): Placement {
+  const maxX = Math.max(MARGIN, vw - width - MARGIN);
+  const maxY = Math.max(MARGIN, vh - height - MARGIN);
+  const centered = clamp((vw - width) / 2, MARGIN, maxX);
+  if (!rect) return { x: centered, y: clamp((vh - height) / 2, MARGIN, maxY), arrow: null };
+
+  // Ao lado de `edge`, apontando para a altura `aimY`; null se não couber.
+  const beside = (edge: Rect, gap: number, aimY: number): Placement | null => {
+    const fitsLeft = edge.left - gap - MARGIN >= width;
+    const fitsRight = vw - (edge.left + edge.width) - gap - MARGIN >= width;
+    if (!fitsLeft && !fitsRight) return null;
+    const y = clamp(aimY - height / 3, MARGIN, maxY);
+    return {
+      x: fitsLeft ? edge.left - gap - width : edge.left + edge.width + gap,
+      y,
+      arrow: { side: fitsLeft ? "right" : "left", offset: clamp(aimY - y, 22, height - 22) },
+    };
+  };
+
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  // Dentro do "⋯": ao lado do menu inteiro, apontando para a linha — em
+  // cima ou embaixo da linha, o balão cobriria os itens vizinhos do menu.
+  if (box) {
+    const side = beside(box, GAP, centerY);
+    if (side) return side;
+  }
+  // Um alvo alto (a coluna do chat, a lista de pessoas) ganha o balão ao lado.
+  if (rect.height > vh * 0.45) {
+    return (
+      beside(rect, PAD + GAP, rect.top + Math.min(120, rect.height / 2)) ?? {
+        x: centered,
+        y: clamp(rect.top + 48, MARGIN, maxY),
+        arrow: null,
+      }
+    );
+  }
+  // Embaixo do alvo se couber, senão em cima.
+  const x = clamp(centerX - width / 2, MARGIN, maxX);
+  const offset = clamp(centerX - x, 22, width - 22);
+  const below = rect.top + rect.height + PAD + GAP;
+  if (below <= maxY) return { x, y: below, arrow: { side: "top", offset } };
+  const above = rect.top - PAD - GAP - height;
+  if (above >= MARGIN) return { x, y: above, arrow: { side: "bottom", offset } };
+  // Nem em cima nem embaixo: no lado com mais espaço, por cima de um pedaço dele.
+  return { x, y: centerY > vh / 2 ? MARGIN : maxY, arrow: null };
+}
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const BURST_COLORS = ["#fbbf24", "#34d399", "#f9a8d4", "#ffffff", "#93c5fd"];
+const BURST = Array.from({ length: 22 }, (_, i) => {
+  const angle = (i / 22) * Math.PI * 2;
+  const reach = 1 + ((i * 7) % 5) / 10;
+  return {
+    color: BURST_COLORS[i % BURST_COLORS.length],
+    x: Math.round(Math.cos(angle) * 215 * reach),
+    y: Math.round(Math.sin(angle) * 180 * reach),
+    turn: 200 + ((i * 67) % 300),
+  };
+});
+
 export function RoomTour({
   active,
   onContainer,
@@ -136,11 +223,18 @@ export function RoomTour({
   onContainer: (container: TourContainer, open: boolean) => void;
 }) {
   const t = useT();
-  const tour = useRoomTour();
+  const { pending, ready, enabled, finish } = useRoomTour();
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [rawIndex, setIndex] = useState(0);
-  // A medida é do passo em que foi feita: trocar de passo zera sozinho.
-  const [measured, setMeasured] = useState<{ step: Step; rect: Rect; box: Rect | null } | null>(null);
+  // O que está desenhado: a última medida boa, com o passo dela. Ao trocar de
+  // passo, o balão continua onde estava até o alvo novo ser achado (o "⋯"
+  // pode estar abrindo) e só então viaja — sem sumir e reaparecer no caminho.
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [height, setHeight] = useState(0);
+  // As transições só ligam depois da primeira posição pintada: senão o balão
+  // entraria deslizando do canto da tela.
+  const [settled, setSettled] = useState(false);
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
   // Durante a boas-vindas, o tour abre o "⋯" (e a gaveta do celular) às
   // escondidas e anota quais dos seus passos existem para esta pessoa. Sem
@@ -166,7 +260,6 @@ export function RoomTour({
 
   // Do lado de controle do experiment: nada para mostrar, e a vez passa —
   // ligar a feature depois não deve pegar alguém que já não é novo.
-  const { pending, ready, enabled, finish } = tour;
   useEffect(() => {
     if (pending && ready && !enabled) finish();
   }, [pending, ready, enabled, finish]);
@@ -226,7 +319,8 @@ export function RoomTour({
       const final = steps.filter((s) => !s.containers || found.has(s));
       setSteps(final);
       setProbing(false);
-      trackRoomTour(ROOM_TOUR_EVENTS.start, final.length);
+      // Sem contar o "Pronto!" do meio, que não é um recurso.
+      trackRoomTour(ROOM_TOUR_EVENTS.start, final.length - 1);
     })();
     return () => {
       cancelled = true;
@@ -236,36 +330,52 @@ export function RoomTour({
   // Passos podem sumir no caminho (ver drop): o índice nunca passa do fim.
   const index = steps ? Math.min(rawIndex, steps.length - 1) : 0;
   const step = steps?.[index] ?? null;
-  const rect = measured && measured.step === step ? measured.rect : null;
-  const box = measured && measured.step === step ? measured.box : null;
   const running = Boolean(step) && pending;
 
   useEffect(() => {
-    if (running && step) trackRoomTour(ROOM_TOUR_EVENTS.step, STEPS.indexOf(step) + 1);
+    if (running && step) trackRoomTour(ROOM_TOUR_EVENTS.step, step.n);
   }, [running, step]);
 
+  const inExtras = Boolean(step?.extra);
   const close = useCallback(
     (completed: boolean) => {
-      trackRoomTour(
-        completed ? ROOM_TOUR_EVENTS.complete : ROOM_TOUR_EVENTS.skip,
-        completed || !step ? undefined : STEPS.indexOf(step) + 1
-      );
+      if (leaving) return;
+      // Quem está no "Ver mais" já contou como tour completo (ver showMore).
+      if (inExtras) trackRoomTour(completed ? ROOM_TOUR_EVENTS.moreDone : ROOM_TOUR_EVENTS.moreSkip, completed ? undefined : step?.n);
+      else if (completed || step === FINISH) trackRoomTour(ROOM_TOUR_EVENTS.complete);
+      else trackRoomTour(ROOM_TOUR_EVENTS.skip, step?.n);
       setContainer(null);
+      // Já gravado como visto; o balão só fica mais um instante para sair.
       finish();
-      setSteps(null);
       setProbing(false);
+      setLeaving(true);
     },
-    [finish, step, setContainer]
+    [finish, step, inExtras, leaving, setContainer]
   );
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => {
+      setSteps(null);
+      setShown(null);
+      setLeaving(false);
+    }, EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
 
   // Para que lado andar quando um passo some no caminho.
   const directionRef = useRef<1 | -1>(1);
   const next = useCallback(() => {
     if (!steps || probing) return;
     directionRef.current = 1;
-    if (index >= steps.length - 1) close(true);
+    if (step === FINISH || index >= steps.length - 1) close(true);
     else setIndex(index + 1);
-  }, [steps, probing, index, close]);
+  }, [steps, step, probing, index, close]);
+  const showMore = () => {
+    trackRoomTour(ROOM_TOUR_EVENTS.complete);
+    trackRoomTour(ROOM_TOUR_EVENTS.more);
+    directionRef.current = 1;
+    setIndex(index + 1);
+  };
   const back = useCallback(() => {
     directionRef.current = -1;
     setIndex(Math.max(0, index - 1));
@@ -282,8 +392,7 @@ export function RoomTour({
     let attempt = opened && order.includes(opened) ? order.indexOf(opened) + 1 : 0;
     // Um passo de fora do contêiner aberto: fecha antes de procurar.
     if (opened && !order.includes(opened)) setContainer(null);
-    let missing = 0;
-    let wait = WAIT_ALREADY_OPEN;
+    let deadline = 0; // 0: o alvo está à vista
     let scrolled = false;
 
     const drop = () => {
@@ -292,14 +401,25 @@ export function RoomTour({
       if (goingBack) setIndex((i) => Math.max(0, i - 1));
     };
 
-    const measure = () => {
+    const show = (rect: Rect | null, box: Rect | null) =>
+      setShown((m) =>
+        m && m.step === step && sameRect(m.rect, rect) && sameRect(m.box, box)
+          ? m
+          : { step, rect, box, dir: directionRef.current }
+      );
+
+    /** Se o passo está na tela (e não esperando o alvo aparecer). */
+    const measure = (): boolean => {
       setViewport((v) =>
         v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight }
       );
-      if (!step.target) return;
+      if (!step.target) {
+        show(null, null);
+        return true;
+      }
       const found = findTarget(step.target);
       if (found) {
-        missing = 0;
+        deadline = 0;
         if (!scrolled && openedRef.current) {
           // Dentro do "⋯", que rola: traz a linha para a vista.
           scrolled = true;
@@ -307,40 +427,39 @@ export function RoomTour({
           const again = findTarget(step.target);
           if (again) found.rect = again.rect;
         }
-        const box = popoverBox(found.node);
-        setMeasured((m) =>
-          m && m.step === step && sameRect(m.rect, found.rect) && sameRect(m.box, box) ? m : { step, rect: found.rect, box }
-        );
-        return;
+        show(found.rect, popoverBox(found.node));
+        return true;
       }
-      setMeasured((m) => (m && m.step === step ? null : m));
+      const now = performance.now();
       // Nada fora: abre o primeiro contêiner onde ele pode estar.
       if (attempt === 0 && order.length > 0 && !openedRef.current) {
         setContainer(order[0]);
         attempt = 1;
-        missing = 0;
-        wait = WAIT_AFTER_OPEN;
-        return;
+        deadline = now + WAIT_AFTER_OPEN_MS;
+        return false;
       }
-      missing += 1;
-      if (missing < wait) return;
+      if (deadline === 0) deadline = now + WAIT_ALREADY_OPEN_MS;
+      if (now < deadline) return false;
       if (attempt < order.length) {
         setContainer(order[attempt]);
         attempt += 1;
-        missing = 0;
-        wait = WAIT_AFTER_OPEN;
-        return;
+        deadline = now + WAIT_AFTER_OPEN_MS;
+        return false;
       }
       // Não existe neste layout (ou sumiu: o layout mudou de desktop para
       // celular, a pessoa entrou num grupo) — pula em vez de apontar o nada.
       drop();
+      return true;
     };
-    measure();
-    const timer = window.setInterval(measure, MEASURE_MS);
+    let timer = 0;
+    const tick = () => {
+      timer = window.setTimeout(tick, measure() ? MEASURE_MS : SEEK_MS);
+    };
+    tick();
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
@@ -362,106 +481,118 @@ export function RoomTour({
     return () => window.removeEventListener("keydown", onKey);
   }, [running, close, next, back]);
 
-  if (!running || !step || !steps || typeof document === "undefined") return null;
-  // Um passo com alvo espera a primeira medida, para não piscar no meio da tela.
-  if (step.target && !rect) return null;
+  // A altura do conteúdo manda na posição (e na transição de altura).
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!content) return;
+    const observer = new ResizeObserver(() => setHeight(content.offsetHeight));
+    observer.observe(content);
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setSettled(true));
+    });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+      setHeight(0);
+      setSettled(false);
+    };
+  }, [content]);
 
+  // O corpo do balão: salta para dentro na primeira vez, amassa de leve ao
+  // pousar em cada controle, e encolhe ao sair. Fora do React (WAAPI) porque
+  // recomeçar uma animação CSS exigiria remontar o balão e perder o foco.
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const shownStep = shown?.step ?? null;
+  const visible = height > 0;
+  const landedRef = useRef(false);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!shownStep || !visible || !body) {
+      landedRef.current = false;
+      return;
+    }
+    const first = !landedRef.current;
+    landedRef.current = true;
+    if (reducedMotion()) return;
+    const animation = first
+      ? body.animate(
+          [
+            { opacity: 0, transform: "translateY(26px) scale(0.72)" },
+            { opacity: 1, transform: "translateY(-5px) scale(1.04)", offset: 0.55 },
+            { transform: "translateY(1px) scale(0.99)", offset: 0.8 },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 560, easing: "ease-out" }
+        )
+      : body.animate(
+          [
+            { transform: "none" },
+            { transform: "scale(0.95, 0.97)", offset: 0.3 },
+            { transform: "scale(1.025, 0.985)", offset: 0.68 },
+            { transform: "none" },
+          ],
+          { duration: 500, easing: "ease-in-out" }
+        );
+    return () => animation.cancel();
+  }, [shownStep, visible]);
+  useLayoutEffect(() => {
+    if (!leaving || reducedMotion()) return;
+    bodyRef.current?.animate([{ transform: "none" }, { transform: "scale(1.04)", offset: 0.3 }, { transform: "scale(0.6)" }], {
+      duration: EXIT_MS,
+      easing: "ease-in",
+      fill: "forwards",
+    });
+  }, [leaving]);
+
+  if ((!running && !leaving) || !shown || !step || !steps || typeof document === "undefined") return null;
+
+  const { rect, box, dir } = shown;
   const vw = viewport.w || window.innerWidth;
   const vh = viewport.h || window.innerHeight;
   const width = Math.min(BUBBLE_WIDTH, vw - MARGIN * 2);
+  const { x, y, arrow } = placeBubble(rect, box, width, height, vw, vh);
+
+  // O centro da pontinha (um quadrado girado, meio para fora da borda).
+  const arrowX = !arrow ? width / 2 : arrow.side === "left" ? 1 : arrow.side === "right" ? width - 1 : arrow.offset;
+  const arrowY = !arrow ? height / 2 : arrow.side === "top" ? 1 : arrow.side === "bottom" ? height - 1 : arrow.offset;
+
+  // O progresso é do trecho: o básico não assusta com o tamanho do resto.
+  const chapter = steps.filter((s) => s.target && Boolean(s.extra) === inExtras);
+  const position = chapter.indexOf(step) + 1;
+  const extrasCount = steps.filter((s) => s.extra).length;
+  const isFinish = step === FINISH;
   const isLast = index === steps.length - 1;
 
-  // Onde o balão fica: embaixo do alvo se couber, senão em cima; um alvo alto
-  // (a coluna do chat, a lista de pessoas) ganha o balão ao lado.
-  let bubbleStyle: CSSProperties;
-  let arrow: { side: "top" | "bottom" | "left" | "right"; offset: number } | null = null;
-  // Dentro do "⋯": ao lado do menu inteiro, apontando para a linha — em
-  // cima ou embaixo da linha, o balão cobriria os itens vizinhos do menu.
-  const sideOfBox = (() => {
-    if (!rect || !box) return null;
-    const roomLeft = box.left - GAP - MARGIN;
-    const roomRight = vw - (box.left + box.width) - GAP - MARGIN;
-    if (roomLeft < width && roomRight < width) return null;
-    const onLeft = roomLeft >= width;
-    const centerY = rect.top + rect.height / 2;
-    const top = Math.min(Math.max(MARGIN, centerY - 40), vh - 200);
-    return {
-      style: { top, left: onLeft ? box.left - GAP - width : box.left + box.width + GAP } as CSSProperties,
-      arrow: { side: (onLeft ? "right" : "left") as "left" | "right", offset: Math.min(Math.max(16, centerY - top), 160) },
-    };
-  })();
-  if (!rect) {
-    bubbleStyle = { left: (vw - width) / 2, top: Math.max(MARGIN, vh / 2 - 110) };
-  } else if (sideOfBox) {
-    bubbleStyle = sideOfBox.style;
-    arrow = sideOfBox.arrow;
-  } else {
-    const centerX = rect.left + rect.width / 2;
-    const tall = rect.height > vh * 0.45;
-    if (tall) {
-      const roomLeft = rect.left - PAD - GAP - MARGIN;
-      const roomRight = vw - (rect.left + rect.width) - PAD - GAP - MARGIN;
-      const top = Math.min(Math.max(MARGIN, rect.top + 48), vh - 240);
-      if (roomLeft >= width || roomRight >= width) {
-        const onLeft = roomLeft >= width;
-        bubbleStyle = {
-          top,
-          left: onLeft ? rect.left - PAD - GAP - width : rect.left + rect.width + PAD + GAP,
-        };
-        arrow = { side: onLeft ? "right" : "left", offset: 24 };
-      } else {
-        // Alvo da largura da tela (a gaveta do celular): por cima dele.
-        bubbleStyle = { left: (vw - width) / 2, top };
-      }
-    } else {
-      const left = Math.min(Math.max(MARGIN, centerX - width / 2), vw - width - MARGIN);
-      const offset = Math.min(Math.max(16, centerX - left), width - 16);
-      const below = rect.top + rect.height + PAD + GAP;
-      if (below + 200 <= vh) {
-        bubbleStyle = { left, top: below };
-        arrow = { side: "top", offset };
-      } else {
-        bubbleStyle = { left, bottom: vh - rect.top + PAD + GAP };
-        arrow = { side: "bottom", offset };
-      }
-    }
-  }
-
-  const arrowClass = "absolute h-2.5 w-2.5 rotate-45 bg-blue-600";
-  const arrowStyle: CSSProperties | undefined = arrow
-    ? arrow.side === "top"
-      ? { top: -5, left: arrow.offset - 5 }
-      : arrow.side === "bottom"
-        ? { bottom: -5, left: arrow.offset - 5 }
-        : arrow.side === "left"
-          ? { left: -5, top: arrow.offset - 5 }
-          : { right: -5, top: arrow.offset - 5 }
-    : undefined;
-
-  // A boas-vindas não conta como passo no "1 de N".
-  const counted = steps[0]?.target === null ? steps.length - 1 : steps.length;
-  const position = steps[0]?.target === null ? index : index + 1;
+  // Sem alvo, o buraco do destaque fecha no meio da tela — e abre dali até o
+  // primeiro controle quando o tour começa.
+  const spot = rect
+    ? { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 }
+    : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
+  const fadeOut = leaving ? " rt-leaving" : "";
 
   return createPortal(
     <>
       {/* O "⋯" e a gaveta abertos só para a conferência: medidos, não vistos. */}
       {probing && <style>{"[data-tippy-root],[data-room-tour-probe-hide]{visibility:hidden!important}"}</style>}
-      {rect ? (
-        <div
-          aria-hidden
-          className="pointer-events-none fixed rounded-xl ring-2 ring-blue-500 transition-all duration-200"
-          style={{
-            zIndex: Z_DIM,
-            top: rect.top - PAD,
-            left: rect.left - PAD,
-            width: rect.width + PAD * 2,
-            height: rect.height + PAD * 2,
-            boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.5)",
-          }}
-        />
-      ) : (
-        <div aria-hidden className="pointer-events-none fixed inset-0 bg-black/50" style={{ zIndex: Z_DIM }} />
-      )}
+      <div
+        aria-hidden
+        className={`rt-spot pointer-events-none fixed rounded-xl${fadeOut}`}
+        style={{ ...spot, zIndex: Z_DIM, boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.55)" }}
+      >
+        {rect && (
+          <>
+            <span className="absolute inset-0 rounded-xl ring-[3px] ring-blue-500" />
+            <span
+              key={shown.step.id}
+              className="rt-ping absolute inset-0 rounded-xl ring-[3px] ring-blue-400"
+              // Cresce 14 px para cada lado, seja o alvo um botão ou a coluna do chat.
+              style={{ "--ping-x": 1 + 28 / spot.width, "--ping-y": 1 + 28 / spot.height } as CSSProperties}
+            />
+          </>
+        )}
+      </div>
       <div
         role="dialog"
         aria-modal="false"
@@ -470,44 +601,125 @@ export function RoomTour({
         // Clicar em "Próximo" não é clicar fora do "⋯" aberto pelo tour
         // (ver Popover em components/Tooltip).
         data-keep-popovers=""
-        className="fixed rounded-xl bg-blue-600 p-4 text-left text-white shadow-2xl transition-[top,left,bottom] duration-200"
-        style={{ ...bubbleStyle, width, zIndex: Z_BUBBLE }}
+        className={`fixed left-0 top-0 text-left text-white${settled ? " rt-bubble-move" : ""}${fadeOut}${leaving ? " pointer-events-none" : ""}`}
+        style={{
+          width,
+          height: height || undefined,
+          translate: `${Math.round(x)}px ${Math.round(y)}px`,
+          visibility: visible ? undefined : "hidden",
+          zIndex: Z_BUBBLE,
+        }}
       >
-        {arrowStyle && <span className={arrowClass} style={arrowStyle} />}
-        {position > 0 && (
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-white/70">
-            {t("roomTour.progress", { current: position, total: counted })}
-          </p>
+        {shown.step === FINISH && visible && (
+          <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2">
+            {BURST.map((bit, i) => (
+              <span
+                key={i}
+                className="rt-burst absolute h-2 w-3 rounded-[2px]"
+                style={{ background: bit.color, "--bx": `${bit.x}px`, "--by": `${bit.y}px`, "--br": `${bit.turn}deg` } as CSSProperties}
+              />
+            ))}
+          </div>
         )}
-        <p className="text-sm font-semibold">{t(`roomTour.${step.id}.title`)}</p>
-        <p className="mt-1 text-[13px] leading-snug text-white/90">{t(`roomTour.${step.id}.text`)}</p>
-        <div className="mt-3 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => close(false)}
-            className="-ml-1 rounded px-1 py-1 text-xs font-medium text-white/80 underline-offset-2 hover:text-white hover:underline"
-          >
-            {t("roomTour.skip")}
-          </button>
-          <span className="flex-1" />
-          {index > 0 && (
-            <button
-              type="button"
-              onClick={back}
-              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-white/90 hover:bg-white/10"
-            >
-              {t("roomTour.back")}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={next}
-            disabled={probing}
-            autoFocus
-            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 shadow-sm hover:bg-blue-50 disabled:cursor-wait disabled:opacity-70"
-          >
-            {index === 0 && !step.target ? t("roomTour.start") : isLast ? t("roomTour.done") : t("roomTour.next")}
-          </button>
+        <div ref={bodyRef} className="relative h-full" style={{ transformOrigin: `${arrowX}px ${arrowY}px` }}>
+          <span
+            aria-hidden
+            className={`absolute left-0 top-0 rounded-[3px] bg-blue-600${settled ? " rt-arrow" : ""}`}
+            style={{
+              width: ARROW,
+              height: ARROW,
+              translate: `${arrowX - ARROW / 2}px ${arrowY - ARROW / 2}px`,
+              rotate: "45deg",
+              visibility: arrow ? undefined : "hidden",
+            }}
+          />
+          <div className="relative h-full overflow-hidden rounded-2xl bg-blue-600 shadow-2xl">
+            <div ref={setContent}>
+              <div
+                key={shown.step.id}
+                aria-live="polite"
+                style={{ "--rt-from": `${dir * 22}px` } as CSSProperties}
+              >
+                {vh >= SCENE_MIN_VIEWPORT && (
+                  <div className="px-2 pt-2">
+                    <div className="overflow-hidden rounded-xl bg-blue-700">
+                      <div className="rt-in">
+                        <RoomTourScene id={shown.step.id} />
+                      </div>
+                    </div>
+                  </div>
+                )}
+                <div className="px-4 pt-3">
+                  <p className="rt-in text-base font-bold leading-tight" style={{ animationDelay: "50ms" }}>
+                    {t(`roomTour.${shown.step.id}.title`)}
+                  </p>
+                  <p className="rt-in mt-1 text-[13px] leading-snug text-white/90" style={{ animationDelay: "100ms" }}>
+                    {t(`roomTour.${shown.step.id}.text`)}
+                  </p>
+                </div>
+              </div>
+              {position > 0 && (
+                <div
+                  className="mx-4 mt-3 flex gap-1"
+                  role="img"
+                  aria-label={t("roomTour.progress", { current: position, total: chapter.length })}
+                >
+                  {chapter.map((s, i) => (
+                    <span key={s.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                      <span
+                        className="rt-seg block h-full rounded-full bg-white"
+                        style={{ transform: `scaleX(${i < position ? 1 : 0})` }}
+                      />
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center gap-1 px-4 pb-4 pt-3">
+                {isFinish ? (
+                  extrasCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={showMore}
+                      className="-ml-2 rounded-lg px-2 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                    >
+                      {t("roomTour.showMore", { count: extrasCount })}
+                    </button>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => close(false)}
+                    className="-ml-2 rounded-lg px-2 py-2 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white"
+                  >
+                    {t("roomTour.skip")}
+                  </button>
+                )}
+                <span className="flex-1" />
+                {index > 0 && !isFinish && (
+                  <button
+                    type="button"
+                    onClick={back}
+                    className="rounded-lg px-2.5 py-2 text-xs font-medium text-white/90 hover:bg-white/10"
+                  >
+                    {t("roomTour.back")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={next}
+                  disabled={probing}
+                  autoFocus
+                  className="rounded-lg bg-white px-4 py-2 text-xs font-bold text-blue-700 transition-transform duration-150 hover:scale-105 hover:bg-blue-50 active:scale-95 disabled:cursor-wait disabled:opacity-70"
+                >
+                  {index === 0 && !step.target
+                    ? t("roomTour.start")
+                    : isFinish || isLast
+                      ? t("roomTour.done")
+                      : t("roomTour.next")}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </>,
