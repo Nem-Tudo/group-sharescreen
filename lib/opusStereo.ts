@@ -1,4 +1,4 @@
-// Experiment "stereo-audio": the audio of a share (system/tab audio, a file
+// The audio of a share (system/tab audio, a file
 // being played) arrives in stereo instead of folded down to mono.
 //
 // The capture was already stereo all the way to the sender — what flattened
@@ -7,24 +7,17 @@
 //
 // The sharer decides: its offer asks for stereo (stereo=1;sprop-stereo=1)
 // on every channel but the microphone, which is one voice and would only
-// spend twice the bits on two identical channels. The viewer, whatever its
-// own side of the experiment, mirrors that in its answer — the answer is
+// spend twice the bits on two identical channels. The viewer mirrors that in its answer — the answer is
 // what the sender's encoder is configured from. A viewer without this code
 // answers as before and simply keeps getting mono.
 
 export const STEREO_AUDIO_FEATURE = "stereo-audio";
-/** Counted on both sides, so the two can be compared on shares that carried audio. */
+/** A share that carried audio. */
 export const STEREO_AUDIO_SHARE_EVENT = "share_audio_start";
 
-let enabled = false;
-// "Microfone estéreo" (experiment "stereo-mic"): the one case the mic asks
+// "Microfone estéreo": the one case the mic asks
 // for stereo too — the capture is two channels then (see rnnoise.ts).
 let micStereo = false;
-
-/** Set from useRoomMedia, which is where the experiment is read. */
-export function setStereoAudioEnabled(value: boolean) {
-  enabled = value;
-}
 
 /** Set from useRoomMedia along with restarting the mic, so new offers go out. */
 export function setMicStereoEnabled(value: boolean) {
@@ -79,7 +72,7 @@ export function offerToSend(
   description: RTCSessionDescription | null,
   channel: string
 ): RTCSessionDescriptionInit | null {
-  const stereo = channel === "mic" ? micStereo : enabled;
+  const stereo = channel !== "mic" || micStereo;
   if (!description?.sdp || !stereo) return description;
   return { type: description.type, sdp: withStereoOpus(description.sdp) };
 }

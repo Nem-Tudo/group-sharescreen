@@ -11,8 +11,8 @@ import { noteExploreVisit } from "@/lib/groupsHub";
 import { EXPLORE_MAP_EVENTS, trackExploreMap } from "@/lib/exploreMap";
 import { useT } from "@/lib/useI18n";
 
-// The rooms-and-groups map at the top of "Explorar grupos" (experiment
-// explore-map, see lib/exploreMap). The same pins as /worldmap's
+// The rooms-and-groups map at the top of "Explorar grupos"
+// (see lib/exploreMap). The same pins as /worldmap's
 // RoomsMapClient — live rooms green, groups blue — in a card, with its filter
 // doubling as the legend.
 

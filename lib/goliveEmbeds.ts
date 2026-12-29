@@ -1,7 +1,7 @@
 import { GROUP_VOICE_PREFIX, parseGroupsPath } from "@/lib/groupLinks";
 
 // GoLive's own links, pasted into a GoLive chat, drawn as a card you can act
-// on without leaving where you are (experiment "golive-embeds"). This file is
+// on without leaving where you are. This file is
 // only the reading of the links; the cards are components/GoLiveEmbeds.tsx.
 //
 // Group invites are not here: they had their card before this experiment

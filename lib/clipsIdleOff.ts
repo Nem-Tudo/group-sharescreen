@@ -15,23 +15,15 @@
 // clip. Calendar time, not time in rooms: the question is "do they still want
 // this", and a week without one clip says no either way.
 //
-// Behind CLIPS_IDLE_OFF_FEATURE. Both sides keep the clock, so the control
-// side reports the moment it *would* have turned off (`idleWould`), once per
-// idle stretch, which is what the "on" side's `idleOff` is compared against.
 // The switch's own clips_mode_on/off are not sent for an automatic change:
 // those count what people do.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { useFeature } from "./features";
 import { setTileExperimentMode, trackTileExperiment } from "./clipsMode";
-
-export const CLIPS_IDLE_OFF_FEATURE = "clips-idle-off";
 
 export const CLIPS_IDLE_OFF_EVENTS = {
   /** Turned off by this. value: days since the last clip / switching on. */
   idleOff: "clips_idle_off",
-  /** Control side: would have been turned off now. value: as above. */
-  idleWould: "clips_idle_would",
   /** Switched back on by hand after being turned off by this. */
   reOn: "clips_idle_reon",
 } as const;
@@ -42,8 +34,6 @@ const LAST_USE_KEY = "sharescreen:clipsLastUse";
 // "1" from an automatic switch-off until the person touches the switch again;
 // it is what makes the menu say why the switch is off.
 const AUTO_OFF_KEY = "sharescreen:clipsAutoOff";
-// Control side: the idle stretch already reported, so it is sent once.
-const WOULD_KEY = "sharescreen:clipsIdleWould";
 
 const listeners = new Set<() => void>();
 
@@ -85,7 +75,6 @@ function lastUse(): number | null {
 /** A clip was made: the week starts over. */
 export function noteClipMade() {
   write(LAST_USE_KEY, String(Date.now()));
-  write(WOULD_KEY, null);
 }
 
 /**
@@ -104,16 +93,14 @@ export function noteClipsSwitched(on: boolean, room?: string | null) {
 
 /**
  * Run where the clips switch is shown (WatchRoom). `on` is the switch as the
- * person left it, `available` whether they have clips at all. Exposure is
- * counted only for people with the switch on, the only ones this can touch.
+ * person left it, `available` whether they have clips at all (accounts only).
  */
 export function useClipsIdleOff(available: boolean, on: boolean, room?: string | null) {
   const watching = available && on;
-  const { enabled, ready } = useFeature(CLIPS_IDLE_OFF_FEATURE, { track: watching });
   const autoOff = useSyncExternalStore(subscribe, () => read(AUTO_OFF_KEY) === "1", () => false);
 
   useEffect(() => {
-    if (!watching || !ready) return;
+    if (!watching) return;
     const check = () => {
       const since = lastUse();
       const now = Date.now();
@@ -126,12 +113,6 @@ export function useClipsIdleOff(available: boolean, on: boolean, room?: string |
       const idle = now - since;
       if (idle < CLIPS_IDLE_MS) return;
       const days = idle / (24 * 60 * 60_000);
-      if (!enabled) {
-        if (read(WOULD_KEY) === String(since)) return;
-        write(WOULD_KEY, String(since));
-        trackTileExperiment(CLIPS_IDLE_OFF_EVENTS.idleWould, days, room);
-        return;
-      }
       trackTileExperiment(CLIPS_IDLE_OFF_EVENTS.idleOff, days, room);
       write(AUTO_OFF_KEY, "1");
       setTileExperimentMode("clips", false, room, { track: false });
@@ -140,7 +121,7 @@ export function useClipsIdleOff(available: boolean, on: boolean, room?: string |
     // A room left open across the deadline.
     const timer = setInterval(check, 60 * 60_000);
     return () => clearInterval(timer);
-  }, [watching, ready, enabled, room]);
+  }, [watching, room]);
 
   /** The switch is off because of this, and the person has not touched it since. */
   return { autoOff: autoOff && !on };

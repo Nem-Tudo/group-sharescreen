@@ -64,16 +64,6 @@ export type { NativeSinkStats } from "./nativeVideoSink";
 /** The rollout this path is behind (see lib/features.ts). */
 export const NATIVE_VIDEO_FEATURE = "native-video-capture";
 
-/**
- * Keeping chosen applications out of the *picture* of a screen share — the
- * black rectangle with "Oculto pelo usuário" written across it. A separate
- * rollout from the capture it rides on, because it is a separate thing to
- * offer somebody, but it can only exist on top of it: covering a window is
- * something the helper does while it encodes, and Chromium's capture has no
- * equivalent (see HiddenWindows in electron/native/src/videocap.cpp).
- */
-export const HIDDEN_WINDOWS_FEATURE = "hidden-windows";
-
 /** How a GPU share goes wrong once it is running, for the statistics. */
 export const NATIVE_VIDEO_TROUBLE = {
   /** The helper crashed or gave up: the share ended by itself. */

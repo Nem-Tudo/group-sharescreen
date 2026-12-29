@@ -176,7 +176,7 @@ export function viewedThemeId(value: string | string[] | undefined): string | nu
  * "priv-theme-view-da-galera" keeps it, because that is not six digits.
  */
 /**
- * A chamado's room (experiment chamados): minted by the API as
+ * A chamado's room: minted by the API as
  * "priv-ch-<8>-<6 digits>". The way back to one is its chamado, not the
  * recent rooms list.
  */

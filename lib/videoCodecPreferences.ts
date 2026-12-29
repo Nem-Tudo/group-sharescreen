@@ -47,31 +47,9 @@
 //
 // VP8 stays for a viewer without H264.
 
-import type { DegradationMode } from "./peerQualityController";
-import { isClassicSend } from "./classicSend";
-import { plannedFirstCodec } from "./screenCodec";
-
-export type VideoCodecOrder = "h264" | "vp9";
-
-// Exported because a codec preference is the one part of a profile that cannot be
-// changed on a connection that is already negotiated, so a mid-share profile switch
-// has to know whether the switch actually changed which codec goes first before it
-// decides to renegotiate anything (see useRoomMedia). Only outside sq-new-send does it:
-// inside, the first is H264 for good, and what goes out is chosen after that.
-export function videoCodecOrder(mode: DegradationMode): VideoCodecOrder {
-  if (!isClassicSend()) return "h264";
-  return plannedFirstCodec(mode) ?? (mode === "text" ? "vp9" : "h264");
-}
-
+// What is negotiated first: H264 for good. What goes out is chosen after that,
+// connection by connection, so no profile switch ever renegotiates.
 const CODEC_ORDER = ["video/H264", "video/VP8", "video/VP9", "video/AV1"];
-// Outside experiment sq-new-send. Moved off VP9 by experiment screen-codec, "text" keeps VP9
-// second, ahead of AV1: its screen-content mode is the reason "text" wanted it.
-function classicOrder(mode: DegradationMode): string[] {
-  if (videoCodecOrder(mode) === "vp9") return ["video/VP9", "video/AV1", "video/H264", "video/VP8"];
-  return mode === "text"
-    ? ["video/H264", "video/VP9", "video/AV1", "video/VP8"]
-    : ["video/H264", "video/AV1", "video/VP9", "video/VP8"];
-}
 
 // The costly codec, in the encoder's screen mode, and what a connection is on otherwise,
 // in its camera mode. Second and third for a viewer without H264.
@@ -87,7 +65,7 @@ const OFF_CARD_CODECS = ["video/VP8", "video/VP9", "video/H264"];
  * change too, with half a second of frozen picture, and says nothing about its CPU.
  */
 export function choosesCodecPerConnection(): boolean {
-  if (isClassicSend() || typeof navigator === "undefined" || typeof RTCRtpSender === "undefined") return false;
+  if (typeof navigator === "undefined" || typeof RTCRtpSender === "undefined") return false;
   const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
   if (!nav.userAgentData || nav.userAgentData.mobile) return false;
   return RTCRtpSender.getCapabilities?.("video")?.codecs?.some((c) => c.mimeType === SHARP_CODEC) ?? false;
@@ -126,14 +104,13 @@ export function sendHintFor(sharp: boolean, movingPicture: boolean): "detail" | 
   return sharp && !movingPicture ? "detail" : "motion";
 }
 
-export function applyVideoCodecPreferences(transceiver: RTCRtpTransceiver, mode: DegradationMode) {
+export function applyVideoCodecPreferences(transceiver: RTCRtpTransceiver) {
   if (typeof RTCRtpSender.getCapabilities !== "function") return;
   const capabilities = RTCRtpSender.getCapabilities("video");
   if (!capabilities?.codecs) return;
-  const order = isClassicSend() ? classicOrder(mode) : CODEC_ORDER;
   const sorted = [...capabilities.codecs].sort((a, b) => {
-    const ia = order.indexOf(a.mimeType);
-    const ib = order.indexOf(b.mimeType);
+    const ia = CODEC_ORDER.indexOf(a.mimeType);
+    const ib = CODEC_ORDER.indexOf(b.mimeType);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
   });
   try {
@@ -157,16 +134,8 @@ const MAX_KBITS_PER_STILL_FRAME = 3000;
 
 /** The minimum frame rate to hold a running screen capture to; null when there is none. */
 export function stillScreenFloor(maxKbps: number): { min: number } | null {
-  if (isClassicSend()) return null;
   return { min: Math.max(STILL_SCREEN_FPS, Math.ceil(maxKbps / MAX_KBITS_PER_STILL_FRAME)) };
 }
-
-// Outside experiment sq-new-send.
-const CLASSIC_HINT: Record<DegradationMode, "text" | "detail" | "motion"> = {
-  text: "text",
-  balanced: "detail",
-  motion: "motion",
-};
 
 /**
  * The contentHint for a real screen share, which decides which mode the encoder runs
@@ -175,6 +144,4 @@ const CLASSIC_HINT: Record<DegradationMode, "text" | "detail" | "motion"> = {
  * by sendHintFor. What the profiles ask for is what to give up first when something
  * runs short, and that is lib/sendAdaptation's.
  */
-export function contentHintForShare(mode: DegradationMode): "text" | "detail" | "motion" {
-  return isClassicSend() ? CLASSIC_HINT[mode] : "motion";
-}
+export const SHARE_CONTENT_HINT = "motion";

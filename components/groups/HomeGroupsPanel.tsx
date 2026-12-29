@@ -34,7 +34,7 @@ import {
   railEntries,
   type RailEntry,
 } from "@/lib/groupRailLayout";
-import { GROUP_ORGANIZE_EVENTS, trackGroupOrganize, useGroupOrganize } from "@/lib/groupOrganize";
+import { GROUP_ORGANIZE_EVENTS, trackGroupOrganize } from "@/lib/groupOrganize";
 import { useGroupsHub } from "@/lib/groupsHub";
 import { useDragSort } from "@/lib/useDragSort";
 import { saveLayout, useGroupRailLayout } from "@/lib/useGroups";
@@ -237,8 +237,6 @@ function GroupsPanelBody({
   const router = useRouter();
   const groupMenu = useGroupContextMenu(router.push);
   const [addOpen, setAddOpen] = useState(false);
-  // Folders, the shelf and rearranging from here (experiment group-organize).
-  const organize = useGroupOrganize({ track: true });
   // Explorar has a page of its own (experiment groups-hub).
   const hub = useGroupsHub({ track: false });
   // Somebody logging in on this page must not keep the guest's list on screen.
@@ -270,7 +268,7 @@ function GroupsPanelBody({
       className={`${PANEL_CLASS} ${className}`}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <GroupsHeading count={organize ? groups?.filter((g) => !g.archived).length : groups?.length} />
+        <GroupsHeading count={groups?.filter((g) => !g.archived).length} />
         <span className="flex shrink-0 items-center gap-2">
           {/* One "+" for both ways of getting another group — joining one
               somebody invited you to, or making your own — rather than two
@@ -394,7 +392,7 @@ function GroupsPanelBody({
         // Each group as a card — the same one the official group has in the
         // "+" menu: its face, its name, who and how many, and a button. The
         // whole card is the link; "Abrir" is drawn on it, not a second target.
-        <HomeGroupList groups={groups} groupMenu={groupMenu} organize={organize} />
+        <HomeGroupList groups={groups} groupMenu={groupMenu} />
       )}
     </aside>
   );
@@ -403,8 +401,7 @@ function GroupsPanelBody({
 type GroupMenuHandler = (event: ReactMouseEvent, group: GroupSummary) => void;
 
 /**
- * The panel's list. Outside the experiment group-organize, every group as a
- * card, as it always was. In it: the shelf left out, folders as a heading of
+ * The panel's list: the shelf left out, folders as a heading of
  * their colour over their groups, and the order rearranged by dragging a card
  * — the top level among itself, a folder's groups inside it (see
  * lib/useDragSort) — saved as the rail's own (see lib/useGroups' saveLayout).
@@ -412,17 +409,15 @@ type GroupMenuHandler = (event: ReactMouseEvent, group: GroupSummary) => void;
 function HomeGroupList({
   groups,
   groupMenu,
-  organize,
 }: {
   groups: GroupSummary[];
   groupMenu: GroupMenuHandler;
-  organize: boolean;
 }) {
   const t = useT();
   const layout = useGroupRailLayout();
   const entries: RailEntry[] = useMemo(
-    () => (organize ? railEntries(groups, layout) : groups.map((g) => ({ kind: "group", id: g.id, group: g }))),
-    [organize, groups, layout]
+    () => railEntries(groups, layout),
+    [groups, layout]
   );
   const drawn = useMemo(() => layoutOf(entries), [entries]);
   const ids = useMemo(() => entries.map((e) => e.id), [entries]);
@@ -431,7 +426,6 @@ function HomeGroupList({
     ids,
     listRef,
     scrollRef: listRef,
-    disabled: !organize,
     onMove: (from, to) => {
       saveLayout(moveEntry(drawn, from, to));
       trackGroupOrganize(GROUP_ORGANIZE_EVENTS.homeReorder);

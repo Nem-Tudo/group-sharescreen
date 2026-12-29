@@ -67,7 +67,6 @@ const UniverSheet = dynamic(() => import("./UniverSheet"), { ssr: false });
 export function SheetView({ tool, canUse }: { tool: SheetTool; canUse: boolean }) {
   const t = useT();
   const univer = useTileExperiment("univerSheet", { track: true });
-  if (!univer.available) return <GridSheetView tool={tool} canUse={canUse} />;
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
       <div className="flex shrink-0 justify-end">

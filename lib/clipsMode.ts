@@ -2,16 +2,16 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { trackFeatureEvent, useFeature } from "./features";
+import { useAuth } from "./AuthContext";
+import { isMobileDevice } from "./announcement";
+import { useHydrated } from "./useHydrated";
 import { useProtectedRoom } from "./captureProtection";
 import { isNewcomer } from "./newcomer";
 
-// The tile experiments switched on from the room's "Mais opções":
-//   - "Modo clipes": the clip-the-last-30s button (see lib/clipBuffer);
-//   - "Gravação": the start/stop record button (see TileRecorder).
-// Each has two gates:
-//   - its feature (user target, created in the admin panel's "Features" tab —
-//     no API change), which decides who gets to see the switch at all;
-//   - the person's own switch in "Mais opções", off by default.
+// The room's optional features switched on from "Mais opções" (or from the
+// panel of the control they belong to). Each has the person's own switch, off
+// by default unless CONFIG says otherwise, and somebody it is offered to:
+// everybody, unless CONFIG says `only`.
 
 export type TileExperiment =
   | "clips"
@@ -39,31 +39,51 @@ export type TileExperiment =
   | "remoteControl"
   | "groupBanner";
 
+// `feature`: the feature its statistics go to, and the NewBadge id.
 // `defaultOn`: the switch starts on for whoever never touched it.
+// `only`: who it is offered to, when that is not everybody.
+//   "feature"   whoever is in the experiment (admin panel, tab "Features");
+//   "account"   whoever is signed in;
+//   "computer"  whoever is not on a phone or tablet.
 const CONFIG: Record<
   TileExperiment,
-  { feature: string; modeKey: string; tipKey: string; defaultOn?: boolean }
+  {
+    feature: string;
+    modeKey: string;
+    tipKey: string;
+    defaultOn?: boolean;
+    only?: "feature" | "account" | "computer";
+  }
 > = {
-  clips: { feature: "room-clips", modeKey: "sharescreen:clipsMode", tipKey: "sharescreen:clipsTipSeen" },
+  clips: {
+    feature: "room-clips",
+    modeKey: "sharescreen:clipsMode",
+    tipKey: "sharescreen:clipsTipSeen",
+    only: "account",
+  },
   recording: {
     feature: "room-recording",
     modeKey: "sharescreen:recordingMode",
     tipKey: "sharescreen:recordingTipSeen",
+    only: "account",
   },
   // "Várias telas" (see lib/multiScreen).
   multiScreen: {
     feature: "multi-screen-share",
     modeKey: "sharescreen:multiScreenMode",
     tipKey: "sharescreen:multiScreenTipSeen",
+    only: "computer",
     defaultOn: true,
   },
   // The phone's side of "Várias telas" (front and rear cameras at once): the
   // same feature and switch, but a tip of its own, so seeing the computer's
-  // tip does not use up the phone's.
+  // tip does not use up the phone's. Off for now, like the rest of "Várias
+  // telas" on a phone: taking `only` off both is what turns it on.
   dualCamera: {
     feature: "multi-screen-share",
     modeKey: "sharescreen:multiScreenMode",
     tipKey: "sharescreen:dualCameraTipSeen",
+    only: "computer",
     defaultOn: true,
   },
   // "Apertar para falar" (see lib/pushToTalk): the mic stays open and silent,
@@ -78,8 +98,7 @@ const CONFIG: Record<
   // A aba da playlist e a ordem aleatória da música da sala (ver
   // components/MusicQueuePanel e lib/musicShuffle). Sem interruptor no "⋯":
   // ela mora na própria barra de música, que é onde quem está ouvindo procura.
-  // `defaultOn` porque o que o experimento decide aqui é só se o botão da aba
-  // existe — a ordem aleatória continua desligada até alguém ligar.
+  // `defaultOn` porque aqui não há o que ligar — a ordem aleatória continua desligada até alguém ligar.
   // "Girar/inverter" (ver lib/tileOrientation): o botão no canto de cada
   // tile. `defaultOn` porque não custa nada — é um `transform` no vídeo, e
   // quem não usa só tem um botão a mais no hover; o interruptor no "⋯" está
@@ -94,6 +113,7 @@ const CONFIG: Record<
     feature: "discord-rich-presence",
     modeKey: "sharescreen:discordRpcMode",
     tipKey: "sharescreen:discordRpcTipSeen",
+    only: "feature",
     defaultOn: true,
   },
   // "Gravar chamada" (ver lib/callRecording). Está aqui só pela dica azul de
@@ -200,6 +220,7 @@ const CONFIG: Record<
     feature: "multi-camera",
     modeKey: "sharescreen:multiCameraMode",
     tipKey: "sharescreen:multiCameraTipSeen",
+    only: "computer",
   },
   // O ícone do card de anúncio (ver components/PartnerAdsChoice). Como o
   // callRecording: aqui só pela dica azul, sem interruptor.
@@ -226,6 +247,7 @@ const CONFIG: Record<
     feature: "remote-control",
     modeKey: "sharescreen:remoteControlMode",
     tipKey: "sharescreen:remoteControlTipSeen",
+    only: "feature",
   },
   musicQueue: {
     feature: "room-music-queue",
@@ -242,7 +264,7 @@ const CONFIG: Record<
   },
 };
 
-// Usage stats, compared between the sides of each experiment. Every name has
+// Usage stats. Every name has
 // to be listed in its feature's "site events" in the admin panel to count.
 export const TILE_EXPERIMENT_EVENTS = {
   clips: {
@@ -328,7 +350,6 @@ export const TILE_EXPERIMENT_EVENTS = {
     error: "camera_effects_error", // um modelo não carregou, ou o desenho falhou
     slow: "camera_effects_slow", // value: ms por quadro (uma vez por sessão, acima de 30)
     bgUpload: "camera_effects_bg_upload", // enviou uma imagem de fundo própria
-    bgLocked: "camera_effects_bg_locked", // tocou em "Seu fundo" sem o plano (abriu os planos)
     sheet: "camera_effects_sheet", // abriu a folha de efeitos pelo botão ✨ da barra de baixo (celular)
   },
   // Sem interruptor (ver CONFIG): nunca enviados. O resto está em
@@ -448,7 +469,6 @@ export function setTileExperimentMode(
   trackTileExperiment(on ? events.modeOn : events.modeOff, undefined, room);
 }
 
-/** The experiment and the person's switch together — what tiles check. */
 // Which of clips/recording the current room's management turned off for this
 // person (the room's "clips" and "recording" switches — see WatchRoom, which
 // is what sets this, managers never being subject to it). Module state like
@@ -477,13 +497,20 @@ function useRoomBlocked(experiment: TileExperiment): boolean {
   );
 }
 
+/** Whether it is offered to this person, and their switch: together, what tiles check. */
 export function useTileExperiment(
   experiment: TileExperiment,
   options: { track?: boolean; room?: string | null } = {}
 ) {
-  const { feature, modeKey, defaultOn = false } = CONFIG[experiment];
-  // `room` for an experiment whose feature targets rooms (see remoteControl).
-  const { enabled: available } = useFeature(feature, { track: options.track ?? false, room: options.room });
+  const { feature, modeKey, defaultOn = false, only } = CONFIG[experiment];
+  // `track` and `room` are for the ones still decided by a feature: counting
+  // the exposure, and the room of one whose feature targets rooms (remoteControl).
+  const inFeature = useFeature(feature, { track: only === "feature" && (options.track ?? false), room: options.room }).enabled;
+  const signedIn = Boolean(useAuth().account);
+  // The server cannot tell a phone, so nobody is on a computer until hydrated.
+  const onComputer = useHydrated() && !isMobileDevice();
+  const available =
+    only === "feature" ? inFeature : only === "account" ? signedIn : only === "computer" ? onComputer : true;
   const on = useSyncExternalStore(
     subscribe,
     () => {

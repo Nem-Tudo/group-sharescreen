@@ -42,7 +42,7 @@ import {
 import { verifiedBadge } from "@/lib/entitlements";
 import { useT } from "@/lib/useI18n";
 
-// The chamados on the groups home (experiment "chamados", see lib/chamados):
+// The chamados on the groups home (see lib/chamados):
 // a header with "Abrir chamado", then the open ones as cards, newest first
 // with yours pinned at the front. Plain cards, the same as the friends' below
 // them: what makes one stand out is what it says (the game, the film), set

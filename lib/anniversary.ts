@@ -4,14 +4,10 @@ import { trackFeatureEvent } from "@/lib/features";
 import { getSignalingHttpBase } from "@/lib/roomsApi";
 
 // Go Live's "3 meses" page (app/3-meses). The page itself always opens from
-// its link; what sits behind the experiment is the way *in*: the pill on the
-// home page (components/AnniversaryPill.tsx) and the one-time popup
-// (components/AnniversaryPopup.tsx).
+// its link. The pill, popup and bar that called people to it are gone.
 //
 // Everything about the page is counted as events of the anniversary-3m
-// feature, read in the admin's Features tab. Somebody outside the rollout
-// still counts, in the "control" group, so the totals cover every visitor;
-// the split by group says how much the pill and popup brought in.
+// feature, read in the admin's Features tab.
 
 export const ANNIVERSARY_FEATURE = "anniversary-3m";
 export const ANNIVERSARY_PATH = "/3-meses";
@@ -21,7 +17,6 @@ export const ANNIVERSARY_FROM_PARAM = "from";
 export const ANNIVERSARY_EVENTS = {
   /** Every page load. */
   view: "anniv_view",
-  promoClick: "anniv_promo_click",
   scrollHalf: "anniv_scroll_half",
   scrollEnd: "anniv_scroll_end",
   musicOn: "anniv_music_on",
@@ -40,9 +35,6 @@ export const ANNIVERSARY_EVENTS = {
   recapShare: "anniv_recap_share",
   /** On leaving, value = seconds the page was visible. */
   time: "anniv_time",
-  popupShow: "anniv_popup_show",
-  popupClick: "anniv_popup_click",
-  popupClose: "anniv_popup_close",
   /** The gift (avatar decoration): roulette spun, frame claimed after a share, worn, declined, sign-in asked. */
   giftSpin: "anniv_gift_spin",
   giftClaim: "anniv_gift_claim",
@@ -62,7 +54,7 @@ export const ANNIVERSARY_EVENTS = {
 /** Where a share went: anniv_share.<target> (see app/3-meses/ShareSheet). */
 export const ANNIVERSARY_SHARE_TARGETS = ["native", "x", "whatsapp", "instagram", "discord", "telegram", "facebook", "threads", "copy", "image", "download"] as const;
 
-/** Where a visit came from: anniv_from.<source>, once per page load. */
+/** Where a visit came from: anniv_from.<source>, once per page load. Old links still say pill, popup or banner. */
 export const ANNIVERSARY_SOURCES = ["pill", "popup", "banner", "share", "recap", "gift", "site", "external", "direct"] as const;
 export type AnniversarySource = (typeof ANNIVERSARY_SOURCES)[number];
 
@@ -107,37 +99,6 @@ export function anniversaryEventNames(): string[] {
   ];
 }
 
-/**
- * The top bar that calls whoever has not seen the page yet
- * (components/AnniversaryBanner), its own experiment. Its events go to that
- * feature; the visits it brings count on the page as anniv_from.banner.
- */
-export const ANNIVERSARY_BANNER_FEATURE = "anniv-banner";
-export const ANNIVERSARY_BANNER_EVENTS = {
-  show: "anniv_banner_show",
-  click: "anniv_banner_click",
-  close: "anniv_banner_close",
-} as const;
-
-/** Set by the page on every load: this browser has seen it, so the bar stops calling. */
-const VISITED_KEY = "sharescreen:anniversary:visited";
-
-export function markAnniversaryVisited() {
-  try {
-    window.localStorage.setItem(VISITED_KEY, String(Date.now()));
-  } catch {
-    // Nowhere to remember it; the bar's own storage check keeps it away too.
-  }
-}
-
-export function hasVisitedAnniversary(): boolean {
-  try {
-    return window.localStorage.getItem(VISITED_KEY) !== null;
-  } catch {
-    return true;
-  }
-}
-
 export function trackAnniversary(name: string, value?: number) {
   trackFeatureEvent(name, { feature: ANNIVERSARY_FEATURE, ...(value ? { value } : {}) });
 }
@@ -153,11 +114,6 @@ export const ANNIVERSARY_HASHTAG = "#GoLive3Meses";
 export function anniversaryShareUrl(_from: AnniversarySource, hash = ""): string {
   const origin = typeof window === "undefined" ? "https://golive.nemtudo.me" : window.location.origin;
   return `${origin}${ANNIVERSARY_PATH}${hash ? `#${hash}` : ""}`;
-}
-
-/** The same, as a path on this site (for a Link). */
-export function anniversaryPath(from: AnniversarySource, hash = ""): string {
-  return `${ANNIVERSARY_PATH}?${ANNIVERSARY_FROM_PARAM}=${from}${hash ? `#${hash}` : ""}`;
 }
 
 /** The API's GET /public/stats/anniversary (sharescreen-api anniversaryRoutes.ts). */

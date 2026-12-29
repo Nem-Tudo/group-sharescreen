@@ -60,7 +60,6 @@ function ProBadgeLadder({ badge, current }: { badge: BadgeDefinition; current: n
 function BadgeCard({
   badge,
   owned,
-  ladder,
   level,
   visibleInName,
   savingInName,
@@ -68,7 +67,6 @@ function BadgeCard({
 }: {
   badge: BadgeDefinition;
   owned: boolean;
-  ladder: boolean;
   level: number;
   visibleInName?: boolean;
   savingInName?: boolean;
@@ -108,7 +106,7 @@ function BadgeCard({
         </p>
       </div>
 
-      {ladder && isPlanBadge(badge.id) && <ProBadgeLadder badge={badge} current={owned ? level : null} />}
+      {isPlanBadge(badge.id) && <ProBadgeLadder badge={badge} current={owned ? level : null} />}
 
       {owned && canHideInName(badge) && onToggleInName && (
         <div className="mt-auto border-t border-zinc-200 pt-3 dark:border-zinc-800">
@@ -142,7 +140,6 @@ export function BadgesPanel() {
   // disagree about who has what.
   const owned = account ? getUserBadges(account, true, badges) : [];
   const ownedIds = new Set(owned.map((badge) => badge.id));
-  const { enabled: ladder } = useFeature(PRO_BADGE_FEATURE);
   const [now] = useState(() => Date.now());
   const level = proBadgeLevel(account?.premium?.streakStartedAt, now);
   const [togglingBadgeId, setTogglingBadgeId] = useState<string | null>(null);
@@ -169,8 +166,8 @@ export function BadgesPanel() {
   }
 
   useEffect(() => {
-    if (ladder) trackFeatureEvent("pro_badge_ladder_view", { feature: PRO_BADGE_FEATURE });
-  }, [ladder]);
+    trackFeatureEvent("pro_badge_ladder_view", { feature: PRO_BADGE_FEATURE });
+  }, []);
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:py-16">
@@ -204,7 +201,6 @@ export function BadgesPanel() {
               key={badge.id}
               badge={badge}
               owned={ownedIds.has(badge.id)}
-              ladder={ladder}
               level={level}
               visibleInName={!isNameBadgeHidden(badge.id, account?.flags)}
               savingInName={togglingBadgeId === badge.id}

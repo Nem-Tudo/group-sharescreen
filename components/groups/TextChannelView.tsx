@@ -41,8 +41,6 @@ import {
   MdVolumeUp,
 } from "react-icons/md";
 import { ChatImageModal, type ChatImagePreviewState } from "@/components/ChatImageModal";
-import { useFeature } from "@/lib/features";
-import { CONTENT_REPORT_FEATURE } from "@/lib/contentReport";
 import { DisplayUserName } from "@/components/DisplayUserName";
 import { Popover, Tooltip } from "@/components/Tooltip";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -138,6 +136,7 @@ import { stripMarkdown } from "@/lib/markdown";
 import { Markdown } from "@/components/Markdown";
 import { MessageEmbeds } from "@/components/MessageEmbeds";
 import { useT, useTCount } from "@/lib/useI18n";
+import { useAuth } from "@/lib/AuthContext";
 import { MessageFinderPanel, type FinderRow } from "@/components/MessageFinderPanel";
 import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import {
@@ -148,7 +147,6 @@ import {
   groupMessageLink,
   takeLinkedMessageId,
   trackFinderEvent,
-  useMessageFinder,
   useMessageFinderRequest,
   type FinderPanel,
 } from "@/lib/messageFinder";
@@ -364,10 +362,8 @@ export const TextChannelView = memo(function TextChannelView({
   const selfId = detail.me.id;
   // Deleting somebody else's message is "Gerenciar mensagens" (see lib/groupPermissions).
   const canManageMessages = canManage(detail, "manageMessages");
-  // Pins, search and message links — one experiment (see lib/messageFinder).
-  const finder = useMessageFinder();
-  // "Denunciar mensagem" (content-report; the exposure counts on the profile).
-  const reportOn = useFeature(CONTENT_REPORT_FEATURE, { track: false }).enabled;
+  // "Denunciar mensagem" takes an account to report from.
+  const reportOn = Boolean(useAuth().account);
   const [finderPanel, setFinderPanel] = useState<FinderPanel | null>(null);
   // Bumped whenever a message in this room changed, so the pinned list reads
   // itself again: somebody else pinning something arrives as an ordinary
@@ -1573,8 +1569,7 @@ export const TextChannelView = memo(function TextChannelView({
           icon: <MdAlternateEmail className="h-4 w-4" />,
           onSelect: () => mentionInComposer(author),
         },
-        finder.enabled &&
-          !outgoing &&
+        !outgoing &&
           canManageMessages && {
             label: message.pinnedAt
               ? t("messageFinder.unpin")
@@ -1582,8 +1577,7 @@ export const TextChannelView = memo(function TextChannelView({
             icon: <MdPushPin className="h-4 w-4" />,
             onSelect: () => void togglePin(message),
           },
-        finder.enabled &&
-          !outgoing && {
+        !outgoing && {
             label: t("messageFinder.copyMessageLink"),
             icon: <MdLink className="h-4 w-4" />,
             onSelect: () => {
@@ -2194,33 +2188,31 @@ export const TextChannelView = memo(function TextChannelView({
             </>
           )}
         </h2>
-        {finder.enabled && (
-          <>
-            <Tooltip content={t("messageFinder.pinned")}>
-              <button
-                type="button"
-                onClick={() => openFinder("pins")}
-                aria-label={t("messageFinder.pinned")}
-                className={headerButton(finderPanel === "pins")}
-              >
-                <MdPushPin className="h-4 w-4" />
-                {/* On the first of the two only: two badges side by side
-                    read as decoration rather than as news. */}
-                <NewBadge id={MESSAGE_FINDER_FEATURE} />
-              </button>
-            </Tooltip>
-            <Tooltip content={t("messageFinder.search")}>
-              <button
-                type="button"
-                onClick={() => openFinder("search")}
-                aria-label={t("messageFinder.search")}
-                className={headerButton(finderPanel === "search")}
-              >
-                <MdSearch className="h-4 w-4" />
-              </button>
-            </Tooltip>
-          </>
-        )}
+        <>
+          <Tooltip content={t("messageFinder.pinned")}>
+            <button
+              type="button"
+              onClick={() => openFinder("pins")}
+              aria-label={t("messageFinder.pinned")}
+              className={headerButton(finderPanel === "pins")}
+            >
+              <MdPushPin className="h-4 w-4" />
+              {/* On the first of the two only: two badges side by side
+                  read as decoration rather than as news. */}
+              <NewBadge id={MESSAGE_FINDER_FEATURE} />
+            </button>
+          </Tooltip>
+          <Tooltip content={t("messageFinder.search")}>
+            <button
+              type="button"
+              onClick={() => openFinder("search")}
+              aria-label={t("messageFinder.search")}
+              className={headerButton(finderPanel === "search")}
+            >
+              <MdSearch className="h-4 w-4" />
+            </button>
+          </Tooltip>
+        </>
         <Tooltip content={t("groups.textChannelView.groupMembers")}>
           <button
             type="button"

@@ -18,7 +18,7 @@ import {
 } from "@/lib/avatarBuilder";
 import { avatarShapeOf, shapeRoundingClass, stripAvatarShape, type AvatarShape } from "@/lib/avatarShape";
 import { AVATAR_BUILDER_FEATURE } from "@/lib/clipsMode";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { useAuth } from "@/lib/AuthContext";
 import { useI18n } from "@/lib/useI18n";
 
@@ -59,14 +59,10 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 /**
- * The way into the editor, in the avatar picker. Its own component so the
- * experiment is only asked about (and an exposure only counted) once the picker
- * is actually open, not on every profile somebody looks at.
+ * The way into the editor, in the avatar picker.
  */
 export function AvatarBuilderEntry({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n();
-  const { enabled } = useFeature(AVATAR_BUILDER_FEATURE, { track: true });
-  if (!enabled) return null;
   return (
     <button
       type="button"

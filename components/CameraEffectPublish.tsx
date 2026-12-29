@@ -2,18 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MdLock, MdOpenInNew, MdOutlineShowChart, MdPublish } from "react-icons/md";
+import { MdOpenInNew, MdOutlineShowChart, MdPublish } from "react-icons/md";
 import { useAuth } from "@/lib/AuthContext";
 import { updateCustomCameraEffect, type CustomCameraEffect } from "@/lib/cameraCustomEffects";
 import {
-  CAMERA_WORKSHOP_EVENTS,
-  CAMERA_WORKSHOP_FEATURE,
   publishWorkshopEffect,
-  trackWorkshop,
   unpublishWorkshopEffect,
 } from "@/lib/cameraEffectWorkshop";
 import { accountTierOf, THEME_BAN_MESSAGE, TIER_NAMES, tierAtLeast } from "@/lib/entitlements";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { openProModal } from "@/lib/proModal";
 import { useT } from "@/lib/useI18n";
 
@@ -42,15 +39,10 @@ const CHIP_OFF =
 export function CameraEffectPublish({ effect }: { effect: CustomCameraEffect }) {
   const t = useT();
   const { account } = useAuth();
-  const enabled = useFeature(CAMERA_WORKSHOP_FEATURE, { track: false }).enabled;
   const hasPlan = Boolean(account && tierAtLeast(accountTierOf(account.flags), PUBLISH_TIER));
-  // Exposure: this section shown to an account that would otherwise see it locked.
-  const freePublish =
-    useFeature(FREE_PUBLISH_FEATURE, { track: enabled && Boolean(account) && !hasPlan && !effect.sourceId }).enabled &&
-    Boolean(account);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string; upgrade?: boolean } | null>(null);
-  if (!enabled) return null;
+  if (!account) return null;
 
   const title = <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{t("cameraWorkshop.publishTitle")}</h3>;
 
@@ -63,44 +55,22 @@ export function CameraEffectPublish({ effect }: { effect: CustomCameraEffect }) 
     );
   }
 
-  const viaExperiment = !hasPlan && freePublish;
-  if (!hasPlan && !freePublish) {
-    return (
-      <section className="flex flex-col gap-1.5">
-        {title}
-        <button
-          type="button"
-          onClick={() => {
-            trackWorkshop(CAMERA_WORKSHOP_EVENTS.locked);
-            openProModal("camfx_publish", PUBLISH_TIER);
-          }}
-          className={`${CHIP} ${CHIP_OFF} inline-flex items-center gap-1 self-start`}
-        >
-          <MdLock className="h-3 w-3 text-amber-500" />
-          {t("cameraWorkshop.publish")}
-          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">{TIER_NAMES[PUBLISH_TIER]}</span>
-        </button>
-      </section>
-    );
-  }
-
   const publish = async () => {
     setBusy(true);
     setMessage(null);
     const result = await publishWorkshopEffect(effect);
     setBusy(false);
     if (result.ok) {
-      if (viaExperiment) trackFreePublish(FREE_PUBLISH_EVENTS.publish);
+      if (!hasPlan) trackFreePublish(FREE_PUBLISH_EVENTS.publish);
       setMessage({ error: false, text: t(result.updated ? "cameraWorkshop.updated" : "cameraWorkshop.published") });
     } else if (result.reason === "limit") {
-      if (viaExperiment) trackFreePublish(FREE_PUBLISH_EVENTS.limit);
+      if (!hasPlan) trackFreePublish(FREE_PUBLISH_EVENTS.limit);
       setMessage({
         error: true,
-        text: t(viaExperiment ? "cameraWorkshop.freeLimitReached" : "cameraWorkshop.limitReached", { limit: result.limit ?? 0 }),
-        upgrade: viaExperiment,
+        text: t(!hasPlan ? "cameraWorkshop.freeLimitReached" : "cameraWorkshop.limitReached", { limit: result.limit ?? 0 }),
+        upgrade: !hasPlan,
       });
     } else if (result.reason === "plan") {
-      // The site thought it could (a local override, or the experiment just ended).
       setMessage({ error: true, text: t("cameraWorkshop.publishError"), upgrade: true });
     } else if (result.reason === "banned") {
       setMessage({ error: true, text: THEME_BAN_MESSAGE });
@@ -172,7 +142,7 @@ export function CameraEffectPublish({ effect }: { effect: CustomCameraEffect }) 
         <button
           type="button"
           onClick={() => {
-            if (viaExperiment) trackFreePublish(FREE_PUBLISH_EVENTS.upgrade);
+            if (!hasPlan) trackFreePublish(FREE_PUBLISH_EVENTS.upgrade);
             openProModal("camfx_publish", PUBLISH_TIER);
           }}
           className={`${CHIP} ${CHIP_OFF} inline-flex items-center gap-1 self-start`}

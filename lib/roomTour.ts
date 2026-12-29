@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 
 // O tutorial da sala para quem entra no GoLive pela primeira vez: um balão
 // que passa por cada controle (microfone, tela, chat, ...) com "Pular
@@ -69,19 +69,13 @@ function subscribe(listener: () => void) {
   };
 }
 
-/**
- * Se o tour deve aparecer agora. `track` conta a exposição só para quem ainda
- * está "pendente" — sem isso, todo visitante antigo entraria no denominador.
- */
+/** Se o tour deve aparecer agora: só para quem ainda está "pendente". */
 export function useRoomTour() {
   const pending = useSyncExternalStore(subscribe, () => cached === "pending", () => false);
-  const feature = useFeature(ROOM_TOUR_FEATURE, { track: pending });
   const finish = useCallback(() => write("done"), []);
   return {
     pending,
-    ready: feature.ready,
-    enabled: feature.enabled,
-    /** Não volta mais — chamado ao pular, ao concluir, ou para o controle. */
+    /** Não volta mais — chamado ao pular ou ao concluir. */
     finish,
   };
 }

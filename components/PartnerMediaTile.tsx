@@ -20,7 +20,6 @@ import {
   trackPartnerClick,
   trackPartnerClickReward,
   trackPartnerVideoOpen,
-  usePartnerExperiment,
 } from "@/lib/partnerExperiment";
 import { PartnerClickRewardPill } from "@/components/PartnerClickReward";
 import { formatProductPrice, trackProductClick, trackProductVideoOpen } from "@/lib/affiliateProducts";
@@ -133,12 +132,8 @@ export function PartnerMediaTile({
   const cardClickRewardActive = Boolean(
     partner.clickRewardPoints && clickRewardAppliesTo(partner, "card")
   );
-  // The partner-ctr treatment's "earn" look (see PartnerClickReward) — only
-  // while the points are still there to collect.
-  const inExperiment = usePartnerExperiment();
   const earnLook = Boolean(
-    inExperiment &&
-      cardClickRewardActive &&
+    cardClickRewardActive &&
       partner.id &&
       !hasClaimedPartnerReward(partner.id, "click")
   );

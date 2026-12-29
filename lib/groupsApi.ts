@@ -89,7 +89,7 @@ export interface GroupSummary {
   archived?: boolean;
 }
 
-/** A folder in this person's own list of groups (experiment group-organize). */
+/** A folder in this person's own list of groups. */
 export interface GroupFolder {
   id: string;
   name: string;
@@ -638,10 +638,6 @@ export const setGroupNotify = (groupId: string, level: GroupNotifyLevel) =>
 /** "Silenciar sala" for this person, or undoing it — see GroupChannel.muted. */
 export const setChannelMuted = (groupId: string, channelId: string, muted: boolean) =>
   request<{ muted: boolean }>("PUT", `/groups/${enc(groupId)}/channels/${enc(channelId)}/mute`, { muted });
-
-/** Rearranges your own list of groups (the rail). Answers with the order that now holds. */
-export const setGroupOrder = (ids: string[]) =>
-  request<{ ids: string[] }>("PUT", "/groups/order", { ids });
 
 /** The whole arrangement, folders included — see GroupRailLayout. Answers with what holds. */
 export const saveRailLayout = (layout: GroupRailLayout) =>

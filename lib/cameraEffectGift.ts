@@ -18,7 +18,7 @@ import { signalingClient, type SentCameraEffect } from "./signalingClient";
 import { selectReceivedCameraEffect } from "./signalingSelectors";
 import { useSignalingSelector } from "./useSignalingSelector";
 
-// "Colocar efeito" (experiment "camera-effect-others"), what travels and what it
+// "Colocar efeito", what travels and what it
 // becomes. The names of the ready-made effects go over the socket; what is too big
 // for a frame (a made effect's images, an image as the background) is uploaded once
 // as a gift for that one person, and their browser downloads it by id. Nothing of it

@@ -1,29 +1,19 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { MdAdd, MdAutoAwesome, MdEdit, MdExplore, MdLock, MdMovie, MdScreenShare, MdUpload, MdVideocam } from "react-icons/md";
+import { MdAdd, MdAutoAwesome, MdEdit, MdExplore, MdMovie, MdScreenShare, MdUpload, MdVideocam } from "react-icons/md";
 import { MenuToggleRow } from "@/components/MenuToggleRow";
 import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import {
   CAMERA_BACKGROUNDS,
   CAMERA_COLORS,
-  CAMERA_EFFECTS_3D_FEATURE,
   CAMERA_EFFECTS_FEATURE,
   CAMERA_FACES,
   CAMERA_FACES_3D,
   CAMERA_REACTIONS,
-  CAMERA_STREAM_BG_EVENTS,
-  CAMERA_STREAM_BG_FEATURE,
-  CAMERA_WARP_FEATURE,
   CAMERA_WARPS,
-  CUSTOM_BACKGROUND_TIER,
-  CUSTOM_BG_FREE_FEATURE,
-  canUseCustomBackground,
-  planAllowsCustomBackground,
   setCameraEffect,
   setCustomCameraBackground,
-  STREAM_BACKGROUND_TIER,
-  trackStreamBackground,
   useCameraEffectSettings,
   useCameraEffectsStatus,
   useCustomCameraBackground,
@@ -44,11 +34,8 @@ import {
   useCustomCameraEffects,
 } from "@/lib/cameraCustomEffects";
 import { CAMERA_WORKSHOP_FEATURE } from "@/lib/cameraEffectWorkshop";
-import { setTileExperimentMode, trackTileExperiment, TILE_EXPERIMENT_EVENTS } from "@/lib/clipsMode";
+import { setTileExperimentMode } from "@/lib/clipsMode";
 import { useAuth } from "@/lib/AuthContext";
-import { TIER_NAMES } from "@/lib/entitlements";
-import { openProModal } from "@/lib/proModal";
-import { useFeature } from "@/lib/features";
 import { useT } from "@/lib/useI18n";
 
 // "Efeitos de câmera": the switch and what to draw. On a computer it is the
@@ -169,41 +156,14 @@ function EffectGroup<K extends keyof CameraEffectSettings>({
   );
 }
 
-// "Seu fundo": an image of the person's own, Pro Max and up. Below the plan it
-// is still shown, locked, and opens the plans. With the plan and no image yet
-// it asks for one; with one, it picks it, and a second chip swaps the image.
+// "Seu fundo": an image of the person's own. With none yet it asks for one; with
+// one, it picks it, and a second chip swaps the image.
 export function CustomBackgroundChips({ selected, turnOn }: { selected: boolean; turnOn?: () => void }) {
   const t = useT();
-  const { account } = useAuth();
-  // Experiment "custom-bg-free" unlocks it below the plan. Only counted as an
-  // exposure for whoever it changes something for: the plan already has it.
-  const planAllows = planAllowsCustomBackground(account?.flags);
-  const free = useFeature(CUSTOM_BG_FREE_FEATURE, { track: !planAllows }).enabled;
-  const allowed = canUseCustomBackground(account?.flags, free);
   const image = useCustomCameraBackground();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  if (!allowed) {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          trackTileExperiment(TILE_EXPERIMENT_EVENTS.cameraEffects.bgLocked);
-          openProModal("camfx_custom_bg", CUSTOM_BACKGROUND_TIER);
-        }}
-        title={t("watch.watchRoom.cameraEffectCustomBgLocked", { plan: TIER_NAMES[CUSTOM_BACKGROUND_TIER] })}
-        className={`${CHIP} ${CHIP_OFF} inline-flex items-center gap-1`}
-      >
-        <MdLock className="h-3 w-3 text-amber-500" />
-        {t("watch.watchRoom.cameraEffectCustomBg")}
-        <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-          {TIER_NAMES[CUSTOM_BACKGROUND_TIER]}
-        </span>
-      </button>
-    );
-  }
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -270,14 +230,14 @@ export function CustomBackgroundChips({ selected, turnOn }: { selected: boolean;
   );
 }
 
-// "Meus efeitos" (experiment "camera-custom-effects"): one chip per effect the
+// "Meus efeitos": one chip per effect the
 // person made, the pencil on the one picked, and the way to make another. The
 // editor itself is rendered by the room (see openCustomEffectEditor).
 export function CustomEffectChips({ selected, turnOn }: { selected: string; turnOn?: () => void }) {
   const t = useT();
   const effects = useCustomCameraEffects();
-  // Experiment "camera-effects-workshop". An exposure is this chip being shown.
-  const hasWorkshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: true }).enabled;
+  // The workshop is for accounts.
+  const hasWorkshop = Boolean(useAuth().account);
   const picked = effects.some((effect) => effect.id === selected) ? selected : "none";
   const create = () => {
     const effect = createCustomCameraEffect(t("watch.watchRoom.cameraCustomDefaultName", { count: effects.length + 1 }));
@@ -365,44 +325,19 @@ const STREAM_ICONS: Record<StreamBackgroundSource["kind"], typeof MdVideocam> = 
   file: MdMovie,
 };
 
-// "Transmissão ao vivo" (experiment "camera-stream-bg", Pro Max and up): one
-// chip per transmission in the room with a picture, and picking one puts it
-// behind the person, live. Below the plan it is one locked chip that opens
-// the plans, like "Seu fundo" — and "custom-bg-free" unlocks it the same way. Its own little block, under the backgrounds:
+// "Transmissão ao vivo": one chip per transmission in the room with a picture, and
+// picking one puts it behind the person, live. Its own little block, under the backgrounds:
 // it changes with the room, where those never do.
 export function StreamBackgroundPicker({ selected, turnOn }: { selected: boolean; turnOn?: () => void }) {
   const t = useT();
-  const { account } = useAuth();
-  // Exposure: this block shown to someone in the experiment.
-  const inExperiment = useFeature(CAMERA_STREAM_BG_FEATURE, { track: true }).enabled;
   const sources = useStreamBackgroundSources();
   const picked = useStreamBackgroundSelected();
-  // Its exposure is counted by "Seu fundo", always shown beside this.
-  const free = useFeature(CUSTOM_BG_FREE_FEATURE, { track: false }).enabled;
-  if (!inExperiment) return null;
-  const allowed = canUseCustomBackground(account?.flags, free);
 
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-zinc-500 dark:text-zinc-400">{t("watch.watchRoom.cameraEffectStreamBg")}</span>
       <div className="flex flex-wrap gap-1">
-        {!allowed ? (
-          <button
-            type="button"
-            onClick={() => {
-              trackStreamBackground(CAMERA_STREAM_BG_EVENTS.locked);
-              openProModal("camfx_stream_bg", STREAM_BACKGROUND_TIER);
-            }}
-            title={t("watch.watchRoom.cameraEffectStreamBgLocked", { plan: TIER_NAMES[STREAM_BACKGROUND_TIER] })}
-            className={`${CHIP} ${CHIP_OFF} inline-flex items-center gap-1`}
-          >
-            <MdLock className="h-3 w-3 text-amber-500" />
-            {t("watch.watchRoom.cameraEffectStreamBgPick")}
-            <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-              {TIER_NAMES[STREAM_BACKGROUND_TIER]}
-            </span>
-          </button>
-        ) : sources.length === 0 ? (
+        {sources.length === 0 ? (
           <span className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
             {t("watch.watchRoom.cameraEffectStreamBgEmpty")}
           </span>
@@ -437,13 +372,8 @@ export function CameraEffectsPanel({ on, standalone = false }: { on: boolean; st
   const t = useT();
   const settings = useCameraEffectSettings();
   const status = useCameraEffectsStatus();
-  // Experiment "camera-effects-3d": the 3D faces after the others, and the
-  // reactions. An exposure is this panel being shown to someone in it.
-  const has3d = useFeature(CAMERA_EFFECTS_3D_FEATURE, { track: true }).enabled;
-  // Experiment "camera-warp": the warps, after the faces. Exposure the same way.
-  const hasWarp = useFeature(CAMERA_WARP_FEATURE, { track: true }).enabled;
-  // Experiment "camera-custom-effects": "Meus efeitos". Exposure the same way.
-  const hasCustom = useFeature(CAMERA_CUSTOM_FEATURE, { track: true }).enabled;
+  // "Meus efeitos" is for accounts.
+  const hasCustom = Boolean(useAuth().account);
   const turnOn = standalone && !on ? () => setTileExperimentMode("cameraEffects", true) : undefined;
   return (
     <div className="flex flex-col">
@@ -469,33 +399,29 @@ export function CameraEffectsPanel({ on, standalone = false }: { on: boolean; st
           <EffectGroup
             name="face"
             title={t("watch.watchRoom.cameraEffectFace")}
-            options={has3d ? [...CAMERA_FACES, ...CAMERA_FACES_3D] : CAMERA_FACES}
+            options={[...CAMERA_FACES, ...CAMERA_FACES_3D]}
             value={settings.face}
             turnOn={turnOn}
           />
-          {hasWarp && (
+          <EffectGroup
+            name="warp"
+            title={t("watch.watchRoom.cameraEffectWarp")}
+            options={CAMERA_WARPS}
+            value={settings.warp}
+            turnOn={turnOn}
+          />
+          <div className="flex flex-col gap-1">
             <EffectGroup
-              name="warp"
-              title={t("watch.watchRoom.cameraEffectWarp")}
-              options={CAMERA_WARPS}
-              value={settings.warp}
+              name="reactions"
+              title={t("watch.watchRoom.cameraEffectReactions")}
+              options={CAMERA_REACTIONS}
+              value={settings.reactions}
               turnOn={turnOn}
             />
-          )}
-          {has3d && (
-            <div className="flex flex-col gap-1">
-              <EffectGroup
-                name="reactions"
-                title={t("watch.watchRoom.cameraEffectReactions")}
-                options={CAMERA_REACTIONS}
-                value={settings.reactions}
-                turnOn={turnOn}
-              />
-              <span className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-                {t("watch.watchRoom.cameraEffectReactionsHint")}
-              </span>
-            </div>
-          )}
+            <span className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+              {t("watch.watchRoom.cameraEffectReactionsHint")}
+            </span>
+          </div>
           <EffectGroup
             name="background"
             title={t("watch.watchRoom.cameraEffectBackground")}

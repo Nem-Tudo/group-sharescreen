@@ -3,7 +3,6 @@
 import { useSyncExternalStore } from "react";
 import { trackTileExperiment, TILE_EXPERIMENT_EVENTS } from "./clipsMode";
 import { trackFeatureEvent } from "./features";
-import { accountTierOf, tierAtLeast } from "./entitlements";
 import { isMobileDevice } from "./announcement";
 import {
   CAMERA_CUSTOM_EVENTS,
@@ -18,7 +17,7 @@ import {
   type CustomSticker,
 } from "./cameraCustomEffects";
 
-// "Efeitos de câmera" (experiment "camera-effects"): background blur, colour
+// "Efeitos de câmera": background blur, colour
 // filters and face overlays (dog, cat, sunglasses, clown, crown, bunny, bear,
 // pig, mustache, heart eyes, devil, angel, pirate, party hat) drawn into
 // the camera before it is sent, so whoever watches needs nothing at all.
@@ -89,10 +88,10 @@ export type CameraFace =
   | "tophat3d"
   | "viking3d";
 
-// The reactions (experiment "camera-effects-3d"): on or off, beside the face.
+// The reactions: on or off, beside the face.
 export type CameraReactions = "none" | "on";
 
-// The warps (experiment "camera-warp"): the picture of the face moved around
+// The warps: the picture of the face moved around
 // its landmarks, no drawing on top. Beside the face, so a dog nose can go on
 // a fat face.
 export type CameraWarp =
@@ -196,46 +195,26 @@ function trackWarp(name: string, value?: number) {
 }
 
 /**
- * `settings` as they may actually be drawn: a 3D face (or a warp) taken away
- * from whoever is not in its experiment, and the custom background (or a
- * transmission as the background) from whoever is not on the plan for it, or
- * has no image stored (no transmission picked, or it ended).
+ * `settings` as they may actually be drawn: the custom background
+ * (or a transmission as the background) taken away from whoever has no image
+ * stored (no transmission picked, or it ended), and an effect of the person's
+ * own that no longer exists.
  */
 export function effectiveCameraEffects(
   settings: CameraEffectSettings,
-  allow3d: boolean,
   allowCustomBackground: boolean,
-  allowWarp: boolean,
   allowStreamBackground: boolean,
   allowCustomEffect: boolean
 ): CameraEffectSettings {
   let next = settings;
   if (!allowCustomEffect && next.custom !== "none") next = { ...next, custom: "none" };
   if (!allowStreamBackground && next.background === "stream") next = { ...next, background: "none" };
-  if (!allowWarp && next.warp !== "none") next = { ...next, warp: "none" };
-  if (!allow3d && CAMERA_FACES_3D.includes(next.face)) next = { ...next, face: "none" };
-  if (!allow3d && next.reactions !== "none") next = { ...next, reactions: "none" };
   if (!allowCustomBackground && next.background === "custom") next = { ...next, background: "none" };
   return next;
 }
 
 // ---------------------------------------------------------------------------
-// The custom background (Pro Max and up)
-
-export const CUSTOM_BACKGROUND_TIER = "premium_max" as const;
-
-// Experiment "custom-bg-free": the custom background for anyone, whatever
-// the plan, to see whether it gets used (and whether locking it sells Pro Max).
-export const CUSTOM_BG_FREE_FEATURE = "custom-bg-free";
-
-/** The plan alone, without the experiment: what decides who it changes anything for. */
-export function planAllowsCustomBackground(flags: readonly string[] | undefined | null): boolean {
-  return tierAtLeast(accountTierOf(flags), CUSTOM_BACKGROUND_TIER);
-}
-
-export function canUseCustomBackground(flags: readonly string[] | undefined | null, free: boolean): boolean {
-  return free || planAllowsCustomBackground(flags);
-}
+// The custom background
 
 // A JPEG data URL in localStorage: shrunk to fit MAX_CUSTOM_BACKGROUND_SIDE so
 // it stays a couple of hundred KB, well inside the quota, and is there again
@@ -731,7 +710,7 @@ export function setCameraEffectsTarget(settings: CameraEffectSettings | null) {
 }
 
 // ---------------------------------------------------------------------------
-// The effects the person made (experiment "camera-custom-effects")
+// The effects the person made
 //
 // The worker only ever holds the picked one, and the images that one uses. Sent
 // before the settings, so that it knows from the start whether the face model
@@ -823,8 +802,7 @@ async function pushCustomImage(target: Worker, imageId: string) {
 subscribeCustomCameraEffects(pushCustomEffect);
 
 // ---------------------------------------------------------------------------
-// A transmission as the background (Pro Max and up, experiment
-// "camera-stream-bg")
+// A transmission as the background
 //
 // Someone's screen or camera in the room (or one's own screen) behind the
 // person, live. The room's own track for it is cloned — stopping the clone
@@ -835,10 +813,8 @@ subscribeCustomCameraEffects(pushCustomEffect);
 // gets its track.
 
 export const CAMERA_STREAM_BG_FEATURE = "camera-stream-bg";
-export const STREAM_BACKGROUND_TIER = CUSTOM_BACKGROUND_TIER;
 export const CAMERA_STREAM_BG_EVENTS = {
   pick: "camera_stream_bg_pick", // escolheu uma transmissão como fundo
-  locked: "camera_stream_bg_locked", // clicou no cadeado (abaixo do Pro Max)
   error: "camera_stream_bg_error", // os quadros da transmissão não chegaram ao worker
 };
 

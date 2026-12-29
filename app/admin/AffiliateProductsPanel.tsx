@@ -18,7 +18,7 @@ import {
 } from "@/lib/adminApi";
 import { AffiliateProductCard } from "@/components/AffiliateProductCard";
 import { partnerRewardPopupSize, type PartnerRewardPopupData } from "@/components/PartnerRewardModal";
-import { AFFILIATE_PRODUCTS_FEATURE, formatProductPrice, productDiscountPercent } from "@/lib/affiliateProducts";
+import { formatProductPrice, productDiscountPercent } from "@/lib/affiliateProducts";
 import type { StoreProduct } from "@/lib/storefront";
 import { StoreProductCard } from "@/app/store/StoreProductCard";
 // The store card's look, for the preview (it is global CSS: the store page loads the same file).
@@ -429,8 +429,7 @@ export function AffiliateProductsPanel({ context = "ads" }: { context?: "ads" | 
         </p>
       ) : (
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Entram em rotação no mesmo espaço dos anúncios acima. Só aparecem para quem está no experiment{" "}
-          <code>{AFFILIATE_PRODUCTS_FEATURE}</code> (aba Features). Para quem também está no lado &quot;on&quot; de{" "}
+          Entram em rotação no mesmo espaço dos anúncios acima. Para quem está no lado &quot;on&quot; de{" "}
           <code>{AFFILIATE_PERSONALIZED_FEATURE}</code>, o produto é escolhido pelos interesses marcados nele e pelas
           categorias das salas onde a pessoa passa tempo (guardadas só no navegador dela). Produtos &quot;Só na
           loja&quot; ficam fora daqui.

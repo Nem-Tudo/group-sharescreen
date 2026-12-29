@@ -55,7 +55,7 @@ function ChatRow({ width }: { width: string }) {
 }
 
 export function RoomSkeleton({ hosted: hostedProp }: { hosted?: boolean } = {}) {
-  // Framed by the group shell (experiment "room-shell", xl up only): the bar
+  // Framed by the group shell (xl up only): the bar
   // on top is the shell's, already on screen, and so is the padding around the
   // columns — the skeleton leaves both of its own out while framed. Read from the
   // shell's context on the room's page; the room itself, mounted at the root

@@ -10,11 +10,11 @@ import {
   usePartnerRewardStatus,
   type PartnerCardData,
 } from "./partner";
-import { trackPartnerImpression, trackPartnerSessionView, usePartnerExperiment } from "./partnerExperiment";
+import { trackPartnerImpression, trackPartnerSessionView } from "./partnerExperiment";
 import { hasUnclaimedPartnerReward, usePartnerAdsMode } from "./partnerAdsMode";
 import { usePartnerCreative } from "./partnerSchedule";
 import { isPageHidden, onPageHiddenChange } from "./pageHidden";
-import { trackProductImpression, useAffiliateProductsFeature } from "./affiliateProducts";
+import { trackProductImpression } from "./affiliateProducts";
 import { interestQuery, useAffiliatePersonalizedFeature } from "./affiliateInterests";
 
 const ROTATE_INTERVAL_MS = 3 * 60 * 1000;
@@ -57,17 +57,10 @@ export function usePartnerAd({ visible = true }: { visible?: boolean } = {}) {
     fetchKindRef.current = fetchKind;
   }, [fetchKind]);
 
-  // Whether the roll may land on an affiliate product. Exposure is counted
-  // only once the slot is on screen (see slotOnScreen's effect further down).
   const [slotOnScreen, setSlotOnScreen] = useState(false);
-  const productsFeature = useAffiliateProductsFeature({ track: slotOnScreen });
-  const withProductsRef = useRef(productsFeature.enabled);
-  useEffect(() => {
-    withProductsRef.current = productsFeature.enabled;
-  }, [productsFeature.enabled]);
-  // Which product, for someone who gets products at all: exposure only then,
-  // since for anybody else the experiment changes nothing on screen.
-  const personalizedFeature = useAffiliatePersonalizedFeature({ track: slotOnScreen && productsFeature.enabled });
+  // Whether the products offered go by this browser's interests. Exposure is counted
+  // only once the slot is on screen (see slotOnScreen's effect further down).
+  const personalizedFeature = useAffiliatePersonalizedFeature({ track: slotOnScreen });
   const personalizedRef = useRef(personalizedFeature.enabled);
   useEffect(() => {
     personalizedRef.current = personalizedFeature.enabled;
@@ -79,21 +72,20 @@ export function usePartnerAd({ visible = true }: { visible?: boolean } = {}) {
   );
 
   // The first fetch waits for that answer. Auth is still resolving when this
-  // mounts, so asking straight away would never include products, and somebody
-  // on the experiment would get three minutes of plain ads before the first
-  // rotation. A latch, so an account refresh later on cannot refetch the slot.
+  // mounts, so asking straight away would never go by the interests before the
+  // first rotation. A latch, so an account refresh later on cannot refetch the slot.
   const [featureGateOpen, setFeatureGateOpen] = useState(false);
   useEffect(() => {
-    const ready = productsFeature.ready && personalizedFeature.ready;
+    const ready = personalizedFeature.ready;
     const timer = setTimeout(() => setFeatureGateOpen(true), ready ? 0 : FEATURE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [productsFeature.ready, personalizedFeature.ready]);
+  }, [personalizedFeature.ready]);
 
   // Initial HTTP fetch
   useEffect(() => {
     if (fetchKind === "none" || !featureGateOpen) return;
     const controller = new AbortController();
-    fetchPartner(controller.signal, null, fetchKind === "rewards", withProductsRef.current, personalization())
+    fetchPartner(controller.signal, null, fetchKind === "rewards", true, personalization())
       .then(applyServedPartner)
       .catch(() => {
         applyServedPartner(null);
@@ -114,7 +106,7 @@ export function usePartnerAd({ visible = true }: { visible?: boolean } = {}) {
         signal,
         currentIdRef.current,
         fetchKindRef.current === "rewards",
-        withProductsRef.current,
+        true,
         personalization()
       )
         .then(applyServedPartner)
@@ -135,9 +127,6 @@ export function usePartnerAd({ visible = true }: { visible?: boolean } = {}) {
   const loaded = fetched && mode !== null;
   // What an impression needs: a slot on screen, with an ad drawn in it.
   const shown = visible && loaded && !hidden;
-  // The click-through experiment's exposure: counted here, where a slot is on
-  // screen, for both sides — its events below are what it compares.
-  usePartnerExperiment({ track: shown });
   useEffect(() => {
     const timer = setTimeout(() => setSlotOnScreen(shown), 0);
     return () => clearTimeout(timer);

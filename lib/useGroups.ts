@@ -12,7 +12,6 @@ import {
   saveRailLayout,
   setChannelMuted,
   setGroupArchived,
-  setGroupOrder,
   type GroupDetail,
   type GroupMessage,
   type GroupRailLayout,
@@ -42,8 +41,8 @@ interface GroupsState {
   groups: GroupSummary[] | null;
   groupsError: string | null;
   /**
-   * How this person arranges the list — folders and their order (experiment
-   * group-organize, see lib/groupRailLayout). Null until read, and from an API
+   * How this person arranges the list — folders and their order
+   * (see lib/groupRailLayout). Null until read, and from an API
    * too old to send one; `groups` is already in its order either way.
    */
   layout: GroupRailLayout | null;
@@ -468,40 +467,8 @@ function inOrder(groups: GroupSummary[], ids: readonly string[]): GroupSummary[]
   return [...named, ...rest];
 }
 
-let orderSeq = 0;
-/** Saves still on their way — while any is, the socket's echo of an older one is ignored. */
-let ordersInFlight = 0;
-
-/**
- * Rearranges this person's list of groups — dragged on the rail. Drawn at
- * once, then saved; the server's answer (the order that holds) replaces it,
- * and a failure re-reads the list so what is drawn is what is kept.
- */
-export function reorderGroups(ids: string[]): void {
-  if (!state.groups) return;
-  const next = inOrder(state.groups, ids);
-  if (next.every((g, i) => g.id === state.groups![i]?.id)) return;
-  setState({ groups: next });
-  const seq = ++orderSeq;
-  ordersInFlight += 1;
-  void setGroupOrder(next.map((g) => g.id)).then((result) => {
-    ordersInFlight -= 1;
-    // A newer drag already went out; its answer is the one that counts.
-    if (seq !== orderSeq) return;
-    if (result.ok) {
-      if (state.groups) setState({ groups: inOrder(state.groups, result.ids) });
-      // The arrangement held here is the old one now; the list's own answer
-      // says the new one (folders move with their first group — see the API's
-      // applyFlatOrder), and it is one cheap request.
-      if (state.layout) void refreshGroups();
-    } else {
-      void refreshGroups();
-    }
-  });
-}
-
 let layoutSeq = 0;
-/** Layout saves still on their way — see ordersInFlight, the same idea. */
+/** Saves still on their way — while any is, the socket's echo of an older one is ignored. */
 let layoutsInFlight = 0;
 
 /** The server's answer to a layout change: the arrangement, and the groups in its order. */
@@ -511,7 +478,7 @@ function applyLayoutAnswer(layout: GroupRailLayout, ids: readonly string[]) {
 
 /**
  * Saves a new arrangement of the list — folders made, moved, renamed, undone
- * (experiment group-organize, see lib/groupRailLayout). Drawn at once, then
+ * (see lib/groupRailLayout). Drawn at once, then
  * saved; the server's answer replaces it, and a failure re-reads the list.
  */
 export function saveLayout(next: GroupRailLayout): void {
@@ -620,7 +587,7 @@ function handleEvent(event: GroupSocketEvent) {
     }
     case "group-order": {
       // Rearranged on another of this person's devices.
-      if (state.groups && ordersInFlight === 0 && Array.isArray(event.ids)) {
+      if (state.groups && Array.isArray(event.ids)) {
         setState({ groups: inOrder(state.groups, event.ids.filter((id): id is string => typeof id === "string")) });
       }
       return;
@@ -628,7 +595,7 @@ function handleEvent(event: GroupSocketEvent) {
     case "group-layout": {
       // Folders or the shelf changed — on another device, or this one's own
       // save coming back (ignored while any is on its way; its answer counts).
-      if (!state.groups || layoutsInFlight > 0 || ordersInFlight > 0) return;
+      if (!state.groups || layoutsInFlight > 0) return;
       const layout = event.layout as GroupRailLayout | undefined;
       const ids = Array.isArray(event.ids) ? event.ids.filter((id): id is string => typeof id === "string") : null;
       if (!layout || !Array.isArray(layout.order) || !Array.isArray(layout.folders) || !ids) return;

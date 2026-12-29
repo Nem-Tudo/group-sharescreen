@@ -25,7 +25,6 @@ import {
   usePendingExploreRequest,
 } from "@/components/groups/groupSearch";
 import { useAuth } from "@/lib/AuthContext";
-import { useGroupOrganize } from "@/lib/groupOrganize";
 import { GROUPS_ROOMS_PATH, inviteCodeFromInput, invitePath } from "@/lib/groupLinks";
 import type { GroupSummary } from "@/lib/groupsApi";
 import { prefetchGroup, useMyGroups } from "@/lib/useGroups";
@@ -58,9 +57,7 @@ export function GroupsHome() {
   const { openPopup } = useNtPopups();
   const { account, loading } = useAuth();
   const { groups: all } = useMyGroups();
-  // On the shelf (experiment group-organize): kept off this list too.
-  const organize = useGroupOrganize({ track: false });
-  const groups = useMemo(() => (all && organize ? all.filter((g) => !g.archived) : all), [all, organize]);
+  const groups = useMemo(() => (all ? all.filter((g) => !g.archived) : all), [all]);
   const canCreate = Boolean(account);
   const hasGroups = Boolean(groups && groups.length > 0);
 

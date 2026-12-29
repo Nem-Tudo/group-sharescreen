@@ -71,7 +71,7 @@ export type MicNoiseGraph = {
   // this graph's to close.
   audioCtx: AudioContext;
   source: MediaStreamAudioSourceNode;
-  // "Várias entradas de áudio" (experiment "multi-mic"): the other inputs
+  // "Várias entradas de áudio": the other inputs
   // mixed into the same chain, one source per capture. Empty for everybody
   // else. They join at the very top, so suppression, the leveler and the
   // volume dial apply to the mix exactly as they do to a single microphone.
@@ -533,7 +533,7 @@ function watchInputs(graph: MicNoiseGraph) {
 }
 
 /**
- * Soft mute (experiment "mic-soft-mute"): lets go of the microphone — the
+ * Soft mute: lets go of the microphone — the
  * device is released and the browser's indicator goes off — while the graph,
  * and with it the track every peer connection is sending, stays exactly as it
  * is. What goes out meanwhile is digital silence on connections that are

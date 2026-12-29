@@ -4,13 +4,13 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { useAuth } from "./AuthContext";
 import { useAccountToken } from "./accountApi";
 import { useDirectMessagesWindow } from "./dmWindow";
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 import { GROUP_VOICE_PREFIX, parseGroupsPath } from "./groupLinks";
 import { isCallRoomHandle, isThemeRoomHandle } from "./roomsApi";
 import { refreshGroups, useGroupsSlice } from "./useGroups";
 import { useMediaQuery } from "./useMediaQuery";
 
-// Experiment "room-shell": an ordinary room's page drawn inside the group
+// An ordinary room's page drawn inside the group
 // shell (components/groups/GroupAppShell) — the rail of groups down the left,
 // the conversations in the top bar, and the room in the middle with its own
 // columns (participants, chat), the way a group's voice room already is.
@@ -27,10 +27,8 @@ import { useMediaQuery } from "./useMediaQuery";
 //   - for an ordinary room — not a group's voice room (its group draws it),
 //     a direct call's room (its conversation does) or a theme preview room.
 //
-// Both sides of the experiment run the same test (`eligible`), so the events
-// below compare like with like. The side that gets the frame can switch it off
-// in the room's "⋯" (`switchedOff`, per browser), which puts the room back as
-// it was and is itself counted.
+// It can be switched off in the room's "⋯" (`switchedOff`, per browser), which
+// puts the room back as it was and is itself counted.
 
 export const ROOM_SHELL_FEATURE = "room-shell";
 
@@ -38,11 +36,11 @@ export const ROOM_SHELL_FEATURE = "room-shell";
 export const ROOM_SHELL_QUERY = "(min-width: 80rem)";
 
 export const ROOM_SHELL_EVENTS = {
-  /** From a room's page straight to a group's page (both sides). */
+  /** From a room's page straight to a group's page. */
   toGroup: "room_shell_to_group",
-  /** The private messages opened while a room's page is on screen (both sides). */
+  /** The private messages opened while a room's page is on screen. */
   dmOpen: "room_shell_dm_open",
-  /** Five more minutes in an ordinary room's call, on any page (both sides). value = 5. */
+  /** Five more minutes in an ordinary room's call, on any page. value = 5. */
   callMinutes: "room_shell_call_5min",
   /** The rail and the participants folded away (1) or brought back (2). */
   fold: "room_shell_fold",
@@ -75,12 +73,12 @@ export function isOrdinaryRoomHandle(handle: string): boolean {
 // take them out of it: the public rooms, the map, their friends, a profile,
 // their own screen, the themes, Pro. These pages live under app/(shell) too,
 // and the shell frames them on the same terms as a room's page — xl up, an
-// account with groups, in the experiment. Everywhere else they are drawn
+// account with groups. Everywhere else they are drawn
 // exactly as they always were (see GroupAppShell's `plainPage`).
 //
 // The home is the one page left out on purpose: it is the site's front door,
 // the landing page and the search result, and the groups layout has a home of
-// its own (experiment groups-hub).
+// its own.
 
 /** The first segment of every page the shell may frame, and the name it is counted under. */
 const SHELL_PAGES = ["rooms", "worldmap", "friends", "me", "user", "badges", "workshop", "theme", "pro"] as const;
@@ -135,8 +133,8 @@ function useSwitchedOff(): boolean {
 // ─── Remembered answer ────────────────────────────────────────────────────
 //
 // Whether a room's page last opened inside the frame on this browser. The
-// account, the experiment and the list of groups each take a request to
-// learn, and until all three are in, this is the answer: a returning person
+// account and the list of groups each take a request to learn, and until both
+// are in, this is the answer: a returning person
 // sees the page they saw last time from the first frame, instead of the plain
 // room and then, a beat later, the whole layout moving.
 
@@ -165,27 +163,24 @@ export interface RoomShellState {
   /** The frame is drawn around this room's page. */
   on: boolean;
   /**
-   * Every fact known, and this visit is one either side of the experiment
-   * would count: an ordinary room, xl up, an account with groups, in the
-   * experiment. What the events below are counted against.
+   * Every fact known, and this is a page the frame is for: an ordinary room's,
+   * xl up, an account with groups. Whoever gets the switch, and what the events
+   * below are counted for.
    */
   eligible: boolean;
-  /** The frame's side of the experiment, eligible — whoever gets the switch. */
-  available: boolean;
   /** Switched off in the room's "⋯" on this browser. */
   switchedOff: boolean;
 }
 
-const OFF: RoomShellState = { on: false, eligible: false, available: false, switchedOff: false };
+const OFF: RoomShellState = { on: false, eligible: false, switchedOff: false };
 
 /**
  * `handle` is the room whose page is being drawn, or null when the page is no
- * room's. `track` counts the exposure — true only where the frame is drawn
- * (the shell); everywhere else reads the same answer without counting it.
+ * room's.
  */
 export function useRoomShell(
   handle: string | null,
-  { track, page = false }: { track: boolean; /** One of the site's other pages (see shellPageOf). */ page?: boolean }
+  { page = false }: { /** One of the site's other pages (see shellPageOf). */ page?: boolean } = {}
 ): RoomShellState {
   const wide = useMediaQuery(ROOM_SHELL_QUERY);
   const accountToken = useAccountToken();
@@ -198,15 +193,13 @@ export function useRoomShell(
   // A page the frame is for: an ordinary room's, or one of the site's other pages.
   const ordinary = (handle !== null && isOrdinaryRoomHandle(handle)) || page;
   const facts = ordinary && wide && Boolean(account) && hasGroups === true;
-  const feature = useFeature(ROOM_SHELL_FEATURE, { track: track && facts });
-  const inExperiment = feature.group !== null;
   // Read once per page: the remembered answer stands in only until the real
   // one is known, and is rewritten below as soon as it is.
   const [remembered] = useState(() => (typeof window === "undefined" ? false : readRemembered()));
 
   // The groups are only asked for when they decide something: an account, on
-  // a room's page, wide enough, in the experiment. Anybody else costs no request.
-  const needsGroups = ordinary && wide && Boolean(account) && inExperiment && hasGroups === null;
+  // a room's page, wide enough. Anybody else costs no request.
+  const needsGroups = ordinary && wide && Boolean(account) && hasGroups === null;
   useEffect(() => {
     if (needsGroups) void refreshGroups();
   }, [needsGroups]);
@@ -217,10 +210,7 @@ export function useRoomShell(
     on = false;
     settled = false;
   } else if (account) {
-    if (!feature.enabled) {
-      on = feature.ready ? false : remembered;
-      settled = feature.ready;
-    } else if (hasGroups === null) {
+    if (hasGroups === null) {
       on = remembered;
       settled = false;
     } else {
@@ -242,8 +232,7 @@ export function useRoomShell(
   if (!ordinary) return OFF;
   return {
     on,
-    eligible: facts && inExperiment,
-    available: facts && feature.enabled,
+    eligible: facts,
     switchedOff,
   };
 }
@@ -264,7 +253,7 @@ export function useRoomShellHosted(): boolean {
 // ─── Events ───────────────────────────────────────────────────────────────
 
 /**
- * The page-level events, run by the shell on both sides: leaving a room's page
+ * The page-level events, run by the shell: leaving a room's page
  * for a group's, and opening the private messages over a room's page.
  * `eligibleRoom` is whether the page on screen is an eligible room's.
  */

@@ -10,8 +10,8 @@ import { translate } from "@/lib/i18n";
 import { selectChamadoGoingNudge } from "@/lib/signalingSelectors";
 import { chamadoPath, refreshChamados } from "@/lib/chamados";
 
-// Tells the author of a chamado that somebody said "Tô dentro" (experiment
-// chamados). Mounted at the layout root beside ProfileCommentNotifier and
+// Tells the author of a chamado that somebody said "Tô dentro".
+// Mounted at the layout root beside ProfileCommentNotifier and
 // built the same way: the socket message is the only moment there is to
 // announce it, the bell everywhere, the sound only on the connection elected
 // to make it.

@@ -58,17 +58,13 @@ import {
 import { SocialLinks } from "@/components/SocialLinks";
 import { ThemeSegmented } from "@/components/ThemeToggle";
 import { DEFAULT_AVATAR_PATH } from "@/components/UserAvatar";
-import { useDiscordBotHidden } from "@/lib/discordBotHidden";
 import { useAuth } from "@/lib/AuthContext";
 import { trackEvent } from "@/lib/analytics";
-import { ACCOUNT_DELETE_FEATURE } from "@/lib/accountDelete";
 import { avatarShapeClass } from "@/lib/avatarShape";
 import { DEVELOPERS_URL } from "@/lib/botsApi";
 import { useCallSession } from "@/lib/callSession";
 import { openDirectMessages } from "@/lib/dmWindow";
-import { useFeature } from "@/lib/features";
 import { useIsAppShell } from "@/lib/mobileShell";
-import { NOTIFICATION_SETTINGS_FEATURE } from "@/lib/notificationSettings";
 import {
   closeSettings,
   setSettingsCallSlot,
@@ -109,13 +105,11 @@ export function SettingsDialog({ onRequestAccount }: { onRequestAccount: (mode: 
   const { account } = useAuth();
   const wide = useMediaQuery(SM_BREAKPOINT_QUERY);
   const call = useCallSession();
-  // Counted here, the one place the screen is offered from in this experiment.
-  const notifications = useFeature(NOTIFICATION_SETTINGS_FEATURE, { track: Boolean(account) }).enabled;
 
   const sections: SectionEntry[] = [
     { id: "account", label: t("settingsHub.section.account"), icon: MdPersonOutline, scope: account ? "account" : undefined },
     { id: "appearance", label: t("settingsHub.section.appearance"), icon: MdPalette, scope: "device" },
-    ...(account && notifications
+    ...(account
       ? [{ id: "notifications" as const, label: t("common.notifications"), icon: MdNotificationsNone }]
       : []),
     { id: "general", label: t("settingsHub.section.general"), icon: MdTune, scope: "device" },
@@ -295,8 +289,6 @@ function AccountSection({ onRequestAccount }: { onRequestAccount: (mode: Account
   const { account, points, logout } = useAuth();
   const state = useSignalingSelector(selectAccountMenu, shallow);
   const appShell = useIsAppShell();
-  // Counted here when it is what this person sees — see lib/accountDelete.ts.
-  const accountDelete = useFeature(ACCOUNT_DELETE_FEATURE, { track: Boolean(account && !account.bot) });
   const [renaming, setRenaming] = useState(false);
   const [nameInput, setNameInput] = useState("");
 
@@ -378,7 +370,7 @@ function AccountSection({ onRequestAccount }: { onRequestAccount: (mode: Account
               tone="red"
               chevron={false}
             />
-            {accountDelete.enabled && !account.bot && (
+            {!account.bot && (
               <Row href="/me/excluir" onClick={closeSettings} icon={MdDeleteOutline} label={t("accountDelete.row")} tone="danger" />
             )}
           </Section>
@@ -529,7 +521,6 @@ function ExtrasSection() {
 function AboutSection() {
   const t = useT();
   const appShell = useIsAppShell();
-  const { show: showBot } = useDiscordBotHidden();
   return (
     <div className="flex flex-col gap-4">
       <Section>
@@ -539,7 +530,7 @@ function AboutSection() {
           label={t("watch.watchRoom.reportABug")}
         />
         {!appShell && <AppRow onClick={closeSettings} />}
-        {showBot && <Row href="/discord-bot" onClick={closeSettings} icon={FaDiscord} label={t("common.discordBot")} />}
+        <Row href="/discord-bot" onClick={closeSettings} icon={FaDiscord} label={t("common.discordBot")} />
         <Row href="/terms" onClick={closeSettings} icon={MdDescription} label={t("common.termsOfUse")} />
       </Section>
       <SocialLinks title={null} className="text-center" />

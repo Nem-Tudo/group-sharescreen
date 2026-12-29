@@ -54,7 +54,6 @@ import {
 import { useGroupVoiceControls, useGroupVoiceLive } from "@/lib/groupVoiceSession";
 import { banMember, kickMember, setMemberRoles, transferGroup, type GroupDetail } from "@/lib/groupsApi";
 import { refreshGroup } from "@/lib/useGroups";
-import { useFeature } from "@/lib/features";
 import { NewBadge } from "@/components/NewBadge";
 import {
   GROUP_MOVE_FEATURE,
@@ -334,11 +333,10 @@ function MemberMenu({ detail, target }: { detail: GroupDetail; target: GroupProf
   // list follows too.
   const fromChannelId = voiceChannelOf(detail, target.id);
   const mayMove = fromChannelId !== null && mayMoveMember(detail, target.id);
-  const moveFeature = useFeature(GROUP_MOVE_FEATURE, { group: groupId, track: mayMove });
   const destinations = mayMove
     ? detail.channels.filter((c) => canMoveTo(detail, target.id, c, fromChannelId))
     : [];
-  const canMove = mayMove && moveFeature.enabled && destinations.length > 0;
+  const canMove = mayMove && destinations.length > 0;
 
   function act(fn: () => void) {
     fn();

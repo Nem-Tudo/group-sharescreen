@@ -7,7 +7,7 @@ import { signalingClient } from "@/lib/signalingClient";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
 import { selectRoom } from "@/lib/signalingSelectors";
 import { isActiveGroupVoiceRoom, useGroupVoiceSession } from "@/lib/groupVoiceSession";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { NewBadge, markFeatureUsed } from "./NewBadge";
 import { CameraEffectForOthersRow } from "./CameraEffectForOthers";
 import { DisplayUserName } from "./DisplayUserName";
@@ -222,8 +222,7 @@ export function MemberActionsMenu({
   // exposure only where the button would actually show.
   const groupSession = useGroupVoiceSession();
   const groupId = inGroupRoom ? groupSession?.groupId ?? null : null;
-  const silenceFeature = useFeature(ROOM_ADMIN_MUTE_FEATURE, { room, group: groupId, track: canSilenceRoom });
-  const canSilence = canSilenceRoom && silenceFeature.enabled;
+  const canSilence = canSilenceRoom;
 
   let body: ReactNode;
   if (confirmingBan) {

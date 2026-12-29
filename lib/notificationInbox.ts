@@ -29,9 +29,9 @@ export type NotificationKind =
   | "gift"
   | "theme-like"
   | "camera-effect-like"
-  // Somebody commented on this account's profile (experiment profile-comments).
+  // Somebody commented on this account's profile.
   | "profile-comment"
-  // Somebody said "Tô dentro" on this account's chamado (experiment chamados).
+  // Somebody said "Tô dentro" on this account's chamado.
   | "chamado-going";
 
 export interface InboxNotification {

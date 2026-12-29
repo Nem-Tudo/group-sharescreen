@@ -1,5 +1,5 @@
-// The room chat's phone layout, part of the room redesign (experiment
-// room-redesign, lib/roomRedesign): no per-message
+// The room chat's phone layout, part of the room redesign
+// (lib/roomRedesign): no per-message
 // buttons (drag a message to answer it, hold it for its actions — see
 // lib/messageGestures), a pill composer, and a sheet with two heights that
 // goes full while the keyboard is up and hides the bottom bar behind it.

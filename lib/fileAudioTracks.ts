@@ -1,7 +1,6 @@
 "use client";
 
-// Choosing the audio track of somebody else's local file (experiment
-// "file-audio-tracks").
+// Choosing the audio track of somebody else's local file.
 //
 // The file lives on the broadcaster's machine, which decodes every track (see
 // multiAudioEngine) and sends each viewer one of them: the room default, or
@@ -25,8 +24,6 @@ import { formatLocale, translate } from "./i18n";
 import { codecLabel } from "./mediaDemux/codecs";
 import type { AudioTrackInfo } from "./mediaDemux";
 import { trackFeatureEvent } from "./features";
-
-export const FILE_AUDIO_TRACKS_FEATURE = "file-audio-tracks";
 
 export const FILE_AUDIO_TRACKS_EVENTS = {
   /** A file with several audio tracks started playing (value: how many). */

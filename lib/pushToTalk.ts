@@ -36,8 +36,6 @@ export const PUSH_TO_TALK_BADGE = "push-to-talk";
 const EVENTS = TILE_EXPERIMENT_EVENTS.pushToTalk;
 
 export interface PushToTalkState {
-  /** In the experiment — whether or not the switch is on. */
-  available: boolean;
   /** The person's own switch in "Mais opções". */
   on: boolean;
   /** Switched on, in the app, and with a key recorded: the mic is gated. */
@@ -164,7 +162,6 @@ export function usePushToTalk(): PushToTalkState {
   }, [active, combo]);
 
   return {
-    available: mode.available,
     on: mode.on,
     active,
     needsKey: mode.active && inApp && combo === "",

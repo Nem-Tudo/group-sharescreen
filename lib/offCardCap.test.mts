@@ -5,7 +5,6 @@
 
 import assert from "node:assert/strict";
 import { PeerQualityRegistry, senderQualityState } from "./peerQualityController.ts";
-import { setClassicSend } from "./classicSend.ts";
 import { setOffCardCap } from "./offCardCap.ts";
 import type { SenderSample } from "./mediaStats.ts";
 
@@ -58,7 +57,6 @@ const onCard: SenderSample = {
   powerEfficient: true,
 };
 
-setClassicSend(false);
 Object.defineProperty(globalThis.navigator, "hardwareConcurrency", { value: 1, configurable: true });
 
 async function sixViewers(capped: boolean) {

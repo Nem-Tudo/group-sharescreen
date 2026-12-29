@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getSignalingHttpBase } from "@/lib/roomsApi";
 import { usePeopleOnline } from "@/lib/peopleOnline";
 import { trackEvent } from "@/lib/analytics";
 import { useSignalingSelector, shallow } from "@/lib/useSignalingSelector";
@@ -19,7 +18,6 @@ import {
   hasClaimedPartnerReward,
   markPartnerRewardClaimed,
   usePartnerRewardStatus,
-  type PartnerClickRewardPlacement,
   type PartnerCardData,
   fetchPartner,
   partnerSquareImage,
@@ -43,7 +41,6 @@ import {
   trackPartnerClick,
   trackPartnerClickReward,
   trackPartnerVideoOpen,
-  usePartnerExperiment,
   type PartnerClickSpot,
 } from "@/lib/partnerExperiment";
 import { PartnerClickRewardHint, PartnerClickRewardPill } from "@/components/PartnerClickReward";
@@ -236,10 +233,6 @@ export function PartnerCard({
   const [collapsedState, setCollapsed] = useState(true);
   const isStage = layout === "stage";
   const collapsed = !isStage && collapsedState;
-  // The partner-ctr treatment: the bar's own CTA and the "earn" look for click
-  // points. Exposure is counted by usePartnerAd, where the slot is known to be
-  // on screen, so this only reads the answer.
-  const inExperiment = usePartnerExperiment();
 
   // Every path that puts a *served* ad on screen goes through here, so each
   // one is one impression. See the impression effect below, which keys off
@@ -553,7 +546,7 @@ export function PartnerCard({
   }
   const cardSpot: PartnerClickSpot = isStage ? "stage" : "sidebar";
   // Click points in the experiment's "earn" look (see PartnerClickReward).
-  const earnLook = inExperiment && cardClickRewardActive && Boolean(data.clickRewardPoints);
+  const earnLook = cardClickRewardActive && Boolean(data.clickRewardPoints);
 
   // The watch-to-earn button, in whichever card is on screen: an ad's or a product's.
   const rewardButton = showingRealAd && data.id && data.rewardVideoUrl && data.rewardPoints ? (
@@ -711,7 +704,7 @@ export function PartnerCard({
               one line a phone shows by default can be acted on without
               opening the card first. Only while folded — open, the card's
               own button is right there. */}
-          {inExperiment && collapsed && (
+          {collapsed && (
             <a
               href={displayData.buttonUrl}
               target="_blank"

@@ -134,13 +134,13 @@ import { BotBrowser } from "@/components/bots/BotBrowser";
 import { AuraTab } from "@/components/groups/AuraTab";
 import { useAuraOf } from "@/components/groups/AuraMark";
 import { EmojiManager } from "@/components/EmojiManager";
-import { CUSTOM_EMOJI_BADGE, CUSTOM_EMOJI_FEATURE } from "@/lib/customEmoji";
+import { CUSTOM_EMOJI_BADGE } from "@/lib/customEmoji";
 import { BASE_GROUP_EMOJI_SLOTS, DEFAULT_AURA_LEVELS } from "@/lib/groupAura";
 import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import { trackFeatureEvent, useFeature } from "@/lib/features";
 import { FaDiscord } from "react-icons/fa";
 import { DISCORD_RPC_FEATURE } from "@/lib/discordRpc";
-import { GROUP_AURA_BADGE, GROUP_AURA_FEATURE } from "@/lib/groupAura";
+import { GROUP_AURA_BADGE } from "@/lib/groupAura";
 import {
   canManage,
   membersRevalidateKey,
@@ -667,8 +667,8 @@ export function CreateGroupDialog({ closePopup }: PopupProps<object>) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  // Starting from a Discord server template (experiment "discord-template").
-  const discordTemplate = useFeature(DISCORD_TEMPLATE_FEATURE, { track: true }).enabled;
+  // Starting from a Discord server template takes an account.
+  const discordTemplate = Boolean(useAuth().account);
   const [template, setTemplate] = useState<DiscordTemplatePreview | null>(null);
 
   async function onPickIcon(e: ChangeEvent<HTMLInputElement>) {
@@ -1081,9 +1081,6 @@ export function GroupSettingsDialog({ closePopup, data }: PopupProps<{ groupId: 
   const { detail } = useGroupDetail(groupId);
   const can = (key: Parameters<typeof canManage>[1]) => (detail ? canManage(detail, key) : false);
   const isOwner = detail?.me.role === "owner";
-  // The exposure is counted where the way in is (the group menu's "Aura").
-  const aura = useFeature(GROUP_AURA_FEATURE, { group: groupId, track: false });
-  const customEmojis = useFeature(CUSTOM_EMOJI_FEATURE, { group: groupId, track: false });
   // A tab row on a desktop; on a phone, the list of sections a phone's own
   // settings are, each opening full screen with a way back to the list.
   // Eleven tabs in a row that scrolls sideways hid most of them off the edge.
@@ -1100,9 +1097,9 @@ export function GroupSettingsDialog({ closePopup, data }: PopupProps<{ groupId: 
     { id: "invites", label: translate("groups.groupDialogs.invites"), show: can("manageGroup") || can("createInvites"), icon: MdLink, block: 1 },
     { id: "members", label: translate("common.members"), show: true, icon: MdPeopleOutline, block: 1 },
     // For everybody in the experiment: anybody with a plan may lift the group.
-    { id: "aura", label: translate("groups.aura.title"), show: aura.enabled, badge: <NewBadge id={GROUP_AURA_BADGE} />, icon: MdAutoAwesome, block: 0 },
+    { id: "aura", label: translate("groups.aura.title"), show: true, badge: <NewBadge id={GROUP_AURA_BADGE} />, icon: MdAutoAwesome, block: 0 },
     // For everybody in the experiment to see; adding one is "Gerenciar grupo".
-    { id: "emojis", label: translate("customEmoji.emojisTab"), show: customEmojis.enabled, badge: <NewBadge id={CUSTOM_EMOJI_BADGE} />, icon: MdEmojiEmotions, block: 0 },
+    { id: "emojis", label: translate("customEmoji.emojisTab"), show: true, badge: <NewBadge id={CUSTOM_EMOJI_BADGE} />, icon: MdEmojiEmotions, block: 0 },
     // For everybody, like the name menu's "Explorar bots": finding one is not
     // running the group; adding one is, and the list offers that only to whoever may.
     { id: "bots", label: translate("botDirectory.title"), show: true, icon: MdSmartToy, block: 2 },
@@ -1227,7 +1224,7 @@ export function GroupSettingsDialog({ closePopup, data }: PopupProps<{ groupId: 
           groupId={groupId}
           groupName={detail.group.name}
           // Only where there is an Aura tab to go to (inside the experiment).
-          onGoToAura={aura.enabled ? () => open("aura") : undefined}
+          onGoToAura={() => open("aura")}
         />
       )}
       {current === "members" && <MembersTab groupId={groupId} />}

@@ -2,10 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { getDesktopBridge } from "./desktop";
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
+import { useAuth } from "./AuthContext";
 import { translate } from "@/lib/i18n";
-
-export const TASKBAR_CALL_CONTROLS_FEATURE = "taskbar-call-controls";
 
 export const TASKBAR_CALL_CONTROLS_EVENTS = {
   mic: "taskbar_call_mic",
@@ -35,10 +34,9 @@ export function useTaskbarCallControls({
 }) {
   const bridge = getDesktopBridge();
   const supported = Boolean(bridge?.setCallControls);
-  // Exposure only where the buttons can exist: a browser or another system
-  // would count people who could never see them.
-  const enabled = useFeature(TASKBAR_CALL_CONTROLS_FEATURE, { track: supported && active }).enabled;
-  const show = supported && active && enabled;
+  // For accounts, like the rest of the app shell's extras.
+  const { account } = useAuth();
+  const show = supported && active && Boolean(account);
 
   const handlers = useRef({ onToggleMic, onToggleDeafen, onLeave });
   useEffect(() => {

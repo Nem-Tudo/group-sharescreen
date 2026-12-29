@@ -40,7 +40,6 @@ import {
   type SharpCandidate,
 } from "./sendAdaptation";
 import { sendCodecFrom, sendHintFor, SHARP_CODEC } from "./videoCodecPreferences";
-import { isClassicSend, onClassicSendChange } from "./classicSend";
 import { isH264Send, onH264SendChange } from "./h264Send";
 import { isSteadyCodec, SharpPace } from "./sharpPace";
 import { isVideoH264, onVideoH264Change, VideoSeen } from "./videoH264";
@@ -62,13 +61,6 @@ export type DegradationMode = "text" | "balanced" | "motion";
 // estimator has not ramped up, and only gives it back below a QP the lower
 // resolution never reaches. See lib/sendAdaptation, which does that job instead.
 const SEND_PREFERENCE: RTCDegradationPreference = "maintain-resolution";
-
-// Outside experiment sq-new-send: how it was before.
-const CLASSIC_PREFERENCE: Record<DegradationMode, RTCDegradationPreference> = {
-  text: "maintain-resolution",
-  balanced: "balanced",
-  motion: "maintain-framerate",
-};
 
 // In every browser that matters here, and not yet in TypeScript's own idea of one.
 type EncodingWithCodec = RTCRtpEncodingParameters & { codec?: RTCRtpCodec };
@@ -166,7 +158,6 @@ function ensureMachineWatch() {
     planSharp();
     for (const c of liveControllers) c.apply();
   };
-  onClassicSendChange(again);
   onH264SendChange(again);
   onOffCardCapChange(again);
   onVideoH264Change(again);
@@ -321,7 +312,7 @@ export class PeerQualityController {
     return {
       tier,
       ceilingKbps: this.ceilingKbps(tier),
-      degradationPreference: this.preference(),
+      degradationPreference: SEND_PREFERENCE,
       linkCapHeight: this.link.capHeight,
       machineLevel: machine.level,
       paused: this.paused,
@@ -353,7 +344,7 @@ export class PeerQualityController {
 
   /** This connection as chooseSharp sees it; nothing when it is out of the running. */
   sharpCandidate(now: number, calm: boolean): SharpCandidate[] {
-    if (!this.choosesCodec || this.sharpRefused || this.paused || isClassicSend() || isH264Send()) return [];
+    if (!this.choosesCodec || this.sharpRefused || this.paused || isH264Send()) return [];
     if (!machineCapFor(machine.level, this.degradation).sharp) return [];
     return [
       {
@@ -447,7 +438,7 @@ export class PeerQualityController {
 
   // Experiment sq-offcard-cap: whether this connection is held to OFF_CARD_CAP.
   private offCardCapped(): boolean {
-    return isOffCardCap() && !isClassicSend() && this.choosesCodec && !this.sharp && this.offCard;
+    return isOffCardCap() && this.choosesCodec && !this.sharp && this.offCard;
   }
 
   // What the machine holds every connection to, and, off the card, what this one is held to.
@@ -460,17 +451,13 @@ export class PeerQualityController {
     };
   }
 
-  private preference(): RTCDegradationPreference {
-    return isClassicSend() ? CLASSIC_PREFERENCE[this.degradation] : SEND_PREFERENCE;
-  }
-
   // Not lowered for a link that is short: the estimator already holds the encoder
   // to what the link carries, and it can only learn the link recovered by being
   // allowed to use it. The machine is another matter (see heldCeilingKbps).
   private ceilingKbps(tier: QualityTier): number {
     const full = encoderCeilingKbps(tier, this.bitrateCeilingKbps);
     const spec = tierSpec(tier);
-    const ceiling = isClassicSend() ? full : heldCeilingKbps(full, this.heldCap(), spec.height, spec.frameRate);
+    const ceiling = heldCeilingKbps(full, this.heldCap(), spec.height, spec.frameRate);
     return this.routeCapped() ? Math.min(ceiling, RELAY_ROUTE_MAX_KBPS) : ceiling;
   }
 
@@ -579,7 +566,7 @@ export class PeerQualityController {
 
   /** Feed one telemetry sample for this peer. */
   onSample(sample: SenderSample) {
-    if (this.disposed || this.paused || isClassicSend()) return;
+    if (this.disposed || this.paused) return;
     const measuredWidth = sample.sourceWidth ?? 0;
     const measuredHeight = sample.sourceHeight ?? 0;
     if (measuredWidth > 0 && measuredHeight > 0) {
@@ -648,7 +635,7 @@ export class PeerQualityController {
   }
 
   private targetFps(): number {
-    const cap = isClassicSend() ? null : this.heldCap().fps;
+    const cap = this.heldCap().fps;
     const fps = tierSpec(this.sentTier()).frameRate;
     return cap ? Math.min(cap, fps) : fps;
   }
@@ -656,7 +643,6 @@ export class PeerQualityController {
   /** The height to send at, once every cap has had its say. */
   private sentHeight(): number {
     const height = tierSpec(this.sentTier()).height;
-    if (isClassicSend()) return height;
     const heldHeight = this.heldCap().height;
     return Math.min(height, this.link.capHeight ?? height, heldHeight ?? height);
   }
@@ -688,11 +674,11 @@ export class PeerQualityController {
   apply() {
     if (this.disposed) return;
     const tier = this.sentTier();
-    const preference = this.preference();
+    const preference = SEND_PREFERENCE;
     const scale = scaleForHeight(this.sentHeight(), this.captureWidth, this.captureHeight);
     const framerate = this.targetFps();
     // A channel that cannot choose its codec has nowhere to go off the card to.
-    const active = !this.paused || isClassicSend() || (!this.choosesCodec && this.onCard);
+    const active = !this.paused || (!this.choosesCodec && this.onCard);
     const sharp = this.choosesCodec ? this.sharp : null;
     const offCard = this.sentOffCard();
     if (this.restartsOnCard(scale, active, sharp, offCard)) this.startLow();

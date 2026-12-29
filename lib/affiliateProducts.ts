@@ -1,6 +1,6 @@
 "use client";
 
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 import { formatLocale } from "./i18n";
 import { noteProductClick, noteProductImpression } from "./affiliateInterests";
 
@@ -9,13 +9,8 @@ import { noteProductClick, noteProductImpression } from "./affiliateInterests";
 // affiliateProductStore.ts has the model, the admin panel's "Anúncios" tab the
 // list and the ads-vs-products slider).
 //
-// Behind an experiment (user target): only someone on it asks the API for
-// products at all, so control keeps seeing exactly the ads it saw before. The
-// slot's own events are comparable across the two sides: partner_impression /
-// partner_click stay real ads only, and product_* below are the products', so
-// "clicks in the slot" on the treatment side is the sum of the two.
-
-export const AFFILIATE_PRODUCTS_FEATURE = "affiliate-products";
+// partner_impression / partner_click stay real ads only, and product_* below
+// are the products', so "clicks in the slot" is the sum of the two.
 
 export const AFFILIATE_PRODUCT_EVENTS = {
   /** A product served and on screen in a visible tab (once per serve). */
@@ -29,11 +24,6 @@ export const AFFILIATE_PRODUCT_EVENTS = {
   /** Its points collected. value: the points. */
   reward: "product_reward_claim",
 } as const;
-
-/** `track` only where a slot is on screen (usePartnerAd). */
-export function useAffiliateProductsFeature(options: { track?: boolean } = {}) {
-  return useFeature(AFFILIATE_PRODUCTS_FEATURE, { track: options.track ?? false });
-}
 
 /** `interests`: the product's tags, for the personalised experiment's own counts. */
 export function trackProductImpression(interests?: string[]) {

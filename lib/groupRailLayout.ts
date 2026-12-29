@@ -1,7 +1,7 @@
 import type { GroupFolder, GroupRailLayout, GroupSummary } from "./groupsApi";
 
-// Folders and the shelf in somebody's own list of groups (experiment
-// group-organize) — the client's half of the API's groupLayoutStore. Pure, so
+// Folders and the shelf in somebody's own list of groups
+// — the client's half of the API's groupLayoutStore. Pure, so
 // the rail, the home page's panel and the phone's list all arrange the same
 // way, and every change is "work out the next layout, then save it" (see
 // lib/useGroups' saveLayout).
@@ -292,9 +292,8 @@ export function folderNews(groups: readonly GroupSummary[]): { unread: boolean; 
 /**
  * The groups whose marks count toward the totals — the tab bar's badge, the
  * rail's "@". An archived group's do not: its count is drawn on the shelf
- * itself and nowhere else. Outside the experiment (`organizing` false) there
- * is no shelf to draw, so every group counts, as before.
+ * itself and nowhere else.
  */
-export function countedGroups(groups: readonly GroupSummary[], organizing: boolean): GroupSummary[] {
-  return organizing ? groups.filter((g) => !g.archived) : [...groups];
+export function countedGroups(groups: readonly GroupSummary[]): GroupSummary[] {
+  return groups.filter((g) => !g.archived);
 }

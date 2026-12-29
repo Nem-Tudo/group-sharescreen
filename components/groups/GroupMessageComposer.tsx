@@ -17,9 +17,9 @@ import { AttachMenu, splitPicked } from "@/components/AttachMenu";
 import { AttachmentTray, dataUrlToFile, ImageViewOnceButton } from "@/components/AttachmentTray";
 import { EmojiPickerButton } from "@/components/EmojiPicker";
 import { FILE_DROP_FEATURE, FileDropOverlay, useFileDrop } from "@/components/FileDrop";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { useTypeToFocus } from "@/lib/typeToFocus";
-import { useCustomEmojiEnabled, type EmojiPlace } from "@/lib/customEmoji";
+import { type EmojiPlace } from "@/lib/customEmoji";
 import { EmojiSuggestions } from "@/components/EmojiSuggestions";
 import { GifPicker } from "@/components/GifPicker";
 import { HighlightedTextarea, highlightMentions } from "@/components/HighlightedTextarea";
@@ -670,13 +670,9 @@ export function GroupMessageComposer({
     return () => window.removeEventListener("resize", onResize);
   });
 
-  // ":" for emoji, ":sob:" → 😭, and the picker beside "send" — see
-  // useEmojiAutocomplete. Everything it changes comes back through here.
-  const customEmojiEnabled = useCustomEmojiEnabled(emojiPlace, true);
   const emoji = useEmojiAutocomplete({
     textareaRef: textRef,
     place: emojiPlace,
-    customEnabled: customEmojiEnabled,
     onReplace: (value, caret) => {
       const next = value.slice(0, MAX_LENGTH);
       setText(next);
@@ -1007,12 +1003,10 @@ export function GroupMessageComposer({
     textRef.current?.focus();
   }
 
-  // Files dragged onto the box go where the "+" would send them.
-  const fileDrop = useFeature(FILE_DROP_FEATURE);
   const { dragging, dropProps } = useFileDrop((files) => {
     trackFeatureEvent("chat_file_drop_group", { value: files.length, feature: FILE_DROP_FEATURE });
     addAnything(files);
-  }, fileDrop.enabled && allow.images && !disabled && !editing);
+  }, allow.images && !disabled && !editing);
 
   const canSend = !disabled && (editing || Boolean(text.trim()) || images.length > 0 || uploads.items.length > 0);
 
@@ -1287,7 +1281,6 @@ export function GroupMessageComposer({
         )}
         <EmojiPickerButton
           onPick={emoji.insert}
-          customEnabled={emoji.customEnabled}
           custom={emoji.custom}
           onPickCustom={emoji.insertCustom}
           disabled={disabled}

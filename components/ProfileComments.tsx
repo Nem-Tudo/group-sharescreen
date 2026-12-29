@@ -14,7 +14,7 @@ import {
   MdSettings,
 } from "react-icons/md";
 import { useAuth } from "@/lib/AuthContext";
-import { useFeature, trackFeatureEvent } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { useI18n } from "@/lib/useI18n";
 import { formatLocale, translate, translateCount } from "@/lib/i18n";
 import { emojiLabel } from "@/lib/customEmojiTokens";
@@ -53,7 +53,7 @@ import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import { ReactionPicker } from "@/components/groups/ReactionPicker";
 import { Twemoji } from "@/components/Twemoji";
 
-// Comments on a profile (experiment "profile-comments"), as a card of its own
+// Comments on a profile, as a card of its own
 // under the profile card — on the /user page and in the room's profile popup.
 //
 // Its own card rather than a section inside UserProfileCard: that one wears
@@ -114,11 +114,6 @@ function describeProfileReaction(reaction: ProfileCommentReaction, myName: strin
   return translateCount("groupReactions.reacted", reaction.count, { list, emoji: emojiLabel(reaction.emoji) });
 }
 
-function sameProfile(account: { id: string; username: string } | null, profileId: string): boolean {
-  if (!account) return false;
-  return account.id === profileId || account.username.toLowerCase() === profileId.toLowerCase();
-}
-
 type CommentsState =
   | { status: "loading" }
   | { status: "hidden" }
@@ -174,11 +169,6 @@ export function ProfileComments({
   const { t, tc } = useI18n();
   const { account } = useAuth();
   const { openPopup } = useNtPopups();
-
-  // Only to count the owner's exposure, on their own profile — control and
-  // treatment alike. Whether this profile *has* comments is the API's answer.
-  const viewingOwn = sameProfile(account, profileId);
-  useFeature(PROFILE_COMMENTS_FEATURE, { track: viewingOwn });
 
   // The first page, when it came with the profile (the popup — see
   // PrefetchedCommentsContext): drawn from the first render, no request of

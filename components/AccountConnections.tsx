@@ -13,7 +13,6 @@ import {
 import { useAuth } from "@/lib/AuthContext";
 import { trackEvent } from "@/lib/analytics";
 import { useT } from "@/lib/useI18n";
-import { useAppleLoginVisible } from "@/lib/appleLogin";
 
 // Connect/disconnect Discord and Google on an account that already exists —
 // the path for everyone who registered with a username and password before
@@ -97,12 +96,7 @@ export function AccountConnections() {
     }
   }
 
-  // Apple only where it is on (lib/appleLogin.ts) — or already linked, which
-  // has to stay visible so it can be disconnected.
-  const appleVisible = useAppleLoginVisible(Boolean(providers?.some((p) => p.id === "apple")));
-  const visibleProviders = providers?.filter(
-    (provider) => provider.id !== "apple" || appleVisible || connections?.providers.includes("apple")
-  );
+  const visibleProviders = providers;
 
   // `null` is "still loading", `[]` is "this deployment has no provider
   // configured" — either way there's nothing to offer, so not even the

@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getAccountToken } from "./accountApi";
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 import { getSignalingHttpBase } from "./roomsApi";
 import { translate } from "./i18n";
 
-// Experiment "chamados": somebody calls people to play, watch, talk or study,
+// Somebody calls people to play, watch, talk or study,
 // in a room made for the chamado, and everybody on the site sees it on the
 // groups home's feed and may walk in. The API (sharescreen-api's
 // chamadoRoutes.ts) mints the room — a chamado is never made through the
@@ -41,10 +41,6 @@ export function trackChamado(
   extra?: { value?: number; tags?: Record<string, string> }
 ): void {
   trackFeatureEvent(event, { feature: CHAMADOS_FEATURE, ...extra });
-}
-
-export function useChamadosEnabled({ track }: { track: boolean }): boolean {
-  return useFeature(CHAMADOS_FEATURE, { track }).enabled;
 }
 
 export type ChamadoKind = "play" | "watch" | "talk" | "study";

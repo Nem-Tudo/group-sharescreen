@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { BsCoin } from "react-icons/bs";
 import { FaDiscord } from "react-icons/fa";
-import { useDiscordBotHidden } from "@/lib/discordBotHidden";
 import {
   MdAdminPanelSettings,
   MdAutoAwesome,
@@ -12,14 +11,12 @@ import {
   MdCampaign,
   MdChatBubbleOutline,
   MdChevronRight,
-  MdDeleteOutline,
   MdDescription,
   MdEdit,
   MdLogin,
   MdLogout,
   MdMonitor,
   MdPhoneAndroid,
-  MdNotificationsNone,
   MdOutlineMap,
   MdOutlineSettings,
   MdLocalOffer,
@@ -29,21 +26,16 @@ import {
   MdPersonOutline,
   MdSmartToy,
 } from "react-icons/md";
-import { AccountConnections } from "@/components/AccountConnections";
 import { DiscordRpcSettingsModal } from "@/components/DiscordRpcSettingsModal";
 import { DISCORD_RPC_FEATURE, isDiscordRpcSupported, useDiscordRpcSettings } from "@/lib/discordRpc";
-import { EmailVerification } from "@/components/EmailVerification";
-import { AuthorizedApps } from "@/components/oauth2/AuthorizedApps";
 import { DEVELOPERS_URL } from "@/lib/botsApi";
 import { CompleteOAuthSignupForm } from "@/components/CompleteOAuthSignupForm";
 import { CreateAccountForm } from "@/components/CreateAccountForm";
 import { GlobeIcon } from "@/components/icons";
-import { LanguagePicker } from "@/components/LanguageToggle";
 import { LoginForm } from "@/components/LoginForm";
 import { OAuthButtons } from "@/components/OAuthButtons";
 import { useProOffer } from "@/components/ProOffer";
 import { SocialLinks } from "@/components/SocialLinks";
-import { ThemeSegmented } from "@/components/ThemeToggle";
 import { DEFAULT_AVATAR_PATH } from "@/components/UserAvatar";
 import { useAuth } from "@/lib/AuthContext";
 import { trackEvent } from "@/lib/analytics";
@@ -65,24 +57,17 @@ import useNtPopups from "ntpopups";
 import { NewBadge } from "@/components/NewBadge";
 import { NodeLine } from "@/components/NodeStatus";
 import { PartnerAdsChoice } from "@/components/PartnerAdsChoice";
-import { ReceiveCameraEffectsSetting } from "@/components/CameraEffectForOthers";
 import { PlanLink, PlanRing, planRowClass } from "@/components/UserProfileCard";
 import { WIDE_POPUP_SIZE } from "@/components/groups/dialogKit";
 import { accountTierOf } from "@/lib/entitlements";
-import { ACCOUNT_EMOJI_LIMITS, CUSTOM_EMOJI_BADGE, CUSTOM_EMOJI_FEATURE } from "@/lib/customEmoji";
+import { ACCOUNT_EMOJI_LIMITS, CUSTOM_EMOJI_BADGE } from "@/lib/customEmoji";
 import { trackFeatureEvent, useFeature } from "@/lib/features";
 import { STORE_EVENTS, STORE_FEATURE, useStoreFeature } from "@/lib/storefront";
 import {
   PARTNER_ADS_MODE_BADGE,
-  PARTNER_ADS_MODE_FEATURE,
 } from "@/lib/partnerAdsMode";
-import { ACCOUNT_DELETE_FEATURE } from "@/lib/accountDelete";
 import { useBuysHere, useSellsHere } from "@/lib/storePolicy";
-import {
-  NOTIFICATION_SETTINGS_BADGE,
-  NOTIFICATION_SETTINGS_FEATURE,
-} from "@/lib/notificationSettings";
-import { openSettings, SETTINGS_HUB_BADGE, SETTINGS_HUB_FEATURE } from "@/lib/settingsHub";
+import { openSettings, SETTINGS_HUB_BADGE } from "@/lib/settingsHub";
 
 // "Você" — the last of the bottom tabs (see components/MobileTabBar), and the
 // one screen that holds everything about the person and the app that the
@@ -105,7 +90,6 @@ const secondaryButton =
 
 export function MeScreen() {
   const t = useT();
-  const { show: showBot } = useDiscordBotHidden();
   const state = useSignalingSelector(selectAccountMenu, shallow);
   const { account, points, logout } = useAuth();
   const pro = useProOffer("me_screen");
@@ -116,16 +100,6 @@ export function MeScreen() {
   const [nameInput, setNameInput] = useState("");
   const [oauthTicket, setOAuthTicket] = useState<Extract<OAuthResult, { kind: "ticket" }> | null>(null);
   const appShell = useIsAppShell();
-  // In the settings-hub experiment this screen keeps who you are and your
-  // places, and everything you can change moves to the "Configurações" dialog,
-  // which counts the exposures of what it took with it.
-  const settingsHub = useFeature(SETTINGS_HUB_FEATURE).enabled;
-  // The exposure is counted here because this row is the only place the
-  // screen is offered — see lib/notificationSettings.ts.
-  const notificationSettings = useFeature(NOTIFICATION_SETTINGS_FEATURE, { track: !settingsHub });
-  // Counted here, the one place deleting the account is offered — see
-  // lib/accountDelete.ts.
-  const accountDelete = useFeature(ACCOUNT_DELETE_FEATURE, { track: Boolean(account && !account.bot && !settingsHub) });
   // The store's way in on a phone (the header carries it on a computer).
   const store = useStoreFeature({ track: sells });
 
@@ -274,14 +248,6 @@ export function MeScreen() {
                 lib/notificationSettings.ts) because it is new; the fixes it
                 was built with are not. Counted as an exposure here, which is
                 the one place it is actually offered. */}
-            {notificationSettings.enabled && !settingsHub && (
-              <Row
-                href="/me/notifications"
-                icon={MdNotificationsNone}
-                label={t("common.notifications")}
-                badge={<NewBadge id={NOTIFICATION_SETTINGS_BADGE} />}
-              />
-            )}
             {/* Bots live in the developer dashboard, its own site — opened
                 outside, where the same account signs in. */}
             {!account.bot && (
@@ -313,33 +279,13 @@ export function MeScreen() {
             <Row href={pro.href} onClick={pro.onClick} icon={pro.Icon} iconClassName={pro.iconClassName} label={pro.label} />
           </div>
         )}
-        {settingsHub && (
-          <Row
-            onClick={() => openSettings("me")}
-            icon={MdOutlineSettings}
-            label={t("settingsHub.title")}
-            badge={<NewBadge id={SETTINGS_HUB_BADGE} />}
-          />
-        )}
+        <Row
+          onClick={() => openSettings("me")}
+          icon={MdOutlineSettings}
+          label={t("settingsHub.title")}
+          badge={<NewBadge id={SETTINGS_HUB_BADGE} />}
+        />
       </Section>
-
-      {!settingsHub && account && !account.bot && <MyEmojisSetting flags={account.flags} />}
-
-      {!settingsHub && account && !account.bot && <PartnerAdsSetting features={account.features} />}
-      {!settingsHub && account && !account.bot && <ReceiveCameraEffectsSetting cardClassName={card} />}
-
-      {!settingsHub && account && (
-        // Its own collapsible block, padding included — see AccountConnections.
-        // AuthorizedApps sits in the same card and hides itself when this
-        // account has never signed into anything with "Entrar com GoLive",
-        // so the card stays a single row for almost everybody.
-        <div className={`${card} py-1 empty:hidden`}>
-          <EmailVerification />
-          <AccountConnections />
-          <DiscordRpcSetting bare />
-          <AuthorizedApps />
-        </div>
-      )}
 
       {/* The rest of what there is to find. */}
       <Section title={t("mobile.explore")}>
@@ -357,25 +303,13 @@ export function MeScreen() {
         )}
       </Section>
 
-      {!settingsHub && (
-        <section className={`${card} p-4`}>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{t("common.theme")}</p>
-          <ThemeSegmented />
-          <p className="mt-4 mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            {t("languageToggle.language")}
-          </p>
-          <LanguagePicker />
-        </section>
-      )}
-
       {/* Only the app is ever reopened anywhere (see lib/lastScreen). */}
-      {!settingsHub && appShell && <ReopenLastScreenSetting />}
 
       <Section title={t("mobile.about")}>
         {/* The desktop app's page is about a program for a computer: worth
             finding from a phone's browser, pointless from inside the app. */}
         {!appShell && <AppRow />}
-        {showBot && <Row href="/discord-bot" icon={FaDiscord} label={t("common.discordBot")} />}
+        <Row href="/discord-bot" icon={FaDiscord} label={t("common.discordBot")} />
         <Row href="/terms" icon={MdDescription} label={t("common.termsOfUse")} />
       </Section>
 
@@ -385,9 +319,6 @@ export function MeScreen() {
           {/* Last, under signing out: the one row on this screen that cannot
               be undone. Leads to a page that asks for a fresh sign-in and the
               username typed back before anything happens. */}
-          {!settingsHub && accountDelete.enabled && !account.bot && (
-            <Row href="/me/excluir" icon={MdDeleteOutline} label={t("accountDelete.row")} tone="danger" />
-          )}
         </Section>
       )}
 
@@ -503,8 +434,6 @@ export function Row({
 export function MyEmojisSetting({ flags }: { flags: readonly string[] }) {
   const t = useT();
   const { openPopup } = useNtPopups();
-  const { enabled } = useFeature(CUSTOM_EMOJI_FEATURE, { track: true });
-  if (!enabled) return null;
   const limit = ACCOUNT_EMOJI_LIMITS[accountTierOf(flags)];
   const locked = limit === 0;
   return (
@@ -541,13 +470,10 @@ export function MyEmojisSetting({ flags }: { flags: readonly string[] }) {
  * Which partner ads this account is shown (see lib/partnerAdsMode) — every
  * one, only the ones that still pay it points, or none. A Pro setting: below
  * Pro it is shown locked, like the emojis above, with the way to the plan.
- * Saved on the account at once, so there is no save button; only inside the
- * experiment, whose exposure is counted here, the one place it is offered.
+ * Saved on the account at once, so there is no save button.
  */
 export function PartnerAdsSetting({ features }: { features: readonly string[] | undefined }) {
   const t = useT();
-  const { enabled } = useFeature(PARTNER_ADS_MODE_FEATURE, { track: true });
-  if (!enabled) return null;
   const locked = !features?.includes("no_ads");
   return (
     <section className={`${card} p-4`}>

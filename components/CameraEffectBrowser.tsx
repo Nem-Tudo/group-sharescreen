@@ -34,7 +34,6 @@ import {
 } from "@/lib/cameraCustomEffects";
 import {
   CAMERA_WORKSHOP_EVENTS,
-  CAMERA_WORKSHOP_FEATURE,
   EFFECT_REPORT_REASONS,
   effectLink,
   fetchMyWorkshopEffects,
@@ -52,7 +51,6 @@ import {
   type WorkshopEffect,
   type WorkshopEffectSort,
 } from "@/lib/cameraEffectWorkshop";
-import { useFeature } from "@/lib/features";
 import { useT } from "@/lib/useI18n";
 
 // The effects workshop's grid (see lib/cameraEffectWorkshop), the same in its page
@@ -583,19 +581,16 @@ export function CameraEffectWorkshopPopup({ closePopup }: { closePopup: (hasActi
   );
 }
 
-// The page, at /workshop/effects. Only for who is in the experiment: anyone else
+// The page, at /workshop/effects. Accounts only: a guest
 // goes to the themes, which is the workshop they know.
 export function CameraEffectWorkshopPage() {
   const t = useT();
   const router = useRouter();
-  const workshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: true });
-  const custom = useFeature(CAMERA_CUSTOM_FEATURE, { track: false });
-  const allowed = workshop.enabled && custom.enabled;
-  const decided = workshop.ready && custom.ready;
+  const { account, loading } = useAuth();
   useEffect(() => {
-    if (decided && !allowed) router.replace("/workshop");
-  }, [decided, allowed, router]);
-  if (!allowed) return null;
+    if (!loading && !account) router.replace("/workshop");
+  }, [loading, account, router]);
+  if (!account) return null;
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
       <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">

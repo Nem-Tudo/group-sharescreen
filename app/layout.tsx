@@ -13,8 +13,6 @@ import { LastScreenRestorer } from "@/components/LastScreenRestorer";
 import { AppReminder } from "@/components/AppReminder";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { EventPromoWidget } from "@/components/EventPromoWidget";
-import { AnniversaryPopup } from "@/components/AnniversaryPopup";
-import { AnniversaryBanner } from "@/components/AnniversaryBanner";
 import { SaleTopBar } from "@/components/SaleTopBar";
 import { RegionalPopup } from "@/components/RegionalPopup";
 import { MobileTabBar } from "@/components/MobileTabBar";
@@ -384,9 +382,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <GiftNotifier />
                 {/* And for somebody liking a theme this account made. */}
                 <ThemeLikeNotifier />
-                {/* And for a comment on this account's profile (experiment profile-comments). */}
+                {/* And for a comment on this account's profile. */}
                 <ProfileCommentNotifier />
-                {/* And for a "Tô dentro" on this account's chamado (experiment chamados). */}
+                {/* And for a "Tô dentro" on this account's chamado. */}
                 <ChamadoNotifier />
                 {/* Opens the present somebody arrived holding — see /gift/[code],
                     which redirects here with the code on the URL. */}
@@ -426,9 +424,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                     unless the status feed reports an outage. */}
                 <StatusBanner />
                 <AnnouncementBanner />
-                {/* "3 meses" bar for whoever has not seen the page yet —
-                    experiment, see components/AnniversaryBanner. */}
-                <AnniversaryBanner />
                 {/* The sale on the plans, animated, while one runs — experiment,
                     see components/SaleTopBar. */}
                 <SaleTopBar />
@@ -453,9 +448,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 {/* The "acontecendo agora" corner card, written from the
                     admin's Eventos tab — see components/EventPromoWidget. */}
                 <EventPromoWidget />
-                {/* "Go Live fez 3 meses", once, for people around for a few
-                    days who are in the experiment — see components/AnniversaryPopup. */}
-                <AnniversaryPopup />
                 {/* "Uai, cê é aqui da região!" — once, for people near Santa Rita do
                     Sapucaí who are in the experiment; see components/RegionalPopup. */}
                 <RegionalPopup />

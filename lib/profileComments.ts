@@ -5,7 +5,7 @@ import { getAccountToken } from "./accountApi";
 import { getSignalingHttpBase } from "./roomsApi";
 import { translate } from "@/lib/i18n";
 
-// Comments on a person's profile — experiment "profile-comments".
+// Comments on a person's profile.
 //
 // The API decides who has them, per *profile owner* (see its
 // profileCommentRoutes.ts): a profile outside the experiment answers

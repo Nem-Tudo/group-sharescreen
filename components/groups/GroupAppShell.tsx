@@ -32,7 +32,6 @@ import { GroupsExplore, GroupsHubHome } from "@/components/groups/GroupsHub";
 import { GroupsMobileList } from "@/components/groups/GroupsMobileList";
 import { GroupLink } from "@/components/groups/GroupLink";
 import { useGroupsHub } from "@/lib/groupsHub";
-import { useGroupOrganize } from "@/lib/groupOrganize";
 import { GroupsRoomsPage } from "@/components/groups/GroupsRoomsView";
 import {
   GroupActions,
@@ -42,9 +41,9 @@ import {
 } from "@/components/groups/GroupSidebar";
 import { useAccountToken } from "@/lib/accountApi";
 import { setCallChrome, useCallSession } from "@/lib/callSession";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { useSwipeToOpen } from "@/lib/useSwipeToOpen";
-import { SETTINGS_HUB_FEATURE, useAccountCardOnScreen } from "@/lib/settingsHub";
+import { useAccountCardOnScreen } from "@/lib/settingsHub";
 import { useGuestToken } from "@/lib/guestToken";
 import { groupPath, groupVoiceHandle, parseGroupsPath, type GroupsRoute } from "@/lib/groupLinks";
 import { prefetchChannel } from "@/lib/groupCache";
@@ -69,7 +68,6 @@ import {
   useRoomShell,
   useRoomShellPageEvents,
 } from "@/lib/roomShell";
-import { ROOM_REDESIGN_FEATURE } from "@/lib/roomRedesign";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
 import { selectRoom } from "@/lib/signalingSelectors";
 import { onGroupRemoved, refreshGroups, resetGroups, useGroupDetail } from "@/lib/useGroups";
@@ -146,10 +144,10 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
   const route = parseGroupsPath(pathname);
   // Not a group page: the only other page under this shell is a room's.
   const roomHandle = route ? null : parseWatchPath(pathname);
-  // Or one of the site's other pages (experiment room-shell, phase 2).
+  // Or one of the site's other pages (phase 2).
   const shellPage = route || roomHandle !== null ? null : shellPageOf(pathname);
   // The exposure is counted here, the one place the frame is drawn.
-  const roomShell = useRoomShell(roomHandle, { track: true, page: shellPage !== null });
+  const roomShell = useRoomShell(roomHandle, { page: shellPage !== null });
   // Whether this shell draws its frame — the bar, the rail, the columns. On
   // every group page; on a room's page, or another page of the site, only in
   // the experiment (xl up).
@@ -168,12 +166,10 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
       trackFeatureEvent(ROOM_SHELL_EVENTS.page, { feature: ROOM_SHELL_FEATURE, tags: { page: shellPage } });
     }
   }, [hostedPage, shellPage]);
-  // A framed room keeps an ordinary room's colours — the redesign's faint blue
-  // (see globals.css, data-rr-tint) — and the frame around it wears them too,
-  // so the rail and the bar do not sit grey around a bluish room. Only for
-  // whoever has the redesign; its exposure is the room's to count.
-  const roomRedesignOn = useFeature(ROOM_REDESIGN_FEATURE, { track: false }).enabled;
-  const roomTint = roomShell.on && roomRedesignOn;
+  // A framed room keeps an ordinary room's faint blue (see globals.css,
+  // data-rr-tint), and the frame around it wears it too, so the rail and the bar
+  // do not sit grey around a bluish room.
+  const roomTint = roomShell.on;
   // The house in the bar leads to the home inside the layout (see GroupsView).
   const hub = useGroupsHub({ track: false });
   // The expanded private messages are a page of their own: no group behind them.
@@ -203,7 +199,6 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
   // elsewhere on the site. Both get the same place in this bar.
   const call = useCallSession();
   const isWide = useMediaQuery(LG_BREAKPOINT_QUERY);
-  const settingsHub = useFeature(SETTINGS_HUB_FEATURE, { track: false }).enabled;
   const accountCardOnScreen = useAccountCardOnScreen();
   const [navOpen, setNavOpen] = useState(false);
   // The group's people as a sheet, below lg — see GroupNavContext.openMembers.
@@ -258,8 +253,7 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
   const [middleColumn, setMiddleColumn] = useState<HTMLDivElement | null>(null);
   const swipeAvailable =
     !isWide && Boolean(groupId && roomId) && !(session && session.groupId === groupId && session.channelId === roomId);
-  const swipeRooms = useFeature(SWIPE_ROOMS_FEATURE, { track: swipeAvailable }).enabled;
-  useSwipeToOpen(middleColumn, swipeAvailable && swipeRooms && !navOpen && !membersOpen, () => {
+  useSwipeToOpen(middleColumn, swipeAvailable && !navOpen && !membersOpen, () => {
     if (!groupId) return;
     haptic("tap");
     trackFeatureEvent(SWIPE_ROOMS_EVENTS.swipe, { feature: SWIPE_ROOMS_FEATURE });
@@ -597,7 +591,7 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
                   left instead, where the switcher was. */}
               <NotificationInboxBell />
               {/* While your card is on screen it already says who you are. */}
-              {!(settingsHub && accountCardOnScreen) && <AccountMenu />}
+              {!accountCardOnScreen && <AccountMenu />}
               <UpdateAppButton />
               {/* Last in the bar: "more options", in the corner — the voice
                   room's while it is on screen, the group bar's own otherwise. */}
@@ -899,11 +893,10 @@ function GroupsView({ route }: { route: GroupsRoute | null }) {
   const isWide = useMediaQuery(LG_BREAKPOINT_QUERY);
   // Exposure is the rail's (desktop) and the list's (phone), where they show.
   const hub = useGroupsHub({ track: false });
-  const organize = useGroupOrganize({ track: false });
   if (!route || route.kind === "home" || route.kind === "dms") {
     // A phone's /groups is the list of groups — the rail's job there — drawn
     // the chat-app way once either experiment has something to put in it.
-    if (!isWide && (hub || organize)) return <GroupsMobileList />;
+    if (!isWide) return <GroupsMobileList />;
     // A desktop's is the home inside the layout (experiment groups-hub).
     if (isWide && hub) return <GroupsHubHome />;
     return <GroupsHome />;

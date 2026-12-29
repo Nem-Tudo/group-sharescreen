@@ -11,9 +11,8 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { UserProfileDialog } from "@/components/UserProfileDialog";
 import { planIcon } from "@/components/planIcons";
 import { addToLibrary } from "@/components/CameraEffectBrowser";
-import { useFeature } from "@/lib/features";
-import { CAMERA_CUSTOM_FEATURE, useCustomCameraEffects } from "@/lib/cameraCustomEffects";
-import { CAMERA_WORKSHOP_FEATURE, fetchWorkshopEffectInfo, workshopPreviewUrl, type WorkshopEffect } from "@/lib/cameraEffectWorkshop";
+import { useCustomCameraEffects } from "@/lib/cameraCustomEffects";
+import { fetchWorkshopEffectInfo, workshopPreviewUrl, type WorkshopEffect } from "@/lib/cameraEffectWorkshop";
 import { fetchGiftByCode, type GiftCodeInfo } from "@/lib/premiumApi";
 import { fetchUserProfile, type UserProfile } from "@/lib/userProfile";
 import { fetchPublicGroupPreview, groupPath, type PublicGroupPreview } from "@/lib/groupLinks";
@@ -24,6 +23,7 @@ import { selectRoom } from "@/lib/signalingSelectors";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
 import { useBuysHere } from "@/lib/storePolicy";
 import { useI18n } from "@/lib/useI18n";
+import { useAuth } from "@/lib/AuthContext";
 import { trackFeatureEvent } from "@/lib/features";
 import { EMBED_KIND_VALUE, GOLIVE_EMBEDS_FEATURE, embedKey, goLiveLinksIn, type GoLiveLink } from "@/lib/goliveEmbeds";
 
@@ -113,12 +113,10 @@ async function fetchRoomPreview(handle: string): Promise<RoomPreview | null> {
 /** Every card a message's GoLive links make — group invites included — or nothing at all. */
 export const GoLiveEmbeds = memo(function GoLiveEmbeds({ text }: { text: string }) {
   const links = useMemo(() => goLiveLinksIn(text), [text]);
-  // Counted as an exposure only where a card of the experiment would appear.
-  const feature = useFeature(GOLIVE_EMBEDS_FEATURE, { track: links.length > 0 });
   return (
     <>
       <InviteEmbeds text={text} />
-      {feature.enabled && links.length > 0 && (
+      {links.length > 0 && (
         <div className="mt-1.5 flex flex-col gap-1.5">
           {links.map((link) => (
             <GoLiveEmbed key={embedKey(link)} link={link} />
@@ -128,11 +126,6 @@ export const GoLiveEmbeds = memo(function GoLiveEmbeds({ text }: { text: string 
     </>
   );
 });
-
-/** Whether GoLive's own links get their cards here — the generic link card steps aside for them. */
-export function useGoLiveEmbedsEnabled(): boolean {
-  return useFeature(GOLIVE_EMBEDS_FEATURE, { track: false }).enabled;
-}
 
 function GoLiveEmbed({ link }: { link: GoLiveLink }) {
   useEffect(() => {
@@ -538,10 +531,9 @@ function GroupEmbed({ groupId, roomId }: { groupId: string; roomId: string | nul
 // A camera effect from the workshop: /effect/<id>
 
 function EffectEmbed({ id }: { id: string }) {
-  const workshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: false });
-  const custom = useFeature(CAMERA_CUSTOM_FEATURE, { track: false });
-  // Taking an effect needs both; without them the link stays a link.
-  if (!workshop.enabled || !custom.enabled) return null;
+  // Taking an effect needs an account; without one the link stays a link.
+  const { account } = useAuth();
+  if (!account) return null;
   return <EffectCard id={id} />;
 }
 

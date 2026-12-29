@@ -278,7 +278,7 @@ export type ReceivedCameraEffect = {
 };
 export type CameraEffectSendResult = { userId: string; ok: boolean; reason: string | null; seq: number };
 
-/** Somebody said "Tô dentro" on this account's chamado (experiment chamados). */
+/** Somebody said "Tô dentro" on this account's chamado. */
 export type ChamadoGoingEvent = {
   chamadoId: string;
   what: string;
@@ -289,7 +289,7 @@ export type ChamadoGoingEvent = {
   seq: number;
 };
 
-/** Somebody commented on this account's profile (experiment profile-comments). */
+/** Somebody commented on this account's profile. */
 export type ProfileCommentEvent = {
   commentId: string;
   byId: string | null;
@@ -2851,7 +2851,7 @@ class SignalingClient {
       case "group-read":
       case "group-typing":
       case "group-order":
-      // Folders and the shelf (experiment group-organize), from another device.
+      // Folders and the shelf, from another device.
       case "group-layout":
         this.emitGroupEvent(msg as GroupSocketEvent);
         break;

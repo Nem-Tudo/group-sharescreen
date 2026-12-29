@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ogImage } from "@/lib/seo";
 import { translate } from "@/lib/i18n";
-import { DiscordBotGate } from "./DiscordBotGate";
 import { DiscordBotContent, DESCRIPTION, SITE_URL } from "./DiscordBotContent";
 
 const TITLE = translate("discordBot.goliveBotForDiscordAnAutomatic");
@@ -43,9 +42,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return (
-    <DiscordBotGate>
-      <DiscordBotContent />
-    </DiscordBotGate>
-  );
+  return <DiscordBotContent />;
 }

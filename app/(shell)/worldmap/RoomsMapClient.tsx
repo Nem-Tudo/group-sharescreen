@@ -60,7 +60,7 @@ export function RoomsMapClient() {
   );
 
   const tabBar = useTabBarEnabled();
-  // Inside the groups layout (experiment room-shell) its bar carries the way
+  // Inside the groups layout its bar carries the way
   // home, the theme and the update — see lib/roomShell.
   const hosted = useRoomShellHosted();
 

@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-// Which folders of the list of groups are open, on this browser (experiment
-// group-organize). Per browser, like the rail's "keep open": a folder open on
+// Which folders of the list of groups are open, on this browser.
+// Per browser, like the rail's "keep open": a folder open on
 // the desktop and closed on the phone is two screens of different sizes making
 // their own choice, not something to sync.
 

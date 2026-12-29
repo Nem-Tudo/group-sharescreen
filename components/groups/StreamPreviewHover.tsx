@@ -3,7 +3,7 @@
 import Tippy from "@tippyjs/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/UserAvatar";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { STREAM_PREVIEW_EVENTS, STREAM_PREVIEW_FEATURE, useStreamPreviewImage } from "@/lib/streamPreview";
 import type { GroupVoiceLivePerson } from "@/lib/groupVoiceSession";
 import { useT } from "@/lib/useI18n";
@@ -86,9 +86,6 @@ function PreviewCard({
   sharers: GroupVoiceLivePerson[];
   onWatch: ((person: GroupVoiceLivePerson) => void) | null;
 }) {
-  // Mounted only while the card is open — this is where the experiment is
-  // actually seen.
-  useFeature(STREAM_PREVIEW_FEATURE, { group: groupId, track: true });
   const viewed = useRef(false);
   const onLoaded = useCallback(() => {
     if (viewed.current) return;

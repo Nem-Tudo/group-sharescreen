@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { LoginForm } from "@/components/LoginForm";
 import { ButtonSpinner } from "@/components/ButtonSpinner";
 import { useAuth } from "@/lib/AuthContext";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { ACCOUNT_DELETE_EVENTS, ACCOUNT_DELETE_FEATURE, deleteOwnAccount } from "@/lib/accountDelete";
 import { useT } from "@/lib/useI18n";
 
@@ -39,8 +39,6 @@ export function DeleteAccountPanel() {
   const t = useT();
   const router = useRouter();
   const { account, loading, logout } = useAuth();
-  // Not counted as an exposure: the row on /me is where it is offered.
-  const feature = useFeature(ACCOUNT_DELETE_FEATURE, { track: false });
   const [step, setStep] = useState<Step>("login");
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
@@ -109,7 +107,7 @@ export function DeleteAccountPanel() {
     );
   }
 
-  if (!feature.ready || loading) {
+  if (loading) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-3 px-4 py-20">
         <span
@@ -121,8 +119,8 @@ export function DeleteAccountPanel() {
     );
   }
 
-  // Outside the experiment, or nobody signed in: nothing to delete from here.
-  if (!feature.enabled || !account || account.bot) {
+  // Nobody signed in: nothing to delete from here.
+  if (!account || account.bot) {
     return (
       <main className="mx-auto w-full max-w-md px-4 py-10">
         <div className={card}>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useAuth } from "@/lib/AuthContext";
-import { useFeature } from "@/lib/features";
 import { hasClaimedPartnerReward, type PartnerCardData } from "@/lib/partner";
 
 // Which partner ads a Pro subscriber is shown, in one place.
@@ -13,8 +12,7 @@ import { hasClaimedPartnerReward, type PartnerCardData } from "@/lib/partner";
 // has), only the ones that still pay them points, or none at all.
 //
 // Saved on the account (PATCH /account/profile), so it follows them to every
-// device and into the apps. The setting lives on /me ("Gerenciar conta") and
-// goes out behind a feature flag created in the admin panel — see CLAUDE.md.
+// device and into the apps. The setting lives on /me ("Gerenciar conta").
 
 /** The feature's key in the admin panel. Target: user. */
 export const PARTNER_ADS_MODE_FEATURE = "hide-partner-ads";
@@ -47,24 +45,16 @@ export const PARTNER_ADS_MODE_EVENTS: Record<PartnerAdsMode, string> = {
 
 /**
  * The choice in force for whoever is here, or null while it cannot be known
- * yet (the account still loading, or a Pro subscriber's experiment still being
- * read) — a slot shows its placeholder until then rather than flashing an ad
+ * yet (the account still loading) — a slot shows its placeholder until then rather than flashing an ad
  * at somebody who turned them off.
  *
- * Only a Pro subscriber inside the experiment ever gets anything but
- * "always": the setting is theirs, and somebody taken out of the experiment
- * loses the switch along with what it did.
+ * Only a Pro subscriber ever gets anything but "always": the setting is theirs.
  */
 export function usePartnerAdsMode(): PartnerAdsMode | null {
   const { account, loading } = useAuth();
-  const feature = useFeature(PARTNER_ADS_MODE_FEATURE, { track: false });
   if (loading) return null;
   if (!account?.features?.includes("no_ads")) return "always";
-  const chosen = account.partnerAdsMode ?? "always";
-  // Nothing to wait for when the answer is the default either way.
-  if (chosen === "always") return "always";
-  if (!feature.ready) return null;
-  return feature.enabled ? chosen : "always";
+  return account.partnerAdsMode ?? "always";
 }
 
 /** Whether this ad still has points in it for whoever is here. */

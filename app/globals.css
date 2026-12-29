@@ -569,7 +569,7 @@ html[data-theme="dark"] .gb-tip {
   }
 }
 
-/* ─── The room redesign (experiment room-redesign, lib/roomRedesign.ts) ────
+/* ─── The room redesign (lib/roomRedesign.ts) ────
    Plus Jakarta, bigger radii, flat cards, pill dock buttons and a frosted
    bottom bar. Everything hangs off data-room-redesign on the room's page
    element, and it changes shapes and type through Tailwind's own radius
@@ -628,8 +628,8 @@ html:not([data-room-theme])[data-theme="dark"] [data-rr-tint] {
   background-color: #0d1117;
 }
 
-/* data-rr-tint: the group shell framing an ordinary room's page (experiment
-   room-shell, see GroupAppShell) — only the colours above, so the rail and the
+/* data-rr-tint: the group shell framing an ordinary room's page
+   (see GroupAppShell) — only the colours above, so the rail and the
    bar match the room inside them; none of the redesign's shapes or type. */
 
 /* The dark theme's surfaces, lifted: the original black page with near-black

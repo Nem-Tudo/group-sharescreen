@@ -1,18 +1,16 @@
 "use client";
 
 import { useMemo } from "react";
-import { AURAS_PER_PLAN, GROUP_AURA_FEATURE } from "@/lib/groupAura";
-import { CAMERA_CUSTOM_FEATURE } from "@/lib/cameraCustomEffects";
-import { CAMERA_OTHERS_FEATURE } from "@/lib/cameraEffectGift";
-import { CAMERA_WORKSHOP_FEATURE, PUBLISHED_EFFECT_LIMITS } from "@/lib/cameraEffectWorkshop";
-import { ACCOUNT_EMOJI_LIMITS, CUSTOM_EMOJI_FEATURE } from "@/lib/customEmoji";
+import { AURAS_PER_PLAN } from "@/lib/groupAura";
+import { PUBLISHED_EFFECT_LIMITS } from "@/lib/cameraEffectWorkshop";
+import { ACCOUNT_EMOJI_LIMITS } from "@/lib/customEmoji";
 import { planTierOf, tierAbove, tierAtLeast, type Feature, type FeatureTier } from "@/lib/entitlements";
 import { useFeature } from "@/lib/features";
 import { translate } from "@/lib/i18n";
 import { MULTI_SCREEN_LIMITS } from "@/lib/multiScreen";
 import type { PremiumPlan } from "@/lib/premiumApi";
 import { PUBLISHED_THEME_LIMITS } from "@/lib/roomThemes";
-import { CALL_TRANSCRIPT_FREE_FEATURE } from "@/lib/useCallTranscript";
+import { useAuth } from "@/lib/AuthContext";
 import { useAvatarFree } from "@/lib/avatarFree";
 import { LIVE_TRANSLATION_FREE_FEATURE } from "@/lib/useLiveTranslation";
 
@@ -80,41 +78,28 @@ export const FEATURE_LABELS: Partial<Record<Feature, string>> = {
  * already free for them — is worse than leaving it out.
  */
 export type PerkGates = {
-  aura: boolean;
-  emoji: boolean;
-  transcriptFree: boolean;
   translationFree: boolean;
   /** Avatars the avatar-free experiment already gives this person. */
   avatarGalleryFree: boolean;
   avatarUploadFree: boolean;
-  effectsPublish: boolean;
-  effectsOnOthers: boolean;
+  /** Camera effects published and put on others: accounts only. */
+  effects: boolean;
 };
 
 export function usePerkGates(): PerkGates {
-  const aura = useFeature(GROUP_AURA_FEATURE, { track: false }).enabled;
-  const emoji = useFeature(CUSTOM_EMOJI_FEATURE, { track: false }).enabled;
-  const transcriptFree = useFeature(CALL_TRANSCRIPT_FREE_FEATURE, { track: false }).enabled;
   const translationFree = useFeature(LIVE_TRANSLATION_FREE_FEATURE, { track: false }).enabled;
-  const workshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: false }).enabled;
-  const custom = useFeature(CAMERA_CUSTOM_FEATURE, { track: false }).enabled;
-  const effectsOnOthers = useFeature(CAMERA_OTHERS_FEATURE, { track: false }).enabled;
-  const effectsPublish = workshop && custom;
+  const effects = Boolean(useAuth().account);
   const avatarFree = useAvatarFree();
   const avatarGalleryFree = avatarFree.gallery;
   const avatarUploadFree = avatarFree.upload;
   return useMemo(
     () => ({
-      aura,
-      emoji,
-      transcriptFree,
       translationFree,
       avatarGalleryFree,
       avatarUploadFree,
-      effectsPublish,
-      effectsOnOthers,
+      effects,
     }),
-    [aura, emoji, transcriptFree, translationFree, avatarGalleryFree, avatarUploadFree, effectsPublish, effectsOnOthers]
+    [translationFree, avatarGalleryFree, avatarUploadFree, effects]
   );
 }
 
@@ -234,12 +219,13 @@ export function perksOf(plan: PremiumPlan | null, gates: PerkGates): Map<string,
 
   for (const feature of Object.keys(FEATURE_LABELS) as Feature[]) {
     if (!plan.features.includes(feature)) continue;
-    if (feature === "call_transcript" && gates.transcriptFree) continue;
+    // Free for everybody by now (see lib/callTranscript).
+    if (feature === "call_transcript") continue;
     if (feature === "live_translation" && gates.translationFree) continue;
     if (feature === "avatar_gallery" && gates.avatarGalleryFree) continue;
     if (feature === "avatar_upload" && gates.avatarUploadFree) continue;
-    if (feature === "camera_effect_publish" && !gates.effectsPublish) continue;
-    if (feature === "camera_effect_others" && !gates.effectsOnOthers) continue;
+    if (feature === "camera_effect_publish" && !gates.effects) continue;
+    if (feature === "camera_effect_others" && !gates.effects) continue;
     // "Até 4K" already says 2K.
     if (feature === "quality_1440p" && plan.features.includes("quality_2160p")) continue;
     const group = FEATURE_GROUP[feature] ?? "room";
@@ -284,7 +270,7 @@ export function perksOf(plan: PremiumPlan | null, gates: PerkGates): Map<string,
     add("daily_points", "extras", translate("planUnlocks.dailyPoints", { count: plan.dailyPoints }), plan.dailyPoints);
   }
   const auras = AURAS_PER_PLAN[tier] ?? 0;
-  if (gates.aura && auras > 0) {
+  if (auras > 0) {
     add(
       "auras",
       "extras",
@@ -295,7 +281,7 @@ export function perksOf(plan: PremiumPlan | null, gates: PerkGates): Map<string,
     );
   }
   const emojis = ACCOUNT_EMOJI_LIMITS[tier] ?? 0;
-  if (gates.emoji && emojis > 0) {
+  if (emojis > 0) {
     add("emojis", "extras", translate("pro.proPanel.customEmojis", { count: emojis }), emojis);
   }
   return perks;

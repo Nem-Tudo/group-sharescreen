@@ -17,7 +17,6 @@ import {
 } from "@/lib/keyboardShortcuts";
 import { isDesktopApp } from "@/lib/desktop";
 import { useT } from "@/lib/useI18n";
-import { useTileExperiment } from "@/lib/clipsMode";
 import { NewBadge } from "@/components/NewBadge";
 import { PUSH_TO_TALK_BADGE, trackPushToTalkKeySet } from "@/lib/pushToTalk";
 import { SCREEN_PEN_FEATURE, trackScreenPenKeySet, useScreenPenAvailable } from "@/lib/screenPen";
@@ -128,12 +127,6 @@ export function ClearShortcutsButton({ onClose, hasAccount, onRequestAccount }: 
 export function KeyboardShortcutsContent({ onClose, hasAccount, onRequestAccount }: ShortcutsContentProps) {
   const t = useT();
   const { shortcuts, updateShortcut } = useShortcuts();
-  const clipsAvailable = useTileExperiment("clips").available;
-  const recordingAvailable = useTileExperiment("recording").available;
-  // The key for "Apertar para falar" is recorded here, beside the other audio
-  // ones — the room's switch turns the feature on, this is what gives it a
-  // key to listen for (see lib/pushToTalk).
-  const pushToTalkAvailable = useTileExperiment("pushToTalk").available;
   // "Desenhar na tela" — only in the app, where the shell can draw on the
   // screen. This is where the feature shows up, so it counts the exposure.
   const screenPenAvailable = useScreenPenAvailable(true);
@@ -141,16 +134,12 @@ export function KeyboardShortcutsContent({ onClose, hasAccount, onRequestAccount
   const isDesktop = isDesktopApp();
 
   const audioShortcuts = SHORTCUT_DEFINITIONS.filter(
-    (d) => d.category === "audio" && (d.experiment !== "pushToTalk" || pushToTalkAvailable)
+    (d) => d.category === "audio"
   );
   const videoShortcuts = SHORTCUT_DEFINITIONS.filter((d) => d.category === "video");
   const musicShortcuts = SHORTCUT_DEFINITIONS.filter((d) => d.category === "music");
-  // Only the ones whose experiment this person has (see lib/clipsMode).
-  const clipShortcuts = SHORTCUT_DEFINITIONS.filter(
-    (d) =>
-      d.category === "clips" &&
-      ((d.experiment === "clips" && clipsAvailable) || (d.experiment === "recording" && recordingAvailable))
-  );
+  // Clips and recordings are for accounts (see lib/clipsMode).
+  const clipShortcuts = SHORTCUT_DEFINITIONS.filter((d) => d.category === "clips" && hasAccount);
 
   const screenPenShortcuts = screenPenAvailable
     ? SHORTCUT_DEFINITIONS.filter((d) => d.category === "screenPen")

@@ -73,18 +73,15 @@ export function useEmojiAutocomplete({
   textareaRef,
   onReplace,
   place = null,
-  customEnabled = false,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   /** Puts `text` in the box with the cursor at `caret`. */
   onReplace: (text: string, caret: number) => void;
   /** Where this composer writes — which custom emoji may go in (see lib/customEmoji). */
   place?: EmojiPlace;
-  /** Custom emoji in the list and the picker — only inside the experiment. */
-  customEnabled?: boolean;
 }) {
   const index = useEmojiIndex();
-  const custom = useCustomEmojiSet(place, customEnabled);
+  const custom = useCustomEmojiSet(place);
   const [trigger, setTrigger] = useState<EmojiTrigger | null>(null);
   const [highlight, setHighlight] = useState(0);
   // Whether the arrows have been used on this list. Enter only picks from a
@@ -270,9 +267,8 @@ export function useEmojiAutocomplete({
     pick,
     insert,
     insertCustom,
-    /** For the picker's "Personalizados" tab — null outside the experiment or while loading. */
+    /** For the picker's "Personalizados" tab — null while loading. */
     custom,
-    customEnabled,
     handleChange,
     handleKeyDown,
     sync,

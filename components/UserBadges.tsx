@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Tooltip } from "./Tooltip";
 import { getUserBadges, useBadgesCatalog, type BadgeDefinition } from "@/lib/badges";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import {
   isPlanBadge,
   PRO_BADGE_FEATURE,
@@ -34,11 +34,6 @@ interface UserBadgesProps {
 export function UserBadges({ account, isOwner, className, theme }: UserBadgesProps) {
   const catalog = useBadgesCatalog();
   const badges = getUserBadges(account, isOwner, catalog);
-  const hasPlanBadge = badges.some((badge) => isPlanBadge(badge.id));
-  // Exposure only where a plan badge is actually drawn. Decided for whoever is
-  // looking: the plan badge is only here while the plan is live, so the streak
-  // it reads is a current one.
-  const tenure = useFeature(PRO_BADGE_FEATURE, { track: hasPlanBadge });
   const [now] = useState(() => Date.now());
   if (badges.length === 0) return null;
   const level = proBadgeLevel(account.premium?.streakStartedAt, now);
@@ -46,7 +41,7 @@ export function UserBadges({ account, isOwner, className, theme }: UserBadgesPro
   return (
     <div className={`inline-flex flex-wrap items-center gap-1.5 ${className ?? ""}`}>
       {badges.map((badge) =>
-        tenure.enabled && isPlanBadge(badge.id) ? (
+        isPlanBadge(badge.id) ? (
           <BadgeItem key={badge.id} badge={withProBadgeLevel(badge, level)} tenureLevel={level} />
         ) : (
           <BadgeItem key={badge.id} badge={badge} />

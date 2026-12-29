@@ -4,7 +4,7 @@ import { ChamadoPageClient } from "./ChamadoPageClient";
 import { pageMetadata } from "@/lib/seo";
 import { translate } from "@/lib/i18n";
 
-// One chamado, at an address (experiment "chamados", see lib/chamados): the
+// One chamado, at an address (see lib/chamados): the
 // link somebody pastes in WhatsApp or Discord to call people in. Its preview
 // card says who is calling and for what; the page shows the chamado with its
 // "Entrar", or that it is over.

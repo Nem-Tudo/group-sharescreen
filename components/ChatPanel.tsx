@@ -42,7 +42,7 @@ import { LuPanelRightClose } from "react-icons/lu";
 import { ChatImageModal, type ChatImagePreviewState } from "@/components/ChatImageModal";
 import { AttachMenu, splitPicked } from "@/components/AttachMenu";
 import { FILE_DROP_FEATURE, FileDropOverlay, useFileDrop } from "@/components/FileDrop";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { useNameFxListAttrs } from "@/lib/nameFxLite";
 import { AttachmentTray, dataUrlToFile, ImageViewOnceButton } from "@/components/AttachmentTray";
 import { MessageAttachments } from "@/components/MessageAttachments";
@@ -63,11 +63,10 @@ import {
   applyMentionInsertion,
   normalizeSearch,
 } from "@/lib/chatMentions";
-import { hasVerifiedBadge, verifiedBadge } from "@/lib/entitlements";
+import { verifiedBadge } from "@/lib/entitlements";
 import { formatTypingLabel } from "@/lib/typing";
 import { useEmojiAutocomplete } from "@/lib/useEmojiAutocomplete";
 import { EmojiPickerButton } from "@/components/EmojiPicker";
-import { useCustomEmojiEnabled } from "@/lib/customEmoji";
 import { EmojiSuggestions } from "@/components/EmojiSuggestions";
 import { HighlightedTextarea, highlightMentions } from "@/components/HighlightedTextarea";
 import { useT } from "@/lib/useI18n";
@@ -236,7 +235,7 @@ export function ChatPanel({
   onSent,
 }: {
   /**
-   * "mobile" is the room's phone sheet (experiment room-redesign): no card
+   * "mobile" is the room's phone sheet: no card
    * or header of its own (the sheet has them), no buttons on each message
    * (drag to answer, hold for the actions), and a pill composer.
    */
@@ -478,11 +477,9 @@ export function ChatPanel({
   // useEmojiAutocomplete. A change it makes is not an input event, so the box
   // is grown here the way handleInput grows it for typing.
   const emojiPlace = roomHandle ? { room: roomHandle } : null;
-  const customEmojiEnabled = useCustomEmojiEnabled(emojiPlace, true);
   const emoji = useEmojiAutocomplete({
     textareaRef,
     place: emojiPlace,
-    customEnabled: customEmojiEnabled,
     onReplace: (value) => {
       setInput(value.slice(0, 500));
       requestAnimationFrame(() => {
@@ -1519,13 +1516,11 @@ export function ChatPanel({
     t,
   ]);
 
-  // Files dragged onto the box go where the "+" would send them.
-  const fileDrop = useFeature(FILE_DROP_FEATURE);
   const nameFxList = useNameFxListAttrs();
   const { dragging, dropProps } = useFileDrop((files) => {
     trackFeatureEvent("chat_file_drop_room", { room: roomHandle, value: files.length, feature: FILE_DROP_FEATURE });
     attachAnything(files);
-  }, fileDrop.enabled && canAttach && !sendDisabledReason);
+  }, canAttach && !sendDisabledReason);
 
   // What holding a message offers (mobile): everything its hover buttons and
   // its right click do on a desktop, through the same handlers.
@@ -1956,7 +1951,6 @@ export function ChatPanel({
             </Popover>
             <EmojiPickerButton
               onPick={emoji.insert}
-              customEnabled={emoji.customEnabled}
               custom={emoji.custom}
               onPickCustom={emoji.insertCustom}
               disabled={Boolean(sendDisabledReason) || sendingImages}

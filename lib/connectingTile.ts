@@ -1,4 +1,4 @@
-// Experiment "connecting-peer-tile": a tile for a transmission that is on but
+// A tile for a transmission that is on but
 // has not reached this viewer — instead of no tile at all.
 //
 // A viewer's tile only exists while there is a stream behind it. When the

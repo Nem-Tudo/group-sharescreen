@@ -223,7 +223,7 @@ export function RoomTour({
   onContainer: (container: TourContainer, open: boolean) => void;
 }) {
   const t = useT();
-  const { pending, ready, enabled, finish } = useRoomTour();
+  const { pending, finish } = useRoomTour();
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [rawIndex, setIndex] = useState(0);
   // O que está desenhado: a última medida boa, com o passo dela. Ao trocar de
@@ -258,15 +258,9 @@ export function RoomTour({
   }, []);
   useEffect(() => () => setContainer(null), [setContainer]);
 
-  // Do lado de controle do experiment: nada para mostrar, e a vez passa —
-  // ligar a feature depois não deve pegar alguém que já não é novo.
-  useEffect(() => {
-    if (pending && ready && !enabled) finish();
-  }, [pending, ready, enabled, finish]);
-
   // Começa depois que a sala assentou e nenhum diálogo está aberto.
   useEffect(() => {
-    if (!active || !pending || !enabled || steps) return;
+    if (!active || !pending || steps) return;
     let timer = 0;
     const tryStart = () => {
       if (dialogOpen()) {
@@ -288,7 +282,7 @@ export function RoomTour({
     };
     timer = window.setTimeout(tryStart, START_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [active, pending, enabled, steps]);
+  }, [active, pending, steps]);
 
   useEffect(() => {
     if (!probing || !steps) return;

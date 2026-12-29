@@ -45,12 +45,9 @@ import {
   type RoomTheme,
   type WorkshopSort,
 } from "@/lib/roomThemes";
-import { THEME_TRENDING_EVENTS, WORKSHOP_SORT_LABELS, trackThemeShopEvent, useWorkshopSorts } from "@/lib/themeTrending";
+import { DEFAULT_WORKSHOP_SORT, THEME_TRENDING_EVENTS, WORKSHOP_SORTS, WORKSHOP_SORT_LABELS, trackThemeShopEvent } from "@/lib/themeTrending";
 import { useT } from "@/lib/useI18n";
 import { formatLocale } from "@/lib/i18n";
-import { useFeature } from "@/lib/features";
-import { CAMERA_CUSTOM_FEATURE } from "@/lib/cameraCustomEffects";
-import { CAMERA_WORKSHOP_FEATURE } from "@/lib/cameraEffectWorkshop";
 import { proHref } from "@/lib/proSourceAttribution";
 
 // The Workshop: everybody's themes, and yours.
@@ -341,15 +338,9 @@ export function WorkshopPanel() {
   const { account, refresh } = useAuth();
   const { openPopup } = useNtPopups();
   const router = useRouter();
-  // Experiment "camera-effects-workshop": the way to the effects, beside the themes.
-  const effectsWorkshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: true }).enabled;
-  const customEffects = useFeature(CAMERA_CUSTOM_FEATURE, { track: false }).enabled;
-  // Null until somebody picks one: the grid starts on whatever the
-  // theme-trending experiment says is first (see lib/themeTrending).
-  const [chosenSort, setChosenSort] = useState<WorkshopSort | null>(null);
-  const workshopSorts = useWorkshopSorts(true);
-  const sort = chosenSort ?? workshopSorts.defaultSort;
-  const sortReady = chosenSort !== null || workshopSorts.ready;
+  // The way to the camera effects, beside the themes: accounts only.
+  const effectsWorkshop = Boolean(account);
+  const [sort, setSort] = useState<WorkshopSort>(DEFAULT_WORKSHOP_SORT);
   const [themes, setThemes] = useState<RoomTheme[]>([]);
   const [mine, setMine] = useState<RoomTheme[]>([]);
   const [loading, setLoading] = useState(true);
@@ -386,7 +377,6 @@ export function WorkshopPanel() {
   const canCreate = hasFeature("room_theme", account?.features ?? []) && !banned;
 
   useEffect(() => {
-    if (!sortReady) return;
     const controller = new AbortController();
     void fetchWorkshop(sort, controller.signal).then((loaded) => {
       if (controller.signal.aborted) return;
@@ -394,7 +384,7 @@ export function WorkshopPanel() {
       setLoading(false);
     });
     return () => controller.abort();
-  }, [sortReady, sort, seq]);
+  }, [sort, seq]);
 
   useEffect(() => {
     // Nothing to read for a guest, and nothing to clear either: what is on
@@ -538,7 +528,7 @@ export function WorkshopPanel() {
         )}
       </div>
 
-      {effectsWorkshop && customEffects && (
+      {effectsWorkshop && (
         <Link
           href="/workshop/effects"
           className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
@@ -591,13 +581,13 @@ export function WorkshopPanel() {
             {t("common.fromTheCommunity")}
           </h2>
           <div className="inline-flex rounded-xl border border-zinc-200 p-1 dark:border-zinc-800">
-            {workshopSorts.sorts.map((id) => (
+            {WORKSHOP_SORTS.map((id) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => {
                   if (id === "trending" && sort !== "trending") trackThemeShopEvent(THEME_TRENDING_EVENTS.pick);
-                  setChosenSort(id);
+                  setSort(id);
                 }}
                 aria-pressed={sort === id}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${

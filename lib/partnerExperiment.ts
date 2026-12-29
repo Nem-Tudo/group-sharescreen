@@ -1,26 +1,20 @@
 "use client";
 
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 
-// The partner-ad click-through experiment. One feature (user target, created
-// in the admin panel's "Features" tab), one treatment — "on" — that changes
-// three things at once:
+// The partner ad's click-through, and how it is measured. What came out of the
+// experiment and is everybody's now:
 //   - a room nobody is transmitting in shows the ad under its "start" buttons
 //     instead of in the sidebar (see WatchRoom's empty pane);
 //   - below lg the folded card's slim bar carries the ad's own button;
 //   - click points read as something you *earn* ("+50", in gold, and "Clique e
 //     ganhe 50 pontos" over the button) rather than as a price on the button.
 //
-// The events below fire for everybody, control included — that is what makes
-// the two sides comparable. Every name has to be listed in the feature's
-// "site events" in the admin panel to count. The admin panel's CTR table
-// divides partner_click by partner_impression (and by partner_session_view)
-// per group; see FeaturesPanel's PartnerCtrTable.
+// Every event name has to be listed in the feature's (partner-ctr) "site
+// events" in the admin panel to count.
 //
 // Named "partner", never "ad", for the same reason as everything else around
 // these cards: ad-blocker filter lists key off that word.
-
-export const PARTNER_EXPERIMENT_FEATURE = "partner-ctr";
 
 export const PARTNER_EVENTS = {
   /** A served ad on screen in a visible tab (once per serve — rotation included). */
@@ -50,14 +44,6 @@ const SPOT_EVENT: Record<PartnerClickSpot, string> = {
   tile: PARTNER_EVENTS.clickTile,
   video: PARTNER_EVENTS.clickVideo,
 };
-
-/**
- * Whether this person is on the treatment. `track` only where an ad is
- * actually on screen (usePartnerAd); everywhere else just reads the answer.
- */
-export function usePartnerExperiment(options: { track?: boolean } = {}): boolean {
-  return useFeature(PARTNER_EXPERIMENT_FEATURE, { track: options.track ?? false }).enabled;
-}
 
 export function trackPartnerImpression() {
   trackFeatureEvent(PARTNER_EVENTS.impression);

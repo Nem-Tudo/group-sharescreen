@@ -10,7 +10,6 @@ let clock = 1_700_000_000_000;
 Date.now = () => clock;
 
 const { PeerQualityRegistry, senderQualityState } = await import("./peerQualityController.ts");
-const { setClassicSend } = await import("./classicSend.ts");
 const { setH264Send } = await import("./h264Send.ts");
 const { setAdaptFix } = await import("./adaptFix.ts");
 type SenderSample = import("./mediaStats.ts").SenderSample;
@@ -60,7 +59,6 @@ const sample = (over: Partial<SenderSample> = {}): SenderSample => ({
   ...over,
 });
 
-setClassicSend(false);
 Object.defineProperty(globalThis.navigator, "hardwareConcurrency", { value: 6, configurable: true });
 
 // A link that carries 720p and not 1080p. Held at 720, a minute's pause, and two minutes more

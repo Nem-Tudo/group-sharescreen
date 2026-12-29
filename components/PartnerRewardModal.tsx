@@ -18,7 +18,7 @@ import {
 import { Markdown } from "@/components/Markdown";
 import { trackEvent } from "@/lib/analytics";
 import { signalingClient } from "@/lib/signalingClient";
-import { trackPartnerClick, trackPartnerClickReward, usePartnerExperiment } from "@/lib/partnerExperiment";
+import { trackPartnerClick, trackPartnerClickReward } from "@/lib/partnerExperiment";
 import { trackProductClick, trackProductReward, trackProductVideoComplete } from "@/lib/affiliateProducts";
 import { PartnerClickRewardPill } from "@/components/PartnerClickReward";
 import { CheckIcon } from "@/components/icons";
@@ -471,9 +471,7 @@ export function PartnerRewardModal({
   // The CTA advertises (and pays) points only while there are some left to
   // give: a real amount for this spot, not already collected by this browser.
   const clickRewardActive = Boolean(clickRewardPoints) && !clickRewardClaimed;
-  // The partner-ctr treatment's "earn" look (see PartnerClickReward).
-  const inExperiment = usePartnerExperiment();
-  const earnLook = inExperiment && clickRewardActive && !preview;
+  const earnLook = clickRewardActive && !preview;
 
   function claimClickReward() {
     claimPartnerClickReward(partnerId)

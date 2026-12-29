@@ -72,7 +72,6 @@ export function EmojiPickerPanel({
   onSelect,
   header,
   autoFocus = true,
-  customEnabled = false,
   custom = null,
   onSelectCustom,
   fill = false,
@@ -87,14 +86,13 @@ export function EmojiPickerPanel({
    */
   fill?: boolean;
   /** Shows the "Personalizados" tab (see CustomEmojiPanel) — only inside the experiment. */
-  customEnabled?: boolean;
   /** What that tab offers — null while it loads. */
   custom?: CustomEmojiSet | null;
   onSelectCustom?: (emoji: CustomEmoji) => void;
 }) {
   const t = useT();
   const [tab, setTab] = useState<"standard" | "custom">("standard");
-  const showCustom = customEnabled && Boolean(onSelectCustom);
+  const showCustom = Boolean(onSelectCustom);
   const tabClass = (active: boolean) =>
     `flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-b-2 px-2 py-1.5 text-xs font-medium transition ${
       active
@@ -175,14 +173,12 @@ export function EmojiPickerButton({
   disabled,
   className = "",
   iconSize = 20,
-  customEnabled = false,
   custom = null,
   onPickCustom,
 }: {
   onPick: (emoji: string) => void;
   disabled?: boolean;
   /** See EmojiPickerPanel. */
-  customEnabled?: boolean;
   custom?: CustomEmojiSet | null;
   onPickCustom?: (emoji: CustomEmoji) => void;
   /** The composer's own icon-button classes, so it matches its neighbours. */
@@ -207,7 +203,6 @@ export function EmojiPickerButton({
             setOpen(false);
             onPick(emoji);
           }}
-          customEnabled={customEnabled}
           custom={custom}
           onSelectCustom={
             onPickCustom

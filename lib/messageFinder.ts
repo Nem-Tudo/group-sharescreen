@@ -1,20 +1,18 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 
 // Keeping a message, and finding one again — the shared half.
 //
 // Three things ship together here, because they are one idea in three
 // gestures: pinning a message so it stops going past, searching a room or a
 // conversation for one that already did, and copying a link straight to it.
-// They are behind one experiment for the same reason: somebody who can pin
-// but cannot search has half a feature.
 //
 // What is *not* here is the drawing. A group room and a private conversation
 // hold their messages in completely different shapes (see TextChannelView and
 // DirectMessagesModal), so each renders its own panel; this module owns the
-// key, the events, the link, and the one thing the two surfaces could not do
+// event names, the link, and the one thing the two surfaces could not do
 // on their own — a phone's menu, which lives in a different component from
 // the panel it has to open.
 
@@ -35,20 +33,6 @@ export const MESSAGE_FINDER_EVENTS = {
   searchJump: "message_search_jump",
   linkCopy: "message_link_copy",
 } as const;
-
-/** Whether this person has the pins, the search and the message links. */
-export function useMessageFinder(): { enabled: boolean; ready: boolean } {
-  // Tracked here and nowhere else: this is the check that decides whether the
-  // buttons exist at all, and the per-message menu entries would otherwise
-  // count one exposure per message drawn.
-  const { enabled, ready } = useFeature(MESSAGE_FINDER_FEATURE, { track: true });
-  return { enabled, ready };
-}
-
-/** The same answer without counting an exposure — for the menus and the rows. */
-export function useMessageFinderQuiet(): boolean {
-  return useFeature(MESSAGE_FINDER_FEATURE, { track: false }).enabled;
-}
 
 export function trackFinderEvent(name: string, group?: string | null) {
   trackFeatureEvent(name, { feature: MESSAGE_FINDER_FEATURE, ...(group ? { group } : {}) });

@@ -32,9 +32,7 @@ import {
   type NotifyKind,
   type PushDevice,
 } from "@/lib/pushApi";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
-import { CAMERA_WORKSHOP_FEATURE } from "@/lib/cameraEffectWorkshop";
-import { PROFILE_COMMENTS_FEATURE } from "@/lib/profileComments";
+import { trackFeatureEvent } from "@/lib/features";
 import { markFeatureUsed } from "@/components/NewBadge";
 import { NOTIFICATION_SETTINGS_BADGE, NOTIFICATION_SETTINGS_EVENTS } from "@/lib/notificationSettings";
 import { useT } from "@/lib/useI18n";
@@ -78,10 +76,6 @@ const KINDS: { kind: NotifyKind; icon: typeof MdChatBubbleOutline; labelKey: str
 export function NotificationSettingsScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useT();
   const { account } = useAuth();
-  // Only who is in the effects workshop has any effect to be liked.
-  const effectsWorkshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: false }).enabled;
-  // Only a profile in the experiment gets comments to be told about.
-  const profileComments = useFeature(PROFILE_COMMENTS_FEATURE, { track: false }).enabled;
   const { supported, permission, muted, enable, setMuted } = useNotifications();
   const { prefs, ready, setKindMuted, setQuietHours, setQuietAllowCalls } = useNotifyPrefs();
   const [devices, setDevices] = useState<PushDevice[] | null>(null);
@@ -218,11 +212,7 @@ export function NotificationSettingsScreen({ embedded = false }: { embedded?: bo
           {t("notificationSettings.whatAboutHint")}
         </p>
         <div className="flex flex-col gap-1">
-          {KINDS.filter(
-            ({ kind }) =>
-              (kind !== "camera-effect-like" || effectsWorkshop) &&
-              (kind !== "profile-comment" || profileComments)
-          ).map(({ kind, icon: Icon, labelKey }) => (
+          {KINDS.map(({ kind, icon: Icon, labelKey }) => (
             <Toggle
               key={kind}
               icon={Icon}

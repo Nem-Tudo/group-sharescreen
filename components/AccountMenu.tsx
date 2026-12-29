@@ -14,17 +14,14 @@ import { CreateAccountForm } from "@/components/CreateAccountForm";
 import { LoginForm } from "@/components/LoginForm";
 import { CompleteOAuthSignupForm } from "@/components/CompleteOAuthSignupForm";
 import Link from "next/link";
-import { AccountConnections } from "@/components/AccountConnections";
 import { EmailVerification } from "@/components/EmailVerification";
 import { DEVELOPERS_URL } from "@/lib/botsApi";
-import { ThemeSegmented } from "@/components/ThemeToggle";
-import { LanguagePicker } from "@/components/LanguageToggle";
 import { openDirectMessages } from "@/lib/dmWindow";
 import type { OAuthResult } from "@/lib/oauthApi";
 import { useT } from "@/lib/useI18n";
 import { avatarShapeClass } from "@/lib/avatarShape";
 import { NewBadge } from "@/components/NewBadge";
-import { openSettings, SETTINGS_HUB_BADGE, SETTINGS_HUB_FEATURE } from "@/lib/settingsHub";
+import { openSettings, SETTINGS_HUB_BADGE } from "@/lib/settingsHub";
 import dynamic from "next/dynamic";
 import Tippy from "@tippyjs/react";
 import {
@@ -33,7 +30,7 @@ import {
   useTileExperimentTip,
 } from "@/lib/clipsMode";
 import { accountTierOf, tierAtLeast } from "@/lib/entitlements";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { LG_BREAKPOINT_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 
 // Loaded on demand: this header is on every page, and the drawings are only
@@ -73,7 +70,6 @@ export function AccountMenu() {
   const t = useT();
   const state = useSignalingSelector(selectAccountMenu, shallow);
   const { account: authAccount, logout } = useAuth();
-  const settingsHub = useFeature(SETTINGS_HUB_FEATURE).enabled;
 
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<PanelMode>("menu");
@@ -90,8 +86,7 @@ export function AccountMenu() {
   const wide = useMediaQuery(LG_BREAKPOINT_QUERY);
   const avatarTipEligible =
     wide && Boolean(authAccount) && !tierAtLeast(accountTierOf(authAccount?.flags), "premium");
-  const avatarBuilder = useFeature(AVATAR_BUILDER_FEATURE, { track: avatarTipEligible });
-  const avatarTip = useTileExperimentTip("avatarBuilder", avatarTipEligible && avatarBuilder.enabled);
+  const avatarTip = useTileExperimentTip("avatarBuilder", avatarTipEligible);
   const [avatarBuilderOpen, setAvatarBuilderOpen] = useState(false);
 
   // Kept in the browser, so unknown to the server: the render that hydrates
@@ -138,7 +133,7 @@ export function AccountMenu() {
 
   // In the settings-hub experiment, the way to everything this panel used to
   // hold itself: the connections, the theme and the language.
-  const settingsRow = settingsHub && (
+  const settingsRow = (
     <button
       type="button"
       onClick={() => {
@@ -246,13 +241,9 @@ export function AccountMenu() {
                   // email, the connections, the authorized apps — only exists
                   // on /me. Naming it "Gerenciar conta" says which of the two
                   // this is before it is clicked.
-                  settingsHub ? (
+                  (
                     <Link href={`/user/${authAccount.username}`} onClick={close} className={itemClass}>
                       {t("accountMenu.myProfile")}
-                    </Link>
-                  ) : (
-                    <Link href="/me" onClick={close} className={itemClass}>
-                      {t("accountMenu.manageAccount")}
                     </Link>
                   )
                 )}
@@ -291,7 +282,7 @@ export function AccountMenu() {
                     includes an address already confirmed: this panel is a
                     list of places to go, not a place to read a setting back. */}
                 <EmailVerification hideWhenVerified />
-                {settingsHub ? settingsRow : <AccountConnections />}
+                {settingsRow}
                 <button type="button" onClick={() => { logout(); close(); }} className={itemClass}>
                   {t("accountMenu.signOut")}
                 </button>
@@ -322,21 +313,6 @@ export function AccountMenu() {
               this browser, not about who is signed in. Moved here out of the
               site header, where a permanent button spent a slot in the bar on
               a choice people make once. */}
-          {!settingsHub && (
-          <div className="mt-1 border-t border-black/5 px-3 pt-2 pb-1 dark:border-white/5">
-            <p className="mb-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              {t("common.theme")}
-            </p>
-            <ThemeSegmented />
-            {/* Below the theme, and for the same reason it is here at all:
-                both are settings about this browser rather than about who is
-                signed in, so a guest gets them too. */}
-            <p className="mt-3 mb-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              {t("languageToggle.language")}
-            </p>
-            <LanguagePicker />
-          </div>
-          )}
         </>
       )}
     </div>

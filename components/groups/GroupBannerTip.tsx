@@ -2,12 +2,12 @@
 
 import { MdChatBubbleOutline, MdExpandMore, MdVolumeUp } from "react-icons/md";
 import { useTileExperimentTip } from "@/lib/clipsMode";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { canManage } from "@/lib/groupPermissions";
 import type { GroupDetail } from "@/lib/groupsApi";
 import { useT } from "@/lib/useI18n";
 
-// The blue "novo" tip about group banners (experiment group-banner-tip), for
+// The blue "novo" tip about group banners, for
 // whoever may set one, on a group that has none yet. It hangs from the
 // group's name — the menu its settings open from — and its button goes
 // straight to the overview, where the banner is set.
@@ -28,8 +28,7 @@ export function useGroupBannerTip(detail: GroupDetail) {
   // Somebody who could act on it, on a group with nothing there yet: the
   // experiment's comparison is between people like that.
   const eligible = canManage(detail, "manageGroup") && !detail.group.bannerUrl;
-  const { enabled } = useFeature(GROUP_BANNER_TIP_FEATURE, { track: eligible });
-  return useTileExperimentTip("groupBanner", eligible && enabled);
+  return useTileExperimentTip("groupBanner", eligible);
 }
 
 export function trackGroupBannerSet(): void {

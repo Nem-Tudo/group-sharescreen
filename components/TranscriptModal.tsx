@@ -10,15 +10,10 @@ import { markFeatureUsed } from "@/components/NewBadge";
 import { formatDuration } from "@/components/RecordingModal";
 import type { CallSource } from "@/lib/callRecording";
 import { TRANSCRIPT_LANGUAGES, type TranscriptEntry, type TranscriptSettings } from "@/lib/callTranscript";
-import { useFeature } from "@/lib/features";
 import { formatLocale } from "@/lib/i18n";
-import { openProModal } from "@/lib/proModal";
 import { transcriptText } from "@/lib/transcriptExport";
 import {
-  CALL_TRANSCRIPT_CAPTIONS_FEATURE,
-  CALL_TRANSCRIPT_EVENTS,
   CALL_TRANSCRIPT_FEATURE,
-  trackTranscript,
   type CallTranscriptState,
 } from "@/lib/useCallTranscript";
 import { useT } from "@/lib/useI18n";
@@ -120,17 +115,14 @@ export function TranscriptModal({
   sources,
   transcript,
   allowed,
-  free = false,
   othersTranscribing = [],
 }: {
   open: boolean;
   onClose: () => void;
   sources: CallSource[];
   transcript: CallTranscriptState;
-  // Pro Max (the "call_transcript" entitlement), or the free experiment.
+  // Whoever has an account: the API's budget is per account.
   allowed: boolean;
-  // Through the free experiment: nothing says "Pro Max".
-  free?: boolean;
   // Names of whoever else is already transcribing this call.
   othersTranscribing?: string[];
 }) {
@@ -211,42 +203,12 @@ export function TranscriptModal({
   );
 
   let body: ReactNode;
-  if (!allowed && free) {
-    // Free for them, but it still needs an account (the API's budget is per
-    // account) — a guest is told that, not sold a plan.
+  if (!allowed) {
+    // Free, but it still needs an account: a guest is told that.
     body = (
       <div className="flex flex-col items-center gap-3 px-2 py-8 text-center">
         <MdLock className="h-8 w-8 text-zinc-400" />
         <p className="text-sm text-zinc-600 dark:text-zinc-300">{t("callTranscript.errorAccount")}</p>
-      </div>
-    );
-  } else if (!allowed) {
-    body = (
-      <div className="flex flex-col items-center gap-3 px-2 py-6 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
-          <MdLock className="h-6 w-6" />
-        </span>
-        <p className="text-base font-semibold text-zinc-900 dark:text-white">{t("callTranscript.upsellTitle")}</p>
-        <p className="max-w-sm text-sm text-zinc-500 dark:text-zinc-400">{t("callTranscript.upsellText")}</p>
-        <ul className="max-w-sm space-y-1 text-left text-sm text-zinc-700 dark:text-zinc-300">
-          <li>• {t("callTranscript.upsellItem1")}</li>
-          <li>• {t("callTranscript.upsellItem2")}</li>
-          <li>• {t("callTranscript.upsellItem3")}</li>
-          <li>• {t("callTranscript.upsellItem4")}</li>
-        </ul>
-        {/* The room's Pro popup, on the Pro Max card: a link would leave the
-            call to read a price (see lib/proModal). */}
-        <button
-          type="button"
-          onClick={() => {
-            trackTranscript(CALL_TRANSCRIPT_EVENTS.upsellClick);
-            onClose();
-            openProModal("transcript", "premium_max");
-          }}
-          className="mt-2 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 px-5 py-2.5 text-sm font-bold text-amber-950 shadow transition hover:brightness-105"
-        >
-          {t("callTranscript.upsellButton")}
-        </button>
       </div>
     );
   } else if (status === "finishing") {
@@ -459,7 +421,6 @@ export function TranscriptModal({
             <span className="text-[10px] font-bold leading-none">
               <BetaMark />
             </span>
-            {!free && <ProMaxChip />}
           </span>
           <button
             type="button"
@@ -555,24 +516,6 @@ export function TranscriptModal({
 // exposure is counted when the switch is actually on screen.
 function CaptionsSwitch({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
   const t = useT();
-  const available = useFeature(CALL_TRANSCRIPT_CAPTIONS_FEATURE, { track: true }).enabled;
-  if (!available) {
-    return (
-      <Switch
-        label={t("callTranscript.liveCaptions")}
-        hint={t("callTranscript.liveCaptionsHint")}
-        extra={
-          <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-            {t("callTranscript.comingSoon")}
-          </span>
-        }
-        checked={false}
-        disabled
-        onChange={() => {}}
-        onColor="bg-violet-600"
-      />
-    );
-  }
   return (
     <Switch
       label={t("callTranscript.liveCaptions")}

@@ -69,19 +69,18 @@ export function SkeletonRows({
  * which is also the server-rendered state — so the card already has roughly
  * the height it will settle on.
  */
-export function RoomFormSkeleton({ v2 }: { v2: boolean }) {
-  const pill = v2 ? "rounded-full" : "rounded-lg";
+export function RoomFormSkeleton() {
   return (
-    <div aria-hidden="true" className={`${v2 ? "mt-6" : "mt-8"} flex flex-col gap-3`}>
-      {!v2 && <span className="skeleton-block h-5 w-28 rounded" />}
+    <div aria-hidden="true" className="mt-8 flex flex-col gap-3">
+      <span className="skeleton-block h-5 w-28 rounded" />
       <div className="grid grid-cols-2 gap-2">
-        <span className={`skeleton-block ${v2 ? "h-11" : "h-[38px]"} ${pill}`} />
-        <span className={`skeleton-block ${v2 ? "h-11" : "h-[38px]"} ${pill}`} />
+        <span className="skeleton-block h-[38px] rounded-lg" />
+        <span className="skeleton-block h-[38px] rounded-lg" />
       </div>
       <span className="skeleton-block h-5 w-24 rounded" />
-      <span className={`skeleton-block ${v2 ? "h-12 rounded-xl" : "h-[46px] rounded-lg"}`} />
+      <span className="skeleton-block h-[46px] rounded-lg" />
       <span className="skeleton-block h-4 w-4/5 rounded" />
-      <span className={`skeleton-block mt-2 ${v2 ? "h-12 rounded-full" : "h-11 rounded-lg"}`} />
+      <span className="skeleton-block mt-2 h-11 rounded-lg" />
     </div>
   );
 }

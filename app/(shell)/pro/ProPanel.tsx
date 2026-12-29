@@ -46,13 +46,11 @@ import useNtPopups from "ntpopups";
 import { isIosDevice, isStandaloneDisplay } from "@/lib/browserEnv";
 import { getDesktopBridge } from "@/lib/desktop";
 import { MULTI_SCREEN_LIMITS } from "@/lib/multiScreen";
-import { AURAS_PER_PLAN, GROUP_AURA_FEATURE } from "@/lib/groupAura";
-import { ACCOUNT_EMOJI_LIMITS, CUSTOM_EMOJI_FEATURE } from "@/lib/customEmoji";
+import { AURAS_PER_PLAN } from "@/lib/groupAura";
+import { ACCOUNT_EMOJI_LIMITS } from "@/lib/customEmoji";
 import { FEATURE_TIERS, accountTierOf, planTierOf, tierAbove, tierAtLeast, type Feature } from "@/lib/entitlements";
 import { PUBLISHED_THEME_LIMITS } from "@/lib/roomThemes";
-import { CAMERA_WORKSHOP_FEATURE, PUBLISHED_EFFECT_LIMITS } from "@/lib/cameraEffectWorkshop";
-import { CAMERA_CUSTOM_FEATURE } from "@/lib/cameraCustomEffects";
-import { CAMERA_OTHERS_FEATURE } from "@/lib/cameraEffectGift";
+import { PUBLISHED_EFFECT_LIMITS } from "@/lib/cameraEffectWorkshop";
 import {
   fetchPremiumPlans,
   fetchPremiumStatus,
@@ -72,7 +70,6 @@ import {
 } from "@/lib/premiumApi";
 import { useT } from "@/lib/useI18n";
 import { trackFeatureEvent, useFeature } from "@/lib/features";
-import { CALL_TRANSCRIPT_FREE_FEATURE } from "@/lib/useCallTranscript";
 import { useAvatarFree } from "@/lib/avatarFree";
 import { LIVE_TRANSLATION_FREE_FEATURE } from "@/lib/useLiveTranslation";
 import {
@@ -315,18 +312,6 @@ export function ProPanel({
           periodDays: 30,
         }
       : null);
-  /**
-   * Whether this reader is offered Pix at all — the "assinatura sem Pix"
-   * rollout (PIX_OFF_FEATURE), decided by the API and read off the plan it
-   * priced for this account. Read from the plan rather than from useFeature
-   * on purpose: the button and the route must agree, and the route asks the
-   * account, so the page asks the same answer rather than a second one that
-   * could disagree with it for a render.
-   *
-   * An older API sends no field, which reads as "yes" — the page every
-   * deployment before this one drew.
-   */
-  const pixOffered = plan?.pixAvailable !== false;
   const [loadingPlan, setLoadingPlan] = useState(true);
   // The subscription as the lead button, in green, and Pix as an outline.
   const subHighlight = useFeature(PRO_SUB_HIGHLIGHT_FEATURE).enabled;
@@ -336,17 +321,9 @@ export function ProPanel({
   const pixButtonClass = subHighlight
     ? "flex items-center gap-2 rounded-lg border border-[#32BCAD] px-4 py-2.5 text-sm font-medium text-[#1f8f83] transition hover:bg-[#32BCAD]/10 disabled:opacity-60 dark:text-[#32BCAD]"
     : "flex items-center gap-2 rounded-lg bg-[#32BCAD] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2ba99b] disabled:opacity-60";
-  // Perks that sit behind their own experiments: sold only to whoever can
-  // see them (see lib/groupAura and lib/customEmoji).
-  const auraPerk = useFeature(GROUP_AURA_FEATURE, { track: false }).enabled;
-  const emojiPerk = useFeature(CUSTOM_EMOJI_FEATURE, { track: false }).enabled;
-  // Free for this person (see lib/useCallTranscript): not something to sell them.
-  const transcriptFree = useFeature(CALL_TRANSCRIPT_FREE_FEATURE, { track: false }).enabled;
-  // Only sold to who would get it: outside these experiments, somebody paying for
-  // it would find nowhere to publish.
-  const effectsWorkshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: false }).enabled;
-  const customEffects = useFeature(CAMERA_CUSTOM_FEATURE, { track: false }).enabled;
-  const effectsOnOthers = useFeature(CAMERA_OTHERS_FEATURE, { track: false }).enabled;
+  // Effects are for accounts: a guest reading this page is not sold what they
+  // would find nowhere to publish.
+  const signedIn = Boolean(account);
   const translationFree = useFeature(LIVE_TRANSLATION_FREE_FEATURE, { track: false }).enabled;
   // Avatars this person already has for free (the avatar-free experiment):
   // not something to sell them either.
@@ -549,9 +526,7 @@ export function ProPanel({
   const canUpgrade = Boolean(
     active && !activeHere && effectivePlanId && plan && tierAbove(planTierOf(plan.id), planTierOf(effectivePlanId))
   );
-  // Paying that upgrade by card. Counted only where the upgrade is on offer.
-  const upgradeCard = useFeature("pro-upgrade-card", { track: canUpgrade }).enabled;
-  const upgradeCardOffered = upgradeCard && Boolean(upgradeQuote?.cardAvailable);
+  const upgradeCardOffered = Boolean(upgradeQuote?.cardAvailable);
   // The plan on screen is *below* the one still running. Sold by card only,
   // and deferred: charged today, starting when the higher plan ends (see the
   // API's /premium/subscribe and DeferredDowngradeModal). Not while a carried
@@ -577,9 +552,9 @@ export function ProPanel({
   const sellableFeatures = (Object.keys(FEATURE_LABELS) as Feature[]).filter(
     (feature) =>
       plans.some((entry) => entry.features.includes(feature)) &&
-      !(feature === "call_transcript" && transcriptFree) &&
-      !(feature === "camera_effect_publish" && !(effectsWorkshop && customEffects)) &&
-      !(feature === "camera_effect_others" && !effectsOnOthers) &&
+      feature !== "call_transcript" &&
+      !(feature === "camera_effect_publish" && !signedIn) &&
+      !(feature === "camera_effect_others" && !signedIn) &&
       !(feature === "live_translation" && translationFree) &&
       !(feature === "avatar_gallery" && avatarFree.gallery) &&
       !(feature === "avatar_upload" && avatarFree.upload)
@@ -742,12 +717,10 @@ export function ProPanel({
   // whose plan has none, the row is the missing one quoting the next rung's.
   const tierRow = (
     key: string,
-    enabled: boolean,
     limits: Record<string, number>,
     entry: PremiumPlan,
     label: (count: number) => string
   ) => {
-    if (!enabled) return null;
     const count = limits[planTierOf(entry.id)] ?? 0;
     if (count <= 0) return missingRow(key, label(limits.premium_max));
     return (
@@ -758,13 +731,13 @@ export function ProPanel({
     );
   };
   const auraRow = (entry: PremiumPlan) =>
-    tierRow("auras", auraPerk, AURAS_PER_PLAN, entry, (count) =>
+    tierRow("auras", AURAS_PER_PLAN, entry, (count) =>
       planTierOf(entry.id) === "pro_ultra"
         ? t("pro.proPanel.aurasToGiveUltra", { count })
         : t("pro.proPanel.aurasToGive", { count })
     );
   const emojiRow = (entry: PremiumPlan) =>
-    tierRow("custom-emojis", emojiPerk, ACCOUNT_EMOJI_LIMITS, entry, (count) =>
+    tierRow("custom-emojis", ACCOUNT_EMOJI_LIMITS, entry, (count) =>
       t("pro.proPanel.customEmojis", { count })
     );
 
@@ -827,26 +800,22 @@ export function ProPanel({
         ),
       },
     ];
-    if (auraPerk) {
-      rows.push({
-        key: "auras",
-        label: t("pro.compare.auras"),
-        cells: plans.map((entry) => {
-          const count = AURAS_PER_PLAN[planTierOf(entry.id)];
-          return count > 0 ? amount(count) : false;
-        }),
-      });
-    }
-    if (emojiPerk) {
-      rows.push({
-        key: "custom-emojis",
-        label: t("pro.compare.customEmojis"),
-        cells: plans.map((entry) => {
-          const count = ACCOUNT_EMOJI_LIMITS[planTierOf(entry.id)];
-          return count > 0 ? amount(count) : false;
-        }),
-      });
-    }
+    rows.push({
+      key: "auras",
+      label: t("pro.compare.auras"),
+      cells: plans.map((entry) => {
+        const count = AURAS_PER_PLAN[planTierOf(entry.id)];
+        return count > 0 ? amount(count) : false;
+      }),
+    });
+    rows.push({
+      key: "custom-emojis",
+      label: t("pro.compare.customEmojis"),
+      cells: plans.map((entry) => {
+        const count = ACCOUNT_EMOJI_LIMITS[planTierOf(entry.id)];
+        return count > 0 ? amount(count) : false;
+      }),
+    });
     rows.push({
       key: "multi-screen",
       label: t("pro.compare.screensAtOnce"),
@@ -2126,7 +2095,7 @@ export function ProPanel({
                           a subscription, and a disabled Pix button would be
                           a worse version of that — it would still advertise
                           the option this is measuring the absence of. */}
-                      {pixOffered && !lowerThanCurrent && (
+                      {!lowerThanCurrent && (
                       <button
                         type="button"
                         onClick={handlePix}

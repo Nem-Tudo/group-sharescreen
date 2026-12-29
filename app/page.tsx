@@ -38,13 +38,12 @@ import { CompleteOAuthSignupForm } from "@/components/CompleteOAuthSignupForm";
 import type { OAuthResult } from "@/lib/oauthApi";
 import { GlobeIcon } from "@/components/icons";
 import { DownloadAppButton } from "@/components/DownloadAppButton";
-import { AnniversaryPill } from "@/components/AnniversaryPill";
 import { RecentRooms } from "@/components/RecentRooms";
 import { HomeGroupsPanel } from "@/components/groups/HomeGroupsPanel";
 import { ButtonSpinner } from "@/components/ButtonSpinner";
 import { RoomFormSkeleton } from "@/components/HomeSkeletons";
 import { prewarmCaptcha } from "@/lib/turnstile";
-import { MdChevronRight, MdLock, MdOutlineMap, MdPublic } from "react-icons/md";
+import { MdLock, MdOutlineMap } from "react-icons/md";
 import { SocialLinks } from "@/components/SocialLinks";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HomeFriendsPanel } from "@/components/HomeFriendsPanel";
@@ -53,8 +52,6 @@ import { Tooltip } from "@/components/Tooltip";
 import { useI18n } from "@/lib/useI18n";
 import { FINE_POINTER_QUERY } from "@/lib/useMediaQuery";
 import { useTabBarEnabled } from "@/lib/mobileShell";
-import { useFeature } from "@/lib/features";
-import { HOME_REDESIGN_EVENTS, HOME_REDESIGN_FEATURE, trackHomeEvent } from "@/lib/homeRedesign";
 
 // Mirrors server/signaling.ts's HANDLE_RE — must match exactly, or a name
 // this lets through but the server rejects lands the user in a dead room
@@ -87,31 +84,10 @@ const linkButtonClass =
   "self-start text-sm font-medium underline underline-offset-2 text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100";
 const labelClass = "text-sm font-medium text-zinc-700 dark:text-zinc-300";
 
-// The same controls in the home-redesign experiment (lib/homeRedesign):
-// borderless filled fields, pill buttons, and a taller hit area. The dark
-// surfaces are the room redesign's blue-grey (#0d1117 page, #161b22 cards),
-// so the two pages read as one product; translucent whites on top of them
-// rather than zinc greys, which went brown against that blue.
-const v2InputClass =
-  "h-12 rounded-xl border border-transparent bg-zinc-100 px-4 text-base text-zinc-950 outline-none transition focus:border-zinc-950 focus:bg-white dark:bg-white/5 dark:text-zinc-50 dark:focus:border-white/40 dark:focus:bg-white/10";
-const v2PrimaryButtonClass =
-  "h-12 rounded-full bg-zinc-950 px-6 text-base font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200";
-const v2SecondaryButtonClass =
-  "h-12 rounded-full bg-zinc-100 px-6 text-base font-semibold text-zinc-800 transition hover:bg-zinc-200 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/15";
-// Overrides for the two side panels, which own their own card styling.
-const v2PanelClass =
-  "rounded-[20px]! border-0! p-5! shadow-none! dark:bg-[#161b22]!";
-
 // The room-type / create-vs-join choices below. Selected state is a filled
 // button rather than a subtle border, because which one is active decides
 // what the rest of the form asks for.
-function roomTabClass(selected: boolean, v2 = false): string {
-  if (v2) {
-    return `flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold transition ${selected
-      ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
-      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10"
-      }`;
-  }
+function roomTabClass(selected: boolean): string {
   return `flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition ${selected
     ? "border-zinc-950 bg-zinc-950 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950"
     : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
@@ -142,7 +118,6 @@ export default function Home() {
   // stuck behind it there.
   const [retryingIdentity, setRetryingIdentity] = useState(false);
 
-
   // Start minting a captcha token now rather than when the join fires. There
   // is real time between this page mounting and a join — resolving the
   // account, opening the socket, and often somebody typing a name — and
@@ -157,11 +132,6 @@ export default function Home() {
   // One shared poller for the whole page rather than one per component — see
   // lib/peopleOnline.ts for why that mattered enough to be worth a module.
   const peopleOnline = usePeopleOnline();
-  // Tracked here: this page is where the redesign is seen.
-  const v2 = useFeature(HOME_REDESIGN_FEATURE).enabled;
-  const inputCls = v2 ? v2InputClass : inputClass;
-  const primaryCls = v2 ? v2PrimaryButtonClass : primaryButtonClass;
-  const secondaryCls = v2 ? v2SecondaryButtonClass : secondaryButtonClass;
   const [roomInput, setRoomInput] = useState("");
   const [roomError, setRoomError] = useState<string | null>(null);
   const [roomMode, setRoomMode] = useState<RoomMode>("public");
@@ -224,8 +194,7 @@ export default function Home() {
     });
     observer.observe(form);
     return () => observer.disconnect();
-    // v2 swaps which element formRef points at (the form or its column).
-  }, [v2]);
+  }, []);
 
   // Which shell this is, read once. `useState` with an initializer rather
   // than a plain call: the answer comes from window, so it must not run
@@ -378,7 +347,6 @@ export default function Home() {
     e.preventDefault();
     const trimmed = nameInput.trim();
     if (!trimmed) return;
-    trackHomeEvent(HOME_REDESIGN_EVENTS.guestRegister);
     signalingClient.register(trimmed);
   }
 
@@ -451,7 +419,6 @@ export default function Home() {
         return;
       }
       trackEvent("room_create", { visibility: "private" });
-      trackHomeEvent(HOME_REDESIGN_EVENTS.roomSubmit);
       setNavigating(true);
     router.push(`/watch/${handle}`);
       return;
@@ -493,7 +460,6 @@ export default function Home() {
       } finally {
         setCheckingRoom(false);
       }
-      trackHomeEvent(HOME_REDESIGN_EVENTS.roomSubmit);
       setNavigating(true);
     router.push(`/watch/${handle}`);
       return;
@@ -504,38 +470,21 @@ export default function Home() {
       setRoomError(t("common.use1To32LettersNumbers"));
       return;
     }
-    trackHomeEvent(HOME_REDESIGN_EVENTS.roomSubmit);
     setNavigating(true);
     router.push(`/watch/${fullHandle}`);
   }
 
-  // The redesign without an account: there are no groups or friends to put
-  // either side of the form, so the page is laid out as a landing page
-  // instead — the headline large on the left, the form on the right — rather
-  // than one narrow tower in the middle of a wide screen. Not while the
-  // account is still being resolved, or a signed-in visitor would watch the
-  // page rearrange itself.
-  const guestHero = v2 && !account && !resolvingAccount;
   // The page's one h1, and it says what the page does rather than what it is
   // called. "GoLive" is already the wordmark in the header above and the
   // <title>'s tail, so spending the strongest heading on the brand name meant
   // the document never stated, anywhere in its text, that this is a place to
   // stream a screen to a group - which is the thing people search for.
-  // Drawn once: inside the card, or as the guest layout's left column.
   const heroText = (
     <>
-      <h1 className={guestHero
-        ? "text-[36px] font-extrabold leading-[1.04] tracking-tight text-zinc-950 sm:text-[48px] lg:text-[56px] dark:text-zinc-50"
-        : v2
-          ? "pr-14 text-[26px] font-extrabold leading-[1.12] tracking-tight text-zinc-950 sm:text-[30px] dark:text-zinc-50"
-          : "text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl dark:text-zinc-50"}>
+      <h1 className="text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl dark:text-zinc-50">
         {t("page.seoHeadline")}
       </h1>
-      <p className={guestHero
-        ? "mt-4 max-w-lg text-lg leading-relaxed text-zinc-500 sm:text-xl dark:text-zinc-400"
-        : v2
-          ? "mt-2 text-base leading-snug text-zinc-500 dark:text-zinc-400"
-          : "mt-1 text-sm text-zinc-500 dark:text-zinc-400"}>
+      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
         {t("page.shareYourScreenWithWhoeverIs")}
       </p>
     </>
@@ -543,30 +492,16 @@ export default function Home() {
 
   const formCard = (
     <main
-      ref={v2 ? undefined : formRef}
-      className={v2
-        ? `relative w-full rounded-[20px] bg-white p-5 sm:p-6 dark:bg-[#161b22] ${guestHero ? "lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center [&>*:first-child]:mt-0" : ""}`
-        : "relative w-full max-w-md rounded-2xl border border-black/10 bg-white p-5 shadow-sm sm:p-8 dark:border-white/10 dark:bg-zinc-950"}
+      ref={formRef}
+      className="relative w-full max-w-md rounded-2xl border border-black/10 bg-white p-5 shadow-sm sm:p-8 dark:border-white/10 dark:bg-zinc-950"
     >
-      {v2 && !guestHero && (
-        // The brand mark where the reference puts its mascot: the one
-        // friendly face on an otherwise all-type card.
-        <img
-          src="/icon.png"
-          alt=""
-          aria-hidden="true"
-          className="absolute top-5 right-5 h-11 w-11 rounded-xl sm:top-6 sm:right-6"
-        />
-      )}
-      {!guestHero && heroText}
+      {heroText}
       {/* Wrapped so the two sit side by side and wrap together on a
         narrow screen — the download button renders nothing at all in
         the app itself or on mobile, and the row collapses cleanly. */}
-      {/* The redesign moves these to the "Explorar" card under the form. */}
-      <div className={`mt-3 flex-wrap items-center gap-2 ${v2 ? "hidden" : tabBar ? "hidden lg:flex" : "flex"}`}>
+      <div className={`mt-3 flex-wrap items-center gap-2 ${tabBar ? "hidden lg:flex" : "flex"}`}>
         <Link
           href="/rooms"
-          onClick={() => trackHomeEvent(HOME_REDESIGN_EVENTS.exploreClick)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 px-3.5 py-2 text-sm font-medium text-sky-700 transition hover:border-sky-400 hover:bg-sky-100 dark:border-sky-700 dark:text-sky-300 dark:hover:border-sky-600 dark:hover:bg-sky-900"
         >
           <GlobeIcon className="h-4 w-4" />
@@ -578,7 +513,6 @@ export default function Home() {
         <Tooltip content={t("page.findRoomsInYourCountryCity")}>
           <Link
             href="/worldmap"
-            onClick={() => trackHomeEvent(HOME_REDESIGN_EVENTS.exploreClick)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 px-3.5 py-2 text-sm font-medium text-sky-700 transition hover:border-sky-400 hover:bg-sky-100 dark:border-sky-700 dark:text-sky-300 dark:hover:border-sky-600 dark:hover:bg-sky-900"
           >
             <MdOutlineMap className="h-4 w-4" />
@@ -622,7 +556,7 @@ export default function Home() {
               const name = state.name ?? getStoredName();
               if (name) signalingClient.register(name);
             }}
-            className={secondaryCls}
+            className={secondaryButtonClass}
           >
             {t("common.useThisTab")}
           </button>
@@ -641,7 +575,7 @@ export default function Home() {
         // .reveal-when-stuck), so it works when no JavaScript on the page is
         // running at all, which is precisely the situation it exists for.
         <div className="relative">
-          <RoomFormSkeleton v2={v2} />
+          <RoomFormSkeleton />
           <p className="sr-only">{t("common.loading2")}</p>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages --
               A plain anchor on purpose. <Link> is client-side navigation,
@@ -670,7 +604,7 @@ export default function Home() {
           />
         </div>
       ) : mode === "create" ? (
-        <div className={v2 ? "mt-6" : "mt-8"}>
+        <div className="mt-8">
           <h2 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             {t("common.createAccount")}
           </h2>
@@ -682,7 +616,7 @@ export default function Home() {
           />
         </div>
       ) : mode === "login" ? (
-        <div className={v2 ? "mt-6" : "mt-8"}>
+        <div className="mt-8">
           <h2 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             {t("accountModal.signInToYourAccount")}
           </h2>
@@ -734,7 +668,7 @@ export default function Home() {
             </div>
           )}
           {mode === "landing" && !appShell && (
-            <form onSubmit={handleGuestSubmit} className={`${v2 ? "mt-6" : "mt-8"} flex flex-col gap-3`}>
+            <form onSubmit={handleGuestSubmit} className="mt-8 flex flex-col gap-3">
               <label htmlFor="name" className={labelClass}>
                 {t("common.yourName")}
               </label>
@@ -746,12 +680,12 @@ export default function Home() {
                   onChange={(e) => setNameInput(e.target.value)}
                   maxLength={24}
                   placeholder={t("common.exMaria")}
-                  className={`min-w-0 flex-1 ${inputCls}`}
+                  className={`min-w-0 flex-1 ${inputClass}`}
                 />
                 <button
                   type="submit"
                   disabled={!nameInput.trim()}
-                  className={`shrink-0 ${primaryCls}`}
+                  className={`shrink-0 ${primaryButtonClass}`}
                 >
                   {t("common.continue")}
                 </button>
@@ -769,7 +703,7 @@ export default function Home() {
               {!appShell && <AuthDivider label={t("authForms.orUseAnAccount")} />}
               <OAuthButtons onSuccess={resetIdentityForm} onTicket={setOAuthTicket} dividerLabel={null} />
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setMode("login")} className={`w-full ${secondaryCls}`}>
+                <button type="button" onClick={() => setMode("login")} className={`w-full ${secondaryButtonClass}`}>
                   {t("common.signIn")}
                 </button>
                 {/* In the app an account is the only way in, so creating
@@ -778,7 +712,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={openCreateMode}
-                  className={`w-full ${appShell ? primaryCls : secondaryCls}`}
+                  className={`w-full ${appShell ? primaryButtonClass : secondaryButtonClass}`}
                 >
                   {t("common.createAccount")}
                 </button>
@@ -787,7 +721,7 @@ export default function Home() {
           )}
         </>
       ) : (
-        <form onSubmit={handleRoomSubmit} className={`${v2 ? "mt-6" : "mt-8"} flex flex-col gap-3`}>
+        <form onSubmit={handleRoomSubmit} className="mt-8 flex flex-col gap-3">
           {/* Last rooms this browser was in. Hidden when empty so a first
             visit doesn't grow the form for nothing — see RecentRooms. */}
           <RecentRooms />
@@ -795,14 +729,13 @@ export default function Home() {
             checkbox under the name field: the choice changes what the
             form even asks for, so it belongs above the fields it
             governs instead of below them. */}
-          {/* The redesign drops the label: the two pills say it themselves. */}
-          {!v2 && <span className={labelClass}>{t("page.whatKindOfRoom")}</span>}
+          <span className={labelClass}>{t("page.whatKindOfRoom")}</span>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => switchRoomMode("public")}
               aria-pressed={roomMode === "public"}
-              className={roomTabClass(roomMode === "public", v2)}
+              className={roomTabClass(roomMode === "public")}
             >
               <GlobeIcon className="h-4 w-4 shrink-0" />
               {t("page.public")}
@@ -814,7 +747,7 @@ export default function Home() {
               type="button"
               onClick={() => switchRoomMode("private-join")}
               aria-pressed={roomMode !== "public"}
-              className={roomTabClass(roomMode !== "public", v2)}
+              className={roomTabClass(roomMode !== "public")}
             >
               <MdLock className="h-4 w-4 shrink-0" />
               {t("page.private")}
@@ -830,7 +763,7 @@ export default function Home() {
                 type="button"
                 onClick={() => switchRoomMode("private-join")}
                 aria-pressed={roomMode === "private-join"}
-                className={roomTabClass(roomMode === "private-join", v2)}
+                className={roomTabClass(roomMode === "private-join")}
               >
                 {t("page.joinARoom")}
               </button>
@@ -838,7 +771,7 @@ export default function Home() {
                 type="button"
                 onClick={() => switchRoomMode("private-create")}
                 aria-pressed={roomMode === "private-create"}
-                className={roomTabClass(roomMode === "private-create", v2)}
+                className={roomTabClass(roomMode === "private-create")}
               >
                 {t("page.createRoom")}
               </button>
@@ -869,7 +802,7 @@ export default function Home() {
                 ? t("page.exFamily123456OrLink")
                 : t("page.exTeamMeetingOrLink")
             }
-            className={inputCls}
+            className={inputClass}
           />
 
           {/* One line explaining what this mode is about to do, where the
@@ -895,7 +828,7 @@ export default function Home() {
           <button
             type="submit"
             disabled={!roomInput.trim() || checkingRoom || navigating}
-            className={`mt-2 flex items-center justify-center gap-2 ${primaryCls}`}
+            className={`mt-2 flex items-center justify-center gap-2 ${primaryButtonClass}`}
           >
             {(checkingRoom || navigating) && <ButtonSpinner />}
             {roomMode === "private-create"
@@ -1000,19 +933,15 @@ export default function Home() {
         height, so a floor of "one screen" grew with it and pushed everything
         below out of the rendered snapshot, leaving an empty grey block where
         the copy should be. */}
-      <div className={`flex min-h-[calc(100dvh-3.5rem-var(--app-tabbar-h))] [html[data-crawler]_&]:min-h-0 shrink-0 flex-col items-center justify-start lg:justify-center lg:py-16 ${v2
-        ? "gap-6 bg-zinc-100 px-5 pt-5 pb-8 [font-family:var(--font-jakarta),sans-serif] dark:bg-[#0d1117]"
-        : "gap-3 bg-zinc-50 px-4 pt-4 pb-6 dark:bg-black"}`}>
+      <div className="flex min-h-[calc(100dvh-3.5rem-var(--app-tabbar-h))] [html[data-crawler]_&]:min-h-0 shrink-0 flex-col items-center justify-start lg:justify-center lg:py-16 gap-3 bg-zinc-50 px-4 pt-4 pb-6 dark:bg-black">
         {/* Always there, with its height held, rather than appearing when
           the count arrives: the block below is centred on the screen, so a
           row popping in above it moved every card on the page down. */}
-        <div className={`inline-flex gap-2 ${v2 ? "empty:hidden" : "min-h-[30px] lg:min-h-[38px]"}`}>
-          {/* In the redesign the count is a card of its own under the form. */}
-          {!v2 && peopleOnline !== null && <span className="content-in flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
+        <div className="inline-flex gap-2 min-h-[30px] lg:min-h-[38px]">
+          {peopleOnline !== null && <span className="content-in flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             {tc("home.peopleInRoomsNow", peopleOnline)}
           </span>}
-          <AnniversaryPill />
           <DownloadAppButton source="home" />
         </div>
         {false && <>
@@ -1059,7 +988,7 @@ export default function Home() {
           // any of this. The effect above replaces it with the form's real
           // height on the first measurement.
           style={{ "--home-form-h": "26rem" } as React.CSSProperties}
-          className={`flex w-full flex-col items-center justify-center ${v2 ? "gap-6" : "gap-4"} lg:flex-row lg:flex-wrap lg:items-stretch xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`}
+          className="flex w-full flex-col items-center justify-center gap-4 lg:flex-row lg:flex-wrap lg:items-stretch xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
         >
           {/* The groups, in what used to be an empty counterweight column: from
               xl the grid's left column, hugging the form from that side as the
@@ -1081,84 +1010,12 @@ export default function Home() {
                 does. Below xl the wrapper is a flex row and the panel would
                 stretch anyway; h-full is harmless there, since a percentage
                 height against an auto-height parent simply resolves to auto. */}
-            <HomeGroupsPanel className={`h-full lg:max-h-[var(--home-form-h)] ${v2 ? v2PanelClass : ""}`} />
+            <HomeGroupsPanel className="h-full lg:max-h-[var(--home-form-h)]" />
           </div>
-          {v2 ? (
-            // Signed in: one column, the form and under it the live count and
-            // the explore card side by side (stacked they made the column
-            // twice the height of the panels beside it, which then stretched
-            // to match with nothing in them). Guest: see guestHero — on a
-            // phone the same three pieces stack in reading order (headline,
-            // form, extras), from lg the grid moves the form to the right.
-            // formRef measures the whole thing, so the side panels cap
-            // themselves to it.
-            <div
-              ref={formRef as React.Ref<HTMLDivElement>}
-              className={
-                guestHero
-                  ? "grid w-full max-w-md gap-6 lg:max-w-5xl lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-x-14 lg:gap-y-8"
-                  : "flex w-full max-w-md flex-col gap-4 lg:max-w-[30rem]"
-              }
-            >
-              {guestHero && (
-                <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
-                  <img src="/icon.png" alt="" aria-hidden="true" className="mb-5 h-14 w-14 rounded-2xl" />
-                  {heroText}
-                </div>
-              )}
-              {formCard}
-              <div className={`grid gap-4 sm:grid-cols-2 ${guestHero ? "lg:col-start-1 lg:row-start-2 lg:self-start" : ""}`}>
-                {peopleOnline !== null && (
-                  <section className="flex flex-col justify-between rounded-[20px] bg-[linear-gradient(135deg,#4f46e5_0%,#a21caf_60%,#f97316_100%)] p-5 text-white">
-                    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" />
-                      {t("home.v2Live")}
-                    </span>
-                    <div className="mt-4">
-                      <p className="text-[34px] font-extrabold leading-none tabular-nums tracking-tight">
-                        {peopleOnline.toLocaleString()}
-                      </p>
-                      <p className="mt-1 text-sm font-medium text-white/80">
-                        {tc("home.v2PeopleOnline", peopleOnline)}
-                      </p>
-                    </div>
-                  </section>
-                )}
-                <section
-                  className={`flex-col rounded-[20px] bg-amber-400 p-5 text-zinc-950 ${tabBar ? "hidden lg:flex" : "flex"} ${peopleOnline === null ? "sm:col-span-2" : ""}`}
-                >
-                  <h2 className="text-lg font-extrabold leading-tight tracking-tight">
-                    {t("home.v2Explore")}
-                  </h2>
-                  <div className="mt-3 flex flex-col gap-1.5">
-                    <Link
-                      href="/rooms"
-                      onClick={() => trackHomeEvent(HOME_REDESIGN_EVENTS.exploreClick)}
-                      className="flex h-10 items-center gap-2.5 rounded-xl bg-zinc-950/10 px-3 text-sm font-semibold transition hover:bg-zinc-950/15"
-                    >
-                      <MdPublic className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{t("page.seePublicRooms")}</span>
-                      <MdChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </Link>
-                    <Link
-                      href="/worldmap"
-                      onClick={() => trackHomeEvent(HOME_REDESIGN_EVENTS.exploreClick)}
-                      className="flex h-10 items-center gap-2.5 rounded-xl bg-zinc-950/10 px-3 text-sm font-semibold transition hover:bg-zinc-950/15"
-                    >
-                      <MdOutlineMap className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{t("page.seeTheRoomMap")}</span>
-                      <MdChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </section>
-              </div>
-            </div>
-          ) : (
-            formCard
-          )}
+          {formCard}
           {/* Hard against the start of its column, so it stays beside the form
               instead of drifting to the right edge on a wide screen. */}
-          <HomeFriendsPanel className={`h-full lg:max-h-[var(--home-form-h)] xl:justify-self-start ${v2 ? v2PanelClass : ""}`} />
+          <HomeFriendsPanel className="h-full lg:max-h-[var(--home-form-h)] xl:justify-self-start" />
         </div>
         {/* No heading on this one: the home page is a form someone came here to
           fill in, and three handles under it explain themselves. */}

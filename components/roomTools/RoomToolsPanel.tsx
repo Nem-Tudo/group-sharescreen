@@ -16,9 +16,7 @@ import {
   DEFAULT_WHEEL_SETTINGS,
   type WheelSettings,
   MEDIA_KINDS,
-  OFFICE_KINDS,
   PANEL_KINDS,
-  ROOM_TOOLS_OFFICE_FEATURE,
   SINGLE_KINDS,
   canOpenKind,
   canUseTool,
@@ -33,8 +31,6 @@ import {
   trackRoomToolsEvent,
 } from "@/lib/roomTools";
 import { openProModal } from "@/lib/proModal";
-import { useFeature } from "@/lib/features";
-import { signalingClient } from "@/lib/signalingClient";
 import { useT } from "@/lib/useI18n";
 import { TOOL_ICONS } from "./toolIcons";
 import { AnnotateView, PollView, TasksView } from "./ToolViews";
@@ -254,12 +250,7 @@ function ToolsHome({
   onOpen: (tool: RoomTool) => void;
 }) {
   const t = useT();
-  // The spreadsheet and the document are offered only inside their experiment.
-  const office = useFeature(ROOM_TOOLS_OFFICE_FEATURE, {
-    room: signalingClient.getSnapshot().room ?? undefined,
-    track: canOpenTools,
-  }).enabled;
-  const panelKinds = office ? PANEL_KINDS : PANEL_KINDS.filter((kind) => !OFFICE_KINDS.includes(kind));
+  const panelKinds = PANEL_KINDS;
   const taken = new Set(allTools.filter((tool) => SINGLE_KINDS.includes(tool.kind)).map((tool) => tool.kind));
   const reactions = allTools.find((tool) => tool.kind === "reactions");
   return (

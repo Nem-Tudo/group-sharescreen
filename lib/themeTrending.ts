@@ -1,16 +1,11 @@
 "use client";
 
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 import type { WorkshopSort } from "./roomThemes";
 
-// The "Em alta" ordering of the theme workshop, behind an experiment.
-//
-// Whoever is in it gets a fourth sort — scored on the server from popularity,
-// what happened lately, whether it is climbing and how new it is (see the
-// API's themeTrending) — and it is where their grid starts. Everyone else
-// keeps "Mais usados" first. Both sides send the same events, so what the
-// admin compares is how often a visit to the shop ends in a theme put on,
-// bought or liked.
+// The orderings of the theme workshop. "Em alta" is where the grid starts:
+// scored on the server from popularity, what happened lately, whether it is
+// climbing and how new it is (see the API's themeTrending).
 
 export const THEME_TRENDING_FEATURE = "theme-trending";
 
@@ -27,7 +22,9 @@ export function trackThemeShopEvent(name: (typeof THEME_TRENDING_EVENTS)[keyof t
   trackFeatureEvent(name, { feature: THEME_TRENDING_FEATURE });
 }
 
-const BASE_SORTS: WorkshopSort[] = ["popular", "liked", "recent"];
+/** The sorts on offer, and the one a fresh grid starts on. */
+export const WORKSHOP_SORTS: WorkshopSort[] = ["trending", "popular", "liked", "recent"];
+export const DEFAULT_WORKSHOP_SORT: WorkshopSort = "trending";
 
 export const WORKSHOP_SORT_LABELS: Record<WorkshopSort, string> = {
   trending: "workshop.workshopPanel.trending",
@@ -35,20 +32,3 @@ export const WORKSHOP_SORT_LABELS: Record<WorkshopSort, string> = {
   liked: "workshop.workshopPanel.mostLiked",
   recent: "workshop.workshopPanel.recent",
 };
-
-/**
- * The sorts on offer and the one a fresh grid starts on. `ready` is false
- * until the experiment is decided, so the grid does not load "Mais usados"
- * only to throw it away a moment later for "Em alta".
- *
- * `track` only where the sort control is actually on screen.
- */
-export function useWorkshopSorts(track: boolean): {
-  sorts: WorkshopSort[];
-  defaultSort: WorkshopSort;
-  ready: boolean;
-} {
-  const feature = useFeature(THEME_TRENDING_FEATURE, { track });
-  if (!feature.enabled) return { sorts: BASE_SORTS, defaultSort: "popular", ready: feature.ready };
-  return { sorts: ["trending", ...BASE_SORTS], defaultSort: "trending", ready: true };
-}

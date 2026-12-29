@@ -29,8 +29,6 @@ import { useOpenChannelSettings } from "@/components/groups/ChannelSettingsDialo
 import { copyText } from "@/lib/clipboard";
 import { GROUPS_EXPLORE_PATH, groupPath, type GroupsRoute } from "@/lib/groupLinks";
 import { GlobeIcon } from "@/components/icons";
-import { useGroupsHub } from "@/lib/groupsHub";
-import { useGroupOrganize } from "@/lib/groupOrganize";
 import { GroupBannerTip, useGroupBannerTip } from "@/components/groups/GroupBannerTip";
 import { useOpenGroupSettings } from "@/components/groups/PermissionOverrides";
 import { useGroupNavigation } from "@/lib/groupNavigation";
@@ -38,7 +36,7 @@ import { canManage } from "@/lib/groupPermissions";
 import type { GroupChannel, GroupDetail } from "@/lib/groupsApi";
 import { canShareNatively, haptic, shareLink } from "@/lib/nativeApp";
 import { useT, useTCount } from "@/lib/useI18n";
-import { openMessageFinder, useMessageFinderQuiet } from "@/lib/messageFinder";
+import { openMessageFinder } from "@/lib/messageFinder";
 import { trackFeatureEvent } from "@/lib/features";
 
 /**
@@ -93,10 +91,6 @@ export function GroupMobileBar({
   const { openPopup } = useNtPopups();
   const [roomMenu, setRoomMenu] = useState(false);
   const kind = route?.kind ?? "home";
-  // Whether /groups is the chat-app list (see GroupAppShell's GroupsView).
-  const hub = useGroupsHub({ track: false });
-  const organize = useGroupOrganize({ track: false });
-  const listed = hub || organize;
   const groupId = route && (route.kind === "group" || route.kind === "room") ? route.groupId : null;
 
   const back = () => {
@@ -184,7 +178,7 @@ export function GroupMobileBar({
         )}
         {/* The list of groups (see GroupsMobileList): the ways to more of
             them, where a chat app puts "new chat". */}
-        {kind === "home" && listed && (
+        {kind === "home" && (
           <>
             <button
               type="button"
@@ -238,7 +232,6 @@ function RoomOptionsSheet({
 }) {
   const t = useT();
   const openChannelSettings = useOpenChannelSettings();
-  const finder = useMessageFinderQuiet();
   const groupId = detail.group.id;
   const link = typeof window === "undefined" ? "" : `${window.location.origin}/groups/${groupId}/${channel.id}`;
   const act = (fn: () => void) => () => {
@@ -261,20 +254,18 @@ function RoomOptionsSheet({
         {/* The room's own panel, opened from here because a phone's title bar
             belongs to this shell rather than to the room (see
             lib/messageFinder's note on the request store). */}
-        {finder && (
-          <>
-            <SheetRow
-              icon={MdPushPin}
-              label={t("messageFinder.pinned")}
-              onClick={act(() => openMessageFinder(channel.id, "pins"))}
-            />
-            <SheetRow
-              icon={MdSearch}
-              label={t("messageFinder.search")}
-              onClick={act(() => openMessageFinder(channel.id, "search"))}
-            />
-          </>
-        )}
+        <>
+          <SheetRow
+            icon={MdPushPin}
+            label={t("messageFinder.pinned")}
+            onClick={act(() => openMessageFinder(channel.id, "pins"))}
+          />
+          <SheetRow
+            icon={MdSearch}
+            label={t("messageFinder.search")}
+            onClick={act(() => openMessageFinder(channel.id, "search"))}
+          />
+        </>
         {canManage(detail, "manageChannels") && (
           <SheetRow
             icon={MdSettings}
@@ -318,7 +309,7 @@ export function GroupMobileHome({ detail, onOpenMembers }: { detail: GroupDetail
   const { openPopup } = useNtPopups();
   const { group } = detail;
   const canInvite = canManage(detail, "createInvites");
-  // "Novo: banner do grupo" (experiment group-banner-tip), under the name.
+  // "Novo: banner do grupo", under the name.
   const bannerTip = useGroupBannerTip(detail);
   const openGroupSettings = useOpenGroupSettings();
   return (

@@ -96,7 +96,7 @@ import { ReactionButton, ReactionFloats } from "@/components/roomTools/ReactionL
 import { trackFeatureEvent, useFeature } from "@/lib/features";
 import { reportedSize } from "@/lib/drawnSize";
 import { CONNECTING_TILE_EVENTS, CONNECTING_TILE_FEATURE, CONNECTING_TILE_SLOW_MS } from "@/lib/connectingTile";
-import { ROOM_REDESIGN_EVENTS, ROOM_REDESIGN_FEATURE, trackRoomRedesignEvent } from "@/lib/roomRedesign";
+import { ROOM_REDESIGN_EVENTS, trackRoomRedesignEvent } from "@/lib/roomRedesign";
 
 function noopSubscribe() {
   return () => { };
@@ -355,12 +355,6 @@ const VideoTileView = memo(function VideoTileView({
   // always "hovering" it and the controls would never leave. There they follow
   // the mouse moving instead — see the idle timer below.
   const [fullscreenMouseActive, setFullscreenMouseActive] = useState(true);
-  // Room redesign (lib/roomRedesign): on touch the controls and the name used
-  // to sit over the picture for good outside fullscreen, since there is no
-  // hover to reveal them. Now they work the way a phone video player does —
-  // up for a moment when the tile appears, then a tap on the picture shows
-  // them and they leave again by themselves. Exposure is counted by the room.
-  const roomRedesign = useFeature(ROOM_REDESIGN_FEATURE, { track: false }).enabled;
   const [touchOverlayVisible, setTouchOverlayVisible] = useState(true);
   const touchOverlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isPiP, setIsPiP] = useState(false);
@@ -381,7 +375,7 @@ const VideoTileView = memo(function VideoTileView({
   const orientationMode = useTileExperiment("orientation");
   // Exposure counted only once the chat button is actually on screen.
   const fullscreenChat = useTileExperiment("fullscreenChat", { track: isFullscreen && wrapped });
-  const chatButtonShown = isFullscreen && wrapped && fullscreenChat.available;
+  const chatButtonShown = isFullscreen && wrapped;
   const chatShown = chatButtonShown && fullscreenChat.on;
   const [orientationOpen, setOrientationOpen] = useState(false);
   const localOrientation = useLocalOrientation(tileId);
@@ -985,7 +979,7 @@ const VideoTileView = memo(function VideoTileView({
   // which are siblings rather than descendants of <video> so their clicks
   // never reach this handler — toggles the controls while fullscreen. Outside
   // fullscreen the existing hover/touch-always-on behavior is untouched.
-  const touchOverlayAuto = roomRedesign && !isFullscreen;
+  const touchOverlayAuto = !isFullscreen;
   function showTouchOverlay() {
     setTouchOverlayVisible(true);
     if (touchOverlayTimerRef.current) clearTimeout(touchOverlayTimerRef.current);

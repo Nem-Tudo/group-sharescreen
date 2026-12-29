@@ -1,8 +1,8 @@
 "use client";
 
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 
-// Experiment "group-organize": somebody's own list of groups made theirs to
+// Somebody's own list of groups made theirs to
 // arrange — folders on the rail (and on the phone's list), a shelf for groups
 // they want out of the way ("Arquivar"), and rearranging from the home page's
 // panel too, not only the rail.
@@ -27,9 +27,4 @@ export const GROUP_ORGANIZE_EVENTS = {
 
 export function trackGroupOrganize(event: (typeof GROUP_ORGANIZE_EVENTS)[keyof typeof GROUP_ORGANIZE_EVENTS]): void {
   trackFeatureEvent(event, { feature: GROUP_ORGANIZE_FEATURE });
-}
-
-/** Whether this person has folders and the shelf. `track` only where the list is drawn. */
-export function useGroupOrganize({ track }: { track: boolean }): boolean {
-  return useFeature(GROUP_ORGANIZE_FEATURE, { track }).enabled;
 }

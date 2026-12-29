@@ -67,17 +67,16 @@ async function grabFrame(video: HTMLVideoElement): Promise<string | null> {
 /**
  * While `stream` is a screen going out in a group's voice room, sends a
  * picture of it every UPLOAD_INTERVAL_MS — and takes the last one down when it
- * stops. Does nothing outside a group, or with `enabled` off (the experiment).
+ * stops. Does nothing outside a group.
  */
 export function useStreamPreviewUploader(
   groupId: string | null,
   channelId: string | null,
-  stream: MediaStream | null,
-  enabled: boolean
+  stream: MediaStream | null
 ): void {
   const track = stream?.getVideoTracks()[0] ?? null;
   useEffect(() => {
-    if (!enabled || !groupId || !channelId || !track) return;
+    if (!groupId || !channelId || !track) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let sentOnce = false;
@@ -128,7 +127,7 @@ export function useStreamPreviewUploader(
         }).catch(() => {});
       }
     };
-  }, [enabled, groupId, channelId, track]);
+  }, [groupId, channelId, track]);
 }
 
 // ─── Reading ────────────────────────────────────────────────────────────

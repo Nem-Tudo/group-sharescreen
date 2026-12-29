@@ -6,7 +6,7 @@ import Tippy from "@tippyjs/react";
 import useNtPopups from "ntpopups";
 import { useAuth } from "@/lib/AuthContext";
 import { useTileExperimentTip } from "@/lib/clipsMode";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { LG_BREAKPOINT_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useT } from "@/lib/useI18n";
 import { markFeatureUsed } from "@/components/NewBadge";
@@ -126,15 +126,12 @@ export function PartnerAdsSettingsModal({ closePopup }: { closePopup: (hasAction
 }
 
 /**
- * Whether the card offers the indicator below: a Pro subscriber inside both
- * experiments. Exposure counts only for them, the ones it can appear for.
+ * Whether the card offers the indicator below: only a Pro subscriber
+ * has the setting.
  */
 export function usePartnerAdsSettingsAvailable(): boolean {
   const { account } = useAuth();
-  const pro = Boolean(account && !account.bot && account.features?.includes("no_ads"));
-  const setting = useFeature(PARTNER_ADS_MODE_FEATURE, { track: false }).enabled;
-  const { enabled } = useFeature(PARTNER_ADS_CARD_FEATURE, { track: pro && setting });
-  return pro && setting && enabled;
+  return Boolean(account && !account.bot && account.features?.includes("no_ads"));
 }
 
 /**

@@ -5,7 +5,6 @@ import { getAccountToken } from "./accountApi";
 import { getStoredGuestToken } from "./guestToken";
 import { getSignalingHttpBase } from "./roomsApi";
 import { translate } from "@/lib/i18n";
-import { useFeature } from "./features";
 import type { FeatureTier } from "./entitlements";
 
 // Custom emoji — Discord's, down to the token a message carries: `<:name:id>`,
@@ -101,16 +100,6 @@ export interface CustomEmojiSet {
 
 /** Where a composer is writing: a group's text room, a voice room's chat (by handle), or neither (a DM). */
 export type EmojiPlace = { group: string; channel: string } | { room: string } | null;
-
-/**
- * Whether this person is in the experiment, at `place` — the composers ask
- * with `track` (the picker's tab and the ":" list are where it shows).
- */
-export function useCustomEmojiEnabled(place: EmojiPlace, track: boolean): boolean {
-  const group = place && "group" in place ? place.group : null;
-  const room = place && "room" in place ? place.room : null;
-  return useFeature(CUSTOM_EMOJI_FEATURE, { group, room, track }).enabled;
-}
 
 type PickerAnswer = {
   available: boolean;
@@ -234,17 +223,16 @@ export function loadCustomEmojis(place: EmojiPlace, force = false): Promise<void
 
 /**
  * What the picker and the ":" list offer at `place` — null until it has
- * loaded, and always null while `enabled` is false (outside the experiment).
+ * loaded.
  */
-export function useCustomEmojiSet(place: EmojiPlace, enabled: boolean): CustomEmojiSet | null {
+export function useCustomEmojiSet(place: EmojiPlace): CustomEmojiSet | null {
   const key = placeKey(place);
   const set = useSyncExternalStore(
     subscribe,
-    () => (enabled ? (cache.get(key)?.set ?? null) : null),
+    () => cache.get(key)?.set ?? null,
     () => null
   );
   useEffect(() => {
-    if (!enabled) return;
     void loadCustomEmojis(place);
     const held = watched.get(key);
     if (held) held.count += 1;
@@ -257,7 +245,7 @@ export function useCustomEmojiSet(place: EmojiPlace, enabled: boolean): CustomEm
     };
     // The key says everything about the place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, enabled]);
+  }, [key]);
   return set;
 }
 

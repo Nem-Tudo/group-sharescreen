@@ -35,7 +35,7 @@ export function UserProfileClient({ id }: { id: string }) {
           <UserProfileCard
             id={id}
             autoPlaySong={autoplay}
-            // Experiment profile-comments: renders nothing for a profile
+            // Renders nothing for a profile
             // outside it (the API decides, per profile owner). Inside the
             // card, not under it — see `sections` in UserProfileCard.
             sections={<ProfileComments profileId={id} embedded />}

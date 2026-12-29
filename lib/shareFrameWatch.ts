@@ -9,10 +9,7 @@
 //
 // This module only answers "did a frame ever come out of this track". What to
 // do about it (try the helper with another method, tell the person) lives in
-// useRoomMedia's screen capture, behind the experiment below.
-
-/** The experiment: "on" rescues and warns; control only measures. */
-export const SHARE_NO_FRAMES_FEATURE = "share-no-frames";
+// useRoomMedia's screen capture.
 
 // Short on purpose — the API refuses anything over 40 characters.
 export const SHARE_NO_FRAMES_EVENTS = {

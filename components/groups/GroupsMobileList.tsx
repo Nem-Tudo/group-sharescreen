@@ -56,14 +56,13 @@ import {
   updateFolder,
   type RailEntry,
 } from "@/lib/groupRailLayout";
-import { GROUP_ORGANIZE_EVENTS, trackGroupOrganize, useGroupOrganize } from "@/lib/groupOrganize";
+import { GROUP_ORGANIZE_EVENTS, trackGroupOrganize } from "@/lib/groupOrganize";
 import { haptic } from "@/lib/nativeApp";
 import { setFolderOpen, useOpenFolders } from "@/lib/openFolders";
 import {
   archiveGroup,
   markGroupRead,
   prefetchGroup,
-  reorderGroups,
   saveLayout,
   useGroupRailLayout,
   useMyGroups,
@@ -90,7 +89,6 @@ export function GroupsMobileList() {
   const { openPopup } = useNtPopups();
   const { account } = useAuth();
   const navigation = useGroupNavigation();
-  const organize = useGroupOrganize({ track: true });
   const { groups } = useMyGroups();
   const layout = useGroupRailLayout();
   const openFolders = useOpenFolders();
@@ -102,11 +100,11 @@ export function GroupsMobileList() {
 
   const list = useMemo(() => groups ?? [], [groups]);
   const entries: RailEntry[] = useMemo(
-    () => (organize ? railEntries(list, layout) : list.map((g) => ({ kind: "group", id: g.id, group: g }))),
-    [organize, list, layout]
+    () => (railEntries(list, layout)),
+    [list, layout]
   );
   const drawn = useMemo(() => layoutOf(entries), [entries]);
-  const shelf = useMemo(() => (organize ? archivedGroups(list) : []), [organize, list]);
+  const shelf = useMemo(() => (archivedGroups(list)), [list]);
   const entryIds = entries.map((e) => e.id);
   const words = searchWords(query);
   const searching = words.length > 0;
@@ -122,13 +120,7 @@ export function GroupsMobileList() {
     if (from < 0 || from === target) return;
     haptic("tap");
     if (folder) saveLayout(moveInFolder(drawn, folder.id, from, target));
-    else if (organize) saveLayout(moveEntry(drawn, from, target));
-    else {
-      const next = [...entryIds];
-      const [moved] = next.splice(from, 1);
-      next.splice(target, 0, moved);
-      reorderGroups(next);
-    }
+    else saveLayout(moveEntry(drawn, from, target));
   }
 
   function openSheet(e: ReactMouseEvent | null, next: Sheet) {
@@ -151,9 +143,9 @@ export function GroupsMobileList() {
       group={group}
       nested={Boolean(extra?.nested)}
       shelved={Boolean(extra?.shelved)}
-      editing={editing && organize}
+      editing={editing}
       onOptions={(e) => openSheet(e, { kind: "group", id: group.id })}
-      onLongPress={organize ? (e) => openSheet(e, { kind: "group", id: group.id }) : undefined}
+      onLongPress={(e) => openSheet(e, { kind: "group", id: group.id })}
     />
   );
 
@@ -188,7 +180,7 @@ export function GroupsMobileList() {
             </button>
           )}
         </div>
-        {organize && list.length > 1 && !searching && (
+        {list.length > 1 && !searching && (
           <button
             type="button"
             onClick={() => {
@@ -209,7 +201,7 @@ export function GroupsMobileList() {
 
       {searching ? (
         <div className="pb-4">
-          <ul>{matches.map((g) => groupRow(g, { shelved: Boolean(organize && g.archived) }))}</ul>
+          <ul>{matches.map((g) => groupRow(g, { shelved: Boolean(g.archived) }))}</ul>
           {matches.length === 0 && (
             <p className="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">{t("groups.groupRail.noMatches")}</p>
           )}
@@ -319,7 +311,6 @@ export function GroupsMobileList() {
         {sheetGroup ? (
           <GroupSheet
             group={sheetGroup}
-            organize={organize}
             siblings={folderOf(sheetGroup.id)?.groupIds ?? entryIds}
             folders={drawn.folders}
             currentFolder={folderOf(sheetGroup.id)}
@@ -623,7 +614,6 @@ function MoveRows({ index, total, onMove }: { index: number; total: number; onMo
 
 function GroupSheet({
   group,
-  organize,
   siblings,
   folders,
   currentFolder,
@@ -635,7 +625,6 @@ function GroupSheet({
   onClose,
 }: {
   group: GroupSummary;
-  organize: boolean;
   siblings: readonly string[];
   folders: GroupFolder[];
   currentFolder: GroupFolder | null;
@@ -648,7 +637,7 @@ function GroupSheet({
 }) {
   const t = useT();
   const [picking, setPicking] = useState(false);
-  const shelved = organize && Boolean(group.archived);
+  const shelved = Boolean(group.archived);
   const hasNews = !group.suspended && (group.unread || group.mentions > 0);
   const others = folders.filter((f) => f.id !== currentFolder?.id);
   const index = siblings.indexOf(group.id);
@@ -695,7 +684,7 @@ function GroupSheet({
         <MdLink className="h-5 w-5 shrink-0 opacity-75" />
         {t("groups.groupRail.copyLink")}
       </button>
-      {organize && !shelved && (
+      {!shelved && (
         <>
           {others.length > 0 ? (
             <button type="button" onClick={() => setPicking(true)} className={sheetRow}>
@@ -717,15 +706,13 @@ function GroupSheet({
         </>
       )}
       {!shelved && <MoveRows index={index} total={siblings.length} onMove={onMove} />}
-      {organize && (
-        <button type="button" onClick={() => onArchive(!shelved)} className={sheetRow}>
-          {shelved ? <MdUnarchive className="h-5 w-5 shrink-0 opacity-75" /> : <MdArchive className="h-5 w-5 shrink-0 opacity-75" />}
-          <span className="min-w-0">
-            <span className="block">{shelved ? t("groups.organize.unarchive") : t("groups.organize.archive")}</span>
-            {!shelved && <span className="block text-xs font-normal text-zinc-500 dark:text-zinc-400">{t("groups.organize.archiveHint")}</span>}
-          </span>
-        </button>
-      )}
+      <button type="button" onClick={() => onArchive(!shelved)} className={sheetRow}>
+        {shelved ? <MdUnarchive className="h-5 w-5 shrink-0 opacity-75" /> : <MdArchive className="h-5 w-5 shrink-0 opacity-75" />}
+        <span className="min-w-0">
+          <span className="block">{shelved ? t("groups.organize.unarchive") : t("groups.organize.archive")}</span>
+          {!shelved && <span className="block text-xs font-normal text-zinc-500 dark:text-zinc-400">{t("groups.organize.archiveHint")}</span>}
+        </span>
+      </button>
     </div>
   );
 }

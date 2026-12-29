@@ -9,12 +9,12 @@ import {
   subscribeAudioPlaybackBlocked,
   unlockAudioNow,
 } from "@/lib/audioContext";
-import { useFeature, trackFeatureEvent } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { AUDIO_UNBLOCK_EVENTS, AUDIO_UNBLOCK_FEATURE } from "@/lib/micReliability";
 import { useT } from "@/lib/useI18n";
 
 /**
- * "O navegador bloqueou o som" — experiment "audio-unblock".
+ * "O navegador bloqueou o som".
  *
  * A room opened without a click (a link from Discord or WhatsApp, a
  * notification, a restored tab) joins on its own and turns the mic on from
@@ -27,9 +27,8 @@ import { useT } from "@/lib/useI18n";
  * listeners); this says so, with a button that is that click. Shown only while
  * playback is actually being refused and there is someone to hear.
  *
- * The measurement runs for both sides of the experiment: how often a room's
- * audio is held back, and for how long — which is exactly what the notice is
- * meant to shorten.
+ * Measured too: how often a room's audio is held back, and for how long —
+ * which is exactly what the notice is meant to shorten.
  */
 export function AudioUnblockBanner({ hasAudio }: { hasAudio: boolean }) {
   const t = useT();
@@ -39,7 +38,6 @@ export function AudioUnblockBanner({ hasAudio }: { hasAudio: boolean }) {
     isAudioPlaybackBlockedServer
   );
   const relevant = blocked && hasAudio;
-  const feature = useFeature(AUDIO_UNBLOCK_FEATURE, { track: relevant });
 
   // One "blocked" per stretch, and its length once it ends.
   const episodeStart = useRef<number | null>(null);
@@ -58,7 +56,7 @@ export function AudioUnblockBanner({ hasAudio }: { hasAudio: boolean }) {
     }
   }, [relevant, blocked]);
 
-  if (!relevant || !feature.enabled) return null;
+  if (!relevant) return null;
 
   return (
     <div className="flex items-center justify-between gap-3 bg-blue-50 px-4 py-2 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">

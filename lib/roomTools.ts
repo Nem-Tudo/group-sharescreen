@@ -29,18 +29,9 @@ export type ToolKind = "whiteboard" | "notepad" | "annotate" | "poll" | "reactio
 export type ToolAccess = "everyone" | "managers" | "selected";
 export type StrokeShape = "pen" | "highlighter" | "line" | "arrow" | "rect" | "ellipse" | "text" | "image";
 
-// The experiments (admin panel, "Features"): `room-tools` shows the ways in —
-// the "Ferramentas" button, raising a hand, "Nova enquete" in the chat's "+",
-// the room's "everyone may open tools" switch. What somebody else already
-// opened shows up for everybody either way, so a room where only some are in
-// the experiment still works. `room-tools-free` opens every kind without a
-// plan (the API checks the same rollout — see its roomToolAllowed), and shows
-// the ways in too; the /pro page keeps listing them as perks.
+// Every kind opens without a plan (the API's roomToolAllowed); the feature only
+// names the usage events below.
 export const ROOM_TOOLS_FEATURE = "room-tools";
-export const ROOM_TOOLS_FREE_FEATURE = "room-tools-free";
-// The spreadsheet and the document: in the tools panel only for whoever is in
-// this experiment. One somebody else opened shows up for everybody.
-export const ROOM_TOOLS_OFFICE_FEATURE = "room-tools-office";
 
 // Usage stats — each name counts only where it is in the feature's "site
 // events". The per-kind ones are `${name}.${kind}`.
@@ -83,8 +74,6 @@ function trackFirstUse(toolId: string, name: string) {
 
 /** What the tools panel offers to open, in order. Polls open from the chat's "+". */
 export const PANEL_KINDS: ToolKind[] = ["whiteboard", "notepad", "code", "sheet", "doc", "tasks", "wheel", "calc", "annotate"];
-/** The panel's kinds that only the office experiment shows (see ROOM_TOOLS_OFFICE_FEATURE). */
-export const OFFICE_KINDS: ToolKind[] = ["sheet", "doc"];
 /** The kinds that are a tile in the room's grid. */
 export const MEDIA_KINDS: ToolKind[] = ["whiteboard", "notepad", "code", "sheet", "doc", "wheel", "calc"];
 /** The kinds edited as one shared text (see lib/textSync.ts). A document's text is its HTML. */

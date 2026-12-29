@@ -8,7 +8,6 @@ import { Tooltip } from "@/components/Tooltip";
 import { BetaMark } from "@/components/BetaMark";
 import { markFeatureUsed } from "@/components/NewBadge";
 import { formatDuration } from "@/components/RecordingModal";
-import { ProMaxChip } from "@/components/TranscriptModal";
 import type { CallExport, CallRecordingSettings, CallSource } from "@/lib/callRecording";
 import { CALL_RECORDING_FEATURE, useCallRecording } from "@/lib/useCallRecording";
 import { useT } from "@/lib/useI18n";
@@ -265,12 +264,10 @@ export function CallRecordingModal({
   onClose: () => void;
   sources: CallSource[];
   recording: ReturnType<typeof useCallRecording>;
-  // "Transcrever também" — only for those in the transcript experiment.
+  // "Transcrever também".
   transcript?: {
-    // Pro Max, or the free experiment.
+    // Whoever has an account.
     allowed: boolean;
-    // Through the free experiment: nothing says "Pro Max".
-    free?: boolean;
     // A transcript already going on its own: the recording takes its text.
     running: boolean;
     start: () => void;
@@ -474,7 +471,6 @@ export function CallRecordingModal({
                       <MdHelpOutline className="h-4 w-4" />
                     </span>
                   </Tooltip>
-                  {!transcript.free && <ProMaxChip />}
                 </>
               }
               hint={

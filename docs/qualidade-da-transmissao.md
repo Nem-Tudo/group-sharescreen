@@ -29,8 +29,6 @@ consegue fazer num dia bom.
 | `lib/receiveCodecs.ts` | Quem assiste em máquina fraca ou celular tira o AV1 da resposta |
 | `lib/mediaStats.ts` | **Uma** passada de `getStats()` para tudo |
 | `lib/h264Send.ts` | Experiment `sq-h264-send`: sem AV1, sem deploy |
-| `lib/classicSend.ts` | Experiment `sq-new-send`: quem está nele usa o envio novo; quem não está, o de antes |
-| `lib/screenCodec.ts` | Experiment `screen-codec`: perfil padrão e primeiro codec de quem está fora de `sq-new-send` |
 | `lib/nativeVideoSink.ts` + `.worker.ts` | Captura por GPU do app: o lockstep, fora da thread principal |
 
 O servidor repassa o `data` de um `signal` de forma opaca, então `quality` (e o
@@ -283,7 +281,7 @@ dial de fps de quem transmite é que limita.
 
 **O que vai para o encoder é teto, não média.** O sender recebe
 `encoderCeilingKbps()`, a média do tier com folga (×2) limitada pelo dial. O dial
-padrão ("alto") é 6 Mbps (fora de `sq-new-send`, 4 Mbps e folga de ×1,5, como antes) porque quem está em H264 precisa: um vídeo em 1080p vai de 39,3 dB
+padrão ("alto") é 6 Mbps porque quem está em H264 precisa: um vídeo em 1080p vai de 39,3 dB
 a 4 Mbps para 42,6 a 6, com 7% a mais de CPU, e a estimativa de banda segura o que o link
 não carrega. Teto na média corta exatamente os momentos que precisam de mais bits, e em
 `maintain-resolution` esse corte sai como quadro derrubado. O preço está numa queda
@@ -326,8 +324,8 @@ Na API: `connectionQualityReport.ts` (validação, testada),
 dias), `connectionQualityStore.ts` e `connectionQualityRoutes.ts`.
 
 Os relatórios de envio trazem `linkCapShare`, `machineCapShare` e `pausedShare`
-além do que o encoder fez, e `experiments` diz se a sessão estava em `sq-new-send` e em
-`sq-h264-send`. Uma conexão que nunca subiu traz `iceLocal`, `iceRemote`,
+além do que o encoder fez, e `experiments` diz se a sessão estava em
+`sq-h264-send` e nos demais. Uma conexão que nunca subiu traz `iceLocal`, `iceRemote`,
 `icePairs` e `iceResponses`: sem candidatos próprios é STUN bloqueado, sem candidatos
 do outro lado é a sinalização que perdeu, e os dois sem nenhuma resposta às checagens
 são NATs que não se deixam passar, o que só relay resolve. Sessões boas são amostradas
@@ -450,44 +448,16 @@ estimativa acompanha o que se envia, então isso não prova um upload curto. Que
 
 ## Comparar e reverter
 
-O envio novo só vale para quem está no experiment `sq-new-send` (0%). Quem não está transmite
-como antes: preferência por perfil, o codec pelo perfil e por `screen-codec` (`lib/screenCodec.ts`,
-que por isso continua sendo lido e **não pode ser arquivado**), sem adaptadores, pausa nem cópia da
-captura por conexão. Sair ou entrar não precisa de deploy, e vale ao vivo. Só o que é da conexão
-em si fica como começou: quem entra com a transmissão no ar ganha o codec por conexão na próxima.
+O envio novo vale para todos desde 2026-12-29: o experiment `sq-new-send` chegou a 100% e saiu do
+código, junto com o envio de antes (`classicSend`, `screenCodec` e o experiment `screen-codec`).
+Voltar ao envio antigo agora só pelo histórico do git.
 
-Medido contra o código real de antes (`50b42ee`, `screen-codec=auto`), na mesma sessão (fps / dB):
-
-| Cena | Código de antes | Fora de `sq-new-send` |
-|---|---|---|
-| Vídeo, sem limite | 20,6 / 44,1 | 21,5 / 43,9 |
-| Vídeo, 3 Mbps | 17,7 / 42,1 | 16,1 / 43,2 |
-| Vídeo, 1,5 Mbps | 17,2 / 39,0 | 17,5 / 39,1 |
-| Rolagem, 3 Mbps | 16,7 / 33,6 | 17,3 / 34,4 |
-| Perfil texto, vídeo, 3 Mbps | 16,3 / 42,2 | 19,4 / 41,8 |
-| Perfil texto, rolagem, 3 Mbps | 19,2 / 34,3 | 16,6 / 34,2 |
-| Vídeo/jogo, 3 Mbps (124 linhas) | 29,9 / 27,5 | 29,7 / 27,5 |
-| 3 espectadores, 9 Mbps | 15,5 / 43,2 | 13,2 / 44,9 |
-| Máquina com AMD, sem limite | 20,7 / 44,2 | 22,1 / 44,1 |
-| Máquina com AMD, 3 Mbps | 17,2 / 42,8 | 17,9 / 41,3 |
-
-As diferenças estão dentro do ruído de uma rodada. O ramo de `auto` que põe H264 de hardware primeiro
-não apareceu nesta máquina: aqui os dois lados foram de VP9, e ele só tem teste unitário.
-
-O experiment não devolve o que o mesmo trabalho tirou ou trocou para todos: `congestionControl`
-(o corte de bitrate por conexão), `memoryGuard`, `relayLink` e `topologyPlanner` (a cascata, sem
-nenhuma sessão em 14 dias), `recv-codec`, `congestion-recover`, os `sq-*` a 5%, o TURN próprio só
-por TCP (antes, metade por UDP), o pedido de qualidade de quem assiste (`lib/qualityNegotiation`, que
-só é lido pelo envio novo no que diz respeito a parar o encoder), a captura por GPU reescrita
-(`nativeVideoSink`) e a telemetria nova. Quem não está nele usa o envio de antes sem esses sistemas.
-
-O experiment `sq-h264-send` (0%) só vale dentro de `sq-new-send`: tira o AV1 de quem transmite, ao
+O experiment `sq-h264-send` (0%) tira o AV1 de quem transmite, ao
 vivo, e tudo vai em H264 no modo câmera. É o primeiro a usar se o AV1 der problema, porque o resto
 do envio novo continua.
 
-Os dois servem para comparar em `connection_quality_reports`, onde o grupo aparece em
-`experiments` como `sq-new-send=on` e `sq-h264-send=on`. Com `sq-new-send` em 50%, os dois envios
-rodam lado a lado com o tráfego real, que é a comparação que o laboratório não faz. Compare fps
+Serve para comparar em `connection_quality_reports`, onde o grupo aparece em `experiments` como
+`sq-h264-send=on`. Compare fps
 e altura: a taxa de sessões "ruins" não é comparável entre os dois grupos, porque tela parada e
 espectador pausado contam de outro jeito. O evento
 `send_moving_picture` conta as conexões em que o modo câmera do AV1 ficou, testado ou herdado.
@@ -498,7 +468,7 @@ Uma revisão do código e a leitura de `connection_quality_reports` (2026-11-17.
 está abaixo. Cada reparo muda o que é enviado, então fica atrás de um experiment, e o grupo de
 controle continua fazendo exatamente o que fazia (os testes antigos passam sem mudança).
 
-- **`sq-adapt-fix`** (`lib/adaptFix.ts`, só dentro de `sq-new-send`). Quatro defeitos dos
+- **`sq-adapt-fix`** (`lib/adaptFix.ts`). Quatro defeitos dos
   adaptadores que não aparecem nas médias das sessões:
   - Quem volta de uma pausa mantém o que o link ensinou (`LinkAdapter.restart`). Antes, o adaptador
     recomeçava com a altura presa mas sem saber em quantos bits faltou, o "link dobrou" era verdade
@@ -511,7 +481,7 @@ controle continua fazendo exatamente o que fazia (os testes antigos passam sem m
     esperou o teto, então o teto de 5 minutos nunca se mantinha.
   - O modo câmera do AV1 que saiu pior numa conexão não é tentado nas outras da mesma captura por
     5 minutos (`PictureWatch.verdictUntil`). Antes, cada conexão tentava por conta própria.
-- **`sq-offcard-cap`** (`lib/offCardCap.ts`, só dentro de `sq-new-send`). A conexão além do que a
+- **`sq-offcard-cap`** (`lib/offCardCap.ts`). A conexão além do que a
   placa segura (`CARD_STREAMS_MAX`, em VP8 no software) sai no máximo em 720p30, com o teto de bits
   dessa altura. As da placa não mudam. É o governador que deixa de segurar todo mundo por causa das
   conexões caras.

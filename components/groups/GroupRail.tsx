@@ -82,7 +82,7 @@ import {
   type FolderColor,
   type RailEntry,
 } from "@/lib/groupRailLayout";
-import { GROUP_ORGANIZE_EVENTS, trackGroupOrganize, useGroupOrganize } from "@/lib/groupOrganize";
+import { GROUP_ORGANIZE_EVENTS, trackGroupOrganize } from "@/lib/groupOrganize";
 import { useGroupsHub } from "@/lib/groupsHub";
 import { setFolderOpen, useOpenFolders } from "@/lib/openFolders";
 import { useDragSort } from "@/lib/useDragSort";
@@ -90,7 +90,6 @@ import {
   archiveGroup,
   markGroupRead,
   prefetchGroup,
-  reorderGroups,
   saveLayout,
   useGroupRailLayout,
   useMyGroups,
@@ -163,7 +162,7 @@ export function GroupRail({
   exploreActive?: boolean;
   /**
    * The page is none of the rail's own — an ordinary room's, or another page
-   * of the site framed by the group shell (experiment "room-shell", see
+   * of the site framed by the group shell (see
    * lib/roomShell) — so no tile is lit.
    */
   elsewhere?: boolean;
@@ -178,8 +177,6 @@ export function GroupRail({
   const call = useCallSession();
   const pathname = usePathname();
   const roomCall = call && !call.group && !call.dm ? call : null;
-  // Folders and the shelf: the rail is where they are drawn.
-  const organize = useGroupOrganize({ track: true });
   // Explorar in the top tiles, and the live rooms' new icon.
   const hub = useGroupsHub({ track: true });
   const { groups } = useMyGroups();
@@ -232,17 +229,17 @@ export function GroupRail({
   // Outside the experiment every group is a line of its own, in the order the
   // server sent — which is already the person's, archived ones included.
   const entries: RailEntry[] = useMemo(
-    () => (organize ? railEntries(list, layout) : list.map((g) => ({ kind: "group", id: g.id, group: g }))),
-    [organize, list, layout]
+    () => (railEntries(list, layout)),
+    [list, layout]
   );
-  const shelf = useMemo(() => (organize ? archivedGroups(list) : []), [organize, list]);
+  const shelf = useMemo(() => (archivedGroups(list)), [list]);
   const entryIds = useMemo(() => entries.map((e) => e.id), [entries]);
   // The layout as drawn — what every change below starts from.
   const drawn = useMemo(() => layoutOf(entries), [entries]);
   // What a search draws: every group whose name matches, shelf included, flat.
   const matches = filtering ? list.filter((g) => nameMatches(g.name, words)) : [];
 
-  const counted = countedGroups(list, organize);
+  const counted = countedGroups(list);
   const mentioned = counted.filter((g) => !g.suspended && g.mentions > 0);
   const totalMentions = mentioned.reduce((n, g) => n + g.mentions, 0);
 
@@ -305,7 +302,7 @@ export function GroupRail({
   /** The next group after the open one that holds a mention, round the end. */
   function jumpToNextMention() {
     if (mentioned.length === 0) return;
-    const order = organize ? flatIds(drawn) : list.map((g) => g.id);
+    const order = flatIds(drawn);
     const byId = new Map(counted.map((g) => [g.id, g]));
     const activeIndex = activeGroupId ? order.indexOf(activeGroupId) : -1;
     const holds = (id: string) => {
@@ -354,15 +351,9 @@ export function GroupRail({
   /** A line of the top level from one place to another. */
   const moveTop = useCallback(
     (from: number, to: number) => {
-      if (organize) saveLayout(moveEntry(drawn, from, to));
-      else {
-        const next = [...entryIds];
-        const [id] = next.splice(from, 1);
-        next.splice(to, 0, id);
-        reorderGroups(next);
-      }
+      saveLayout(moveEntry(drawn, from, to));
     },
-    [organize, drawn, entryIds]
+    [drawn]
   );
 
   /** A group inside a folder, from one place to another. */
@@ -640,7 +631,7 @@ export function GroupRail({
               <>
                 <ul className="flex flex-col gap-1.5">
                   {matches.map((group) => (
-                    <li key={group.id}>{groupTile(group, { shelved: Boolean(organize && group.archived) })}</li>
+                    <li key={group.id}>{groupTile(group, { shelved: Boolean(group.archived) })}</li>
                   ))}
                 </ul>
                 <div className={`flex flex-col gap-2 px-1 ${matches.length > 0 ? "pt-3" : ""}`}>
@@ -783,7 +774,6 @@ export function GroupRail({
               <GroupMenu
                 group={menuGroup}
                 siblings={folderOf(menuGroup.id)?.groupIds ?? entryIds}
-                organize={organize}
                 folders={drawn.folders}
                 currentFolder={folderOf(menuGroup.id)}
                 onMove={(to) => moveLine("group", menuGroup.id, to)}
@@ -1365,7 +1355,6 @@ function MoveItems({ index, total, onMove, act }: { index: number; total: number
 function GroupMenu({
   group,
   siblings,
-  organize,
   folders,
   currentFolder,
   onMove,
@@ -1378,7 +1367,6 @@ function GroupMenu({
   group: GroupSummary;
   /** The line's level: the top level, or its folder's groups. */
   siblings: readonly string[];
-  organize: boolean;
   folders: GroupFolder[];
   currentFolder: GroupFolder | null;
   onMove: (to: number) => void;
@@ -1397,7 +1385,7 @@ function GroupMenu({
     fn();
     onClose();
   };
-  const shelved = organize && Boolean(group.archived);
+  const shelved = Boolean(group.archived);
   const index = siblings.indexOf(group.id);
   const otherFolders = folders.filter((f) => f.id !== currentFolder?.id);
 
@@ -1438,7 +1426,7 @@ function GroupMenu({
         {copied === "id" ? t("groups.memberMenu.copied") : t("groups.memberMenu.copyId")}
       </button>
 
-      {organize && !shelved && (
+      {!shelved && (
         <>
           {menuDivider}
           {picking ? (
@@ -1491,26 +1479,23 @@ function GroupMenu({
         </>
       )}
 
-      {organize && (
-        <>
-          {menuDivider}
-          <button type="button" onClick={act(() => onArchive(!shelved))} className={menuItem}>
-            {shelved ? (
-              <MdUnarchive className="h-4 w-4 shrink-0 opacity-70" />
-            ) : (
-              <MdArchive className="h-4 w-4 shrink-0 opacity-70" />
-            )}
-            {shelved ? t("groups.organize.unarchive") : t("groups.organize.archive")}
-          </button>
-          {!shelved && (
-            <p className="px-2 pt-0.5 text-[11px] leading-snug text-zinc-400 dark:text-zinc-500">
-              {t("groups.organize.archiveHint")}
-            </p>
+      <>
+        {menuDivider}
+        <button type="button" onClick={act(() => onArchive(!shelved))} className={menuItem}>
+          {shelved ? (
+            <MdUnarchive className="h-4 w-4 shrink-0 opacity-70" />
+          ) : (
+            <MdArchive className="h-4 w-4 shrink-0 opacity-70" />
           )}
-        </>
-      )}
+          {shelved ? t("groups.organize.unarchive") : t("groups.organize.archive")}
+        </button>
+        {!shelved && (
+          <p className="px-2 pt-0.5 text-[11px] leading-snug text-zinc-400 dark:text-zinc-500">
+            {t("groups.organize.archiveHint")}
+          </p>
+        )}
+      </>
 
-      {!organize && <p className="px-2 pt-1 text-[11px] text-zinc-400 dark:text-zinc-500">{t("groups.groupRail.dragHint")}</p>}
     </div>
   );
 }

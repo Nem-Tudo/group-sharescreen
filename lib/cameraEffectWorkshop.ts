@@ -20,7 +20,7 @@ import { useSyncExternalStore } from "react";
 import type { ReceivedEffectContents } from "./cameraEffects";
 import { decodeWarpGrid, warpBytesFromBase64, warpBytesToBase64, WARP_GRID } from "./cameraWarpBrush";
 
-// The effects workshop (experiment "camera-effects-workshop"): effects made by
+// The effects workshop: effects made by
 // the community, one click away. Taking one copies it into this browser, where
 // "Meus efeitos" keep theirs, so it runs like one the person made. Publishing is
 // the other way round: the effect, images included, goes to the API. Pro Max can

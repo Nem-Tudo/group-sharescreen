@@ -103,12 +103,12 @@ import { playHangUpSound } from "@/lib/soundEffects";
 import { useAuth } from "@/lib/AuthContext";
 import { hasFeature } from "@/lib/entitlements";
 import { openProModal } from "@/lib/proModal";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
-import { GROUP_AURA_BADGE, GROUP_AURA_FEATURE } from "@/lib/groupAura";
+import { trackFeatureEvent } from "@/lib/features";
+import { GROUP_AURA_BADGE } from "@/lib/groupAura";
 import { NewBadge } from "@/components/NewBadge";
 import { StreamPreviewHover } from "@/components/groups/StreamPreviewHover";
 import { STREAM_PREVIEW_EVENTS, STREAM_PREVIEW_FEATURE } from "@/lib/streamPreview";
-import { GROUP_MOVE_FEATURE, canMoveTo, mayMoveMember, moveGroupMember } from "@/lib/groupMove";
+import { canMoveTo, mayMoveMember, moveGroupMember } from "@/lib/groupMove";
 import { isVoiceRoomFullFor, trackVoiceLimitBlocked, userLimitOf } from "@/lib/groupVoiceLimit";
 import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
@@ -416,14 +416,7 @@ export function GroupRoomsPanel({
   // A room's settings also hold its webhooks, so whoever manages webhooks
   // (without managing rooms) gets the gear too — and sees only that tab.
   const canOpenRoomSettings = isManager || canManage(detail, "manageWebhooks");
-  // Dragging somebody in a call onto another voice room moves them, the same
-  // as the member menu's "Mover para" (see lib/groupMove). Exposure is counted
-  // by that menu, not here.
-  const moveFeature = useFeature(GROUP_MOVE_FEATURE, { group: group.id, track: false });
-  const canDragMembers = moveFeature.enabled && canManage(detail, "moveMembers");
-  // Hovering a voice room where somebody is transmitting shows a still of it
-  // (see lib/streamPreview). Exposure is counted by the card when it opens.
-  const streamPreviewOn = useFeature(STREAM_PREVIEW_FEATURE, { group: group.id, track: false }).enabled;
+  const canDragMembers = canManage(detail, "moveMembers");
   const { collapsed, toggle: toggleCollapsed } = useCollapsedCategories(group.id);
   const sections = useMemo(() => buildSections(channels, detail.categories ?? []), [channels, detail.categories]);
   const hasCategories = sections.length > 1;
@@ -443,7 +436,7 @@ export function GroupRoomsPanel({
   // what this must not cost.
   const bannerUrl = detail.group.bannerUrl ?? null;
   const bannerRef = useRef<HTMLDivElement | null>(null);
-  // "Novo: banner do grupo" (experiment group-banner-tip), on the name.
+  // "Novo: banner do grupo", on the name.
   const bannerTip = useGroupBannerTip(detail);
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -1038,7 +1031,7 @@ export function GroupRoomsPanel({
     const limit = userLimitOf(channel);
     const full = !connected && !locked && isVoiceRoomFullFor(detail, channel, people.length);
     // Who the hover card shows a still of — see StreamPreviewHover.
-    const previewSharers = streamPreviewOn && !locked && !full ? people.filter((person) => person.screen) : [];
+    const previewSharers = !locked && !full ? people.filter((person) => person.screen) : [];
     // The same row a text room is (see renderTextRoom): its padding, its
     // colours, and the room on screen marked by a fill rather than a frame.
     // A voice room used to be a bordered card with its people inside, which
@@ -1726,9 +1719,6 @@ export function GroupMenu({
   const canInvite = canManage(detail, "createInvites");
   const openInvite = () => void openPopup("group_invite", { data: { groupId: group.id, groupName: group.name } });
   const openBotExplorer = useOpenBotExplorer(detail);
-  // Aura (Discord's server boost) — the way into it is here, so this is where
-  // the exposure counts. The settings tab itself asks with track: false.
-  const aura = useFeature(GROUP_AURA_FEATURE, { group: group.id, track: true });
   const auraLevel = group.aura?.level ?? 0;
 
   async function changeNotify(level: GroupNotifyLevel) {
@@ -1795,7 +1785,7 @@ export function GroupMenu({
           icon: <MdSmartToy className="h-4 w-4" />,
           onSelect: () => openBotExplorer(),
         },
-        aura.enabled && {
+        {
           label: t("groups.aura.menuItem"),
           icon: <MdAutoAwesome className="h-4 w-4 text-violet-500" />,
           hint: auraLevel > 0 ? t("groups.aura.levelShort", { level: auraLevel }) : undefined,
@@ -1896,25 +1886,23 @@ export function GroupMenu({
             <MdSmartToy className="h-4 w-4 opacity-70" />
             {t("botDirectory.title")}
           </button>
-          {aura.enabled && (
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                openSettings("aura");
-              }}
-              className={menuItemClass}
-            >
-              <MdAutoAwesome className="h-4 w-4 text-violet-500" />
-              <span className="flex-1">{t("groups.aura.menuItem")}</span>
-              {auraLevel > 0 && (
-                <span className="text-[10px] font-semibold text-violet-600 dark:text-violet-400">
-                  {t("groups.aura.levelShort", { level: auraLevel })}
-                </span>
-              )}
-              <NewBadge id={GROUP_AURA_BADGE} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              openSettings("aura");
+            }}
+            className={menuItemClass}
+          >
+            <MdAutoAwesome className="h-4 w-4 text-violet-500" />
+            <span className="flex-1">{t("groups.aura.menuItem")}</span>
+            {auraLevel > 0 && (
+              <span className="text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+                {t("groups.aura.levelShort", { level: auraLevel })}
+              </span>
+            )}
+            <NewBadge id={GROUP_AURA_BADGE} />
+          </button>
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
           <p className="px-2 pb-0.5 pt-1 text-xs font-semibold text-zinc-500 dark:text-zinc-400">{t("common.notifications")}</p>
           {(Object.keys(NOTIFY_LABELS) as GroupNotifyLevel[]).map((level) => (

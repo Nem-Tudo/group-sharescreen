@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { getDesktopBridge, isMobileApp } from "@/lib/desktop";
-import { useFeature, trackFeatureEvent } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
 import { selectRoom } from "@/lib/signalingSelectors";
 
@@ -62,8 +62,6 @@ function sameCommit(a: string, b: string): boolean {
 
 export function IdleAutoUpdate() {
   const shell = typeof window !== "undefined" && !!getDesktopBridge() && !isMobileApp();
-  // Exposure counted here, the only place the behaviour lives.
-  const { enabled } = useFeature(IDLE_UPDATE_FEATURE, { track: shell });
   const inRoom = useSignalingSelector(selectRoom) !== null;
   const inRoomRef = useRef(inRoom);
   useEffect(() => {
@@ -71,7 +69,7 @@ export function IdleAutoUpdate() {
   }, [inRoom]);
 
   useEffect(() => {
-    if (!shell || !enabled) return;
+    if (!shell) return;
     const bridge = getDesktopBridge();
     if (!bridge) return;
 
@@ -149,7 +147,7 @@ export function IdleAutoUpdate() {
       clearInterval(timer);
       for (const name of inputEvents) window.removeEventListener(name, onInput);
     };
-  }, [shell, enabled]);
+  }, [shell]);
 
   return null;
 }

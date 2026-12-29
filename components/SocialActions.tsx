@@ -45,8 +45,6 @@ const DISABLED_ACTIONS = [
 import { relationshipWith, useSocialGraph } from "@/lib/useSocialGraph";
 import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
-import { useFeature } from "@/lib/features";
-import { CONTENT_REPORT_FEATURE } from "@/lib/contentReport";
 
 // The friend/block controls for one person, wherever that person is shown.
 //
@@ -115,9 +113,8 @@ export function SocialActions({
   const [accountModal, setAccountModal] = useState<AccountModalMode | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { openPopup } = useNtPopups();
-  // "Denunciar" (content-report): the profile is where the exposure counts;
-  // the message menus check it without counting.
-  const reportOn = useFeature(CONTENT_REPORT_FEATURE, { track: Boolean(account && account.id !== userId) }).enabled;
+  // "Denunciar" takes an account to report from.
+  const reportOn = Boolean(account);
   const openReport = () => {
     setMenuOpen(false);
     void openPopup("report", { data: { kind: "user", userId, name: displayName } });

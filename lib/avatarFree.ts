@@ -1,18 +1,13 @@
-import { useFeature } from "@/lib/features";
+import { useAuth } from "@/lib/AuthContext";
 
-// The `avatar-free` experiment: custom avatars without a plan.
+// Custom avatars without a plan: for whoever has an account, the gallery and
+// uploading a picture are free.
 //
-//   gallery  the Pro gallery free; uploading stays Pro Max.
-//   upload   the gallery and uploading your own picture, free.
-//
-// The API decides who has it, on every avatar gate (the API's
-// server/avatarFreeExperiment.ts): what the picker offers comes back from
-// /account/avatars already unlocked, with `freeGallery` / `freeUpload` saying
-// it was the experiment rather than a plan. The exposure is counted there too,
-// when the profile editor loads the picker's list. The site only reads the
-// variant here to stop *selling* what this person already has for free — the
-// /pro perk lists (ProPanel, lib/planPerks) — the same way the transcript and
-// translation experiments do.
+// The API decides, on every avatar gate (its server/avatarFreeExperiment.ts):
+// what the picker offers comes back from /account/avatars already unlocked,
+// with `freeGallery` / `freeUpload` saying it was not a plan that did it. The
+// site only reads it here to stop *selling* what this person already has for
+// free: the /pro perk lists (ProPanel, lib/planPerks).
 //
 // Site events (register in the feature's "site events"):
 //   avatar_picker_open        opened the avatar picker (every group)
@@ -21,8 +16,7 @@ import { useFeature } from "@/lib/features";
 // The API counts the rest (avatar_set.*, avatar_buyer.*, and every purchase
 // and cancellation event).
 
-export const AVATAR_FREE_FEATURE = "avatar-free";
-/** NewBadge id on the rows the experiment unlocked. */
+/** NewBadge id on the free rows. */
 export const AVATAR_FREE_BADGE = "avatar-free";
 
 export const AVATAR_FREE_EVENTS = {
@@ -33,8 +27,8 @@ export const AVATAR_FREE_EVENTS = {
 
 export type AvatarFreeGrant = { gallery: boolean; upload: boolean };
 
-/** What the experiment gives this person, for the perk lists. Never counts an exposure. */
+/** What this person has without a plan, for the perk lists. */
 export function useAvatarFree(): AvatarFreeGrant {
-  const { variant } = useFeature(AVATAR_FREE_FEATURE, { track: false });
-  return { gallery: variant === "gallery" || variant === "upload", upload: variant === "upload" };
+  const free = Boolean(useAuth().account);
+  return { gallery: free, upload: free };
 }

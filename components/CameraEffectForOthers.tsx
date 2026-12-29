@@ -18,14 +18,14 @@ import { useCustomCameraEffects } from "@/lib/cameraCustomEffects";
 import { CAMERA_OTHERS_FEATURE, streamIdForOthers, uploadCameraEffectGift } from "@/lib/cameraEffectGift";
 import { useStreamBackgroundSources } from "@/lib/cameraStreamBackground";
 import { TIER_NAMES } from "@/lib/entitlements";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import { openProModal } from "@/lib/proModal";
 import { signalingClient, type SentCameraEffect } from "@/lib/signalingClient";
 import { selectCameraEffectSendResult, selectReceivedCameraEffect } from "@/lib/signalingSelectors";
 import { useT } from "@/lib/useI18n";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
 
-// "Colocar efeito" (experiment "camera-effect-others"): Pro Max and up put an effect
+// "Colocar efeito": Pro Max and up put an effect
 // on another person's camera, from the menu on that person. It is that person's
 // browser that draws it, on their own terms: they are told who did it, one click
 // takes it off, one more stops it for good (the setting in /me), and it ends when
@@ -74,7 +74,6 @@ const isNothing = (picked: Picked) =>
 export function CameraEffectForOthersRow({ userId, name, className, iconClassName }: { userId: string; name: string; className: string; iconClassName: string }) {
   const t = useT();
   const { account } = useAuth();
-  const enabled = useFeature(CAMERA_OTHERS_FEATURE, { track: Boolean(account) && account?.id !== userId }).enabled;
   const result = useSignalingSelector(selectCameraEffectSendResult);
   const customEffects = useCustomCameraEffects();
   const ownBackground = useCustomCameraBackground();
@@ -93,7 +92,7 @@ export function CameraEffectForOthersRow({ userId, name, className, iconClassNam
     if (answer && !answer.ok) track(CAMERA_OTHERS_EVENTS.refused);
   }, [answer]);
 
-  if (!enabled || !account || account.id === userId) return null;
+  if (!account || account.id === userId) return null;
 
   if (!account.features?.includes("camera_effect_others")) {
     return (
@@ -282,9 +281,8 @@ export function ReceivedCameraEffectNotice() {
 export function ReceiveCameraEffectsSetting({ cardClassName }: { cardClassName: string }) {
   const t = useT();
   const { account, updateProfile } = useAuth();
-  const { enabled } = useFeature(CAMERA_OTHERS_FEATURE, { track: false });
   const [saving, setSaving] = useState(false);
-  if (!enabled || !account) return null;
+  if (!account) return null;
   const on = !account.blockCameraEffects;
   return (
     <section className={`${cardClassName} p-2`}>

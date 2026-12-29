@@ -1,9 +1,9 @@
 "use client";
 
-import { trackFeatureEvent, useFeature } from "./features";
+import { trackFeatureEvent } from "./features";
 
-// Experiment "explore-map": the rooms-and-groups map (the one /worldmap shows)
-// at the top of "Explorar grupos" (/groups/explore, experiment groups-hub), so
+// The rooms-and-groups map (the one /worldmap shows)
+// at the top of "Explorar grupos" (/groups/explore), so
 // finding a group can start from "near me" and not only from a list. A card
 // the width of the page, with the same filter as /worldmap (everything, live
 // rooms, groups) and a way out to the full map. The wheel scrolls the page
@@ -28,8 +28,4 @@ export function trackExploreMap(
   extra?: { value?: number; tags?: Record<string, string> }
 ): void {
   trackFeatureEvent(event, { feature: EXPLORE_MAP_FEATURE, ...extra });
-}
-
-export function useExploreMap({ track }: { track: boolean }): boolean {
-  return useFeature(EXPLORE_MAP_FEATURE, { track }).enabled;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MdCall, MdChatBubbleOutline, MdCheck, MdChevronRight, MdClose, MdPalette, MdPersonAdd, MdPersonOutline, MdSearch } from "react-icons/md";
 import { DisplayUserName } from "@/components/DisplayUserName";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -16,7 +16,6 @@ import { HubGreeting } from "@/components/groups/HubGreeting";
 import { usePeopleOnline } from "@/lib/peopleOnline";
 import { formatLocale } from "@/lib/i18n";
 import { ChamadosPanel } from "@/components/chamados/Chamados";
-import { fetchPublicRoomDirectory, type PublicRoom } from "@/lib/roomsApi";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import { startCall } from "@/lib/callsApi";
@@ -209,7 +208,6 @@ export function HubCentralHome({
   startRoomForm,
   liveGroups,
   links,
-  chamados = false,
 }: {
   layout: HubCentralLayout;
   /** The room form (RoomStartForm with its tracking), drawn where the layout puts it. */
@@ -217,8 +215,6 @@ export function HubCentralHome({
   /** Groups of this person's with a call going on, or null while loading. */
   liveGroups: GroupSummary[] | null;
   links: HubCentralLink[];
-  /** The chamados feed is on (experiment chamados): the "now" layout draws it under the room form. */
-  chamados?: boolean;
 }) {
   const data = useCentralData(30);
   const [adding, setAdding] = useState(false);
@@ -242,7 +238,7 @@ export function HubCentralHome({
     ) : layout === "bento" ? (
       <BentoLayout data={data} actions={actions} startRoomForm={startRoomForm} liveGroups={liveGroups} links={links} />
     ) : (
-      <NowLayout data={data} actions={actions} startRoomForm={startRoomForm} liveGroups={liveGroups} links={links} chamados={chamados} />
+      <NowLayout data={data} actions={actions} startRoomForm={startRoomForm} liveGroups={liveGroups} links={links} />
     );
 
   return (
@@ -267,7 +263,6 @@ interface LayoutProps {
   startRoomForm: ReactNode;
   liveGroups: GroupSummary[] | null;
   links: HubCentralLink[];
-  chamados?: boolean;
 }
 
 // ─── Layout: now ──────────────────────────────────────────────────────────
@@ -275,8 +270,7 @@ interface LayoutProps {
 // A centred composition, checked in screenshots at 2560, 1920 and 1366
 // before it was written: the room card on the page's axis with the greeting
 // over it, flanked by two panels of the same width and the card's exact height
-// (what is live in your groups on one side; chamados, or the public rooms
-// live, on the other), and the friends across the full width under that band,
+// (what is live in your groups on one side, chamados on the other), and the friends across the full width under that band,
 // running to the bottom. The symmetry is what lets a centred card belong to
 // the page instead of floating in it. Below 2xl the card keeps the axis on its
 // own row and the two panels sit side by side under it.
@@ -285,9 +279,8 @@ interface LayoutProps {
 // glued to the right edge, with the way to the themes at its foot. The ways
 // out (explore, rooms, map, invite, new group) are not repeated here: the
 // rail and the shell's bar already have every one of them.
-function NowLayout({ data, actions, startRoomForm, liveGroups, links, chamados = false }: LayoutProps) {
+function NowLayout({ data, actions, startRoomForm, liveGroups }: LayoutProps) {
   const live = liveGroups ?? [];
-  const roomsHref = links.find((link) => link.key === "rooms")?.href ?? "/rooms";
   // Lifted so the inbox's requests line can open the Pendentes tab. "Todos"
   // first (online on top, the rest dimmed): an Online tab with five people
   // left the panel a band of nothing.
@@ -319,11 +312,7 @@ function NowLayout({ data, actions, startRoomForm, liveGroups, links, chamados =
             className="col-span-2 mx-auto max-w-xl 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1 2xl:max-w-none"
           />
           <LivePanel live={live} loading={liveGroups === null} className={`2xl:col-start-1 2xl:row-start-1 ${side}`} />
-          {chamados ? (
-            <ChamadosPanel className={`2xl:col-start-3 2xl:row-start-1 ${side}`} />
-          ) : (
-            <PublicRoomsPanel href={roomsHref} className={`2xl:col-start-3 2xl:row-start-1 ${side}`} />
-          )}
+          <ChamadosPanel className={`2xl:col-start-3 2xl:row-start-1 ${side}`} />
         </div>
 
         <FriendsSection data={data} actions={actions} tab={friendsTab} setTab={setFriendsTab} sectionRef={friendsRef} />
@@ -1127,88 +1116,6 @@ function LivePanel({ live, loading, className = "" }: { live: GroupSummary[]; lo
                     <span className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
                       <LiveDot group={group} />
                       <span className="truncate">{activityLabel(group, t)}</span>
-                    </span>
-                  </span>
-                  <span className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-zinc-700 ring-1 ring-zinc-300 transition group-hover:bg-white dark:text-zinc-200 dark:ring-zinc-700 dark:group-hover:bg-zinc-950">
-                    {t("groups.central.join")}
-                  </span>
-                </GroupLink>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/**
- * "Salas ao vivo": the public rooms with people in them, busiest first — the
- * site-wide twin of "Acontecendo nos seus grupos", and the panel across from
- * it when the chamados are not on. Read on arrival and every 30 s.
- */
-function PublicRoomsPanel({ href, className = "" }: { href: string; className?: string }) {
-  const t = useT();
-  const [rooms, setRooms] = useState<PublicRoom[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const { rooms: list } = await fetchPublicRoomDirectory();
-        if (alive) setRooms(list.filter((room) => room.peopleCount > 0).slice(0, 12));
-      } catch {
-        if (alive) setRooms((current) => current ?? []);
-      }
-    };
-    void load();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, 30_000);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  return (
-    <section className={`${tile} flex min-h-[10rem] flex-col !p-4 ${className}`}>
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <SectionTitle>{t("groups.central.liveRooms")}</SectionTitle>
-        <GroupLink href={href} className={quietLink}>
-          {t("common.seeAll")}
-        </GroupLink>
-      </div>
-      <div className="-mr-2 mt-2 min-h-0 flex-1 overflow-y-auto pr-2">
-        {rooms === null ? (
-          <ul aria-hidden className="flex flex-col gap-2">
-            {[0, 1].map((i) => (
-              <li key={i} className="h-12 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />
-            ))}
-          </ul>
-        ) : rooms.length === 0 ? (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("groups.central.noLiveRooms")}</p>
-        ) : (
-          <ul className="-mx-2 flex flex-col">
-            {rooms.map((room) => (
-              <li key={room.handle}>
-                <GroupLink
-                  href={`/watch/${encodeURIComponent(room.handle)}`}
-                  onClick={() => trackHubCentral(HUB_CENTRAL_EVENTS.link, { tags: { to: "live_room" } })}
-                  className="group flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-sm font-semibold uppercase text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
-                    {room.handle.slice(0, 1)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{room.handle}</span>
-                    <span className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${(room.screenCount ?? 0) > 0 ? "bg-red-500" : "bg-emerald-500"}`} aria-hidden />
-                      <span className="truncate">
-                        {room.peopleCount === 1
-                          ? t("groups.central.inRoomOne")
-                          : t("groups.central.inRoomMany", { count: room.peopleCount })}
-                        {room.description ? ` · ${room.description}` : ""}
-                      </span>
                     </span>
                   </span>
                   <span className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-zinc-700 ring-1 ring-zinc-300 transition group-hover:bg-white dark:text-zinc-200 dark:ring-zinc-700 dark:group-hover:bg-zinc-950">

@@ -22,7 +22,6 @@ let shown = false;
 let raised = false;
 let raisedAt = 0;
 let recoveredCounted = false;
-let dismissed = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -31,7 +30,7 @@ function emit() {
 
 /** A receiving connection failed, or never connected, without TURN. */
 export function reportUnreachablePeer() {
-  if (shown || dismissed || isTurnAllowed()) return;
+  if (shown || isTurnAllowed()) return;
   shown = true;
   if (!raised) raisedAt = Date.now();
   raised = true;
@@ -72,13 +71,6 @@ if (typeof window !== "undefined") {
     },
     { capture: true }
   );
-}
-
-/** The person closed the notice: not again for this page. */
-export function dismissTurnUpsell() {
-  dismissed = true;
-  shown = false;
-  emit();
 }
 
 // Also told when the plan changes (setTurnAllowed), so subscribing hides it.

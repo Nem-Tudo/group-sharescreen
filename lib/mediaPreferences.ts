@@ -355,7 +355,7 @@ export function setStoredMicDeviceId(value: string | null) {
   setStoredString(MIC_DEVICE_ID_KEY, value);
 }
 
-// "Várias entradas de áudio" (experiment "multi-mic"): the inputs mixed in
+// "Várias entradas de áudio": the inputs mixed in
 // alongside the one above. Kept apart from it rather than folded into a list,
 // so switching the experiment off leaves the main choice exactly as it was.
 const EXTRA_MIC_DEVICE_IDS_KEY = "sharescreen:extraMicDeviceIds";

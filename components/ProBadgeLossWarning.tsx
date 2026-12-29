@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { getUserBadges, useBadgesCatalog, type BadgeDefinition } from "@/lib/badges";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
+import { trackFeatureEvent } from "@/lib/features";
 import {
   isPlanBadge,
   PRO_BADGE_FEATURE,
@@ -27,9 +27,8 @@ export interface ProBadgeAtRisk {
 export function useProBadgeAtRisk(): ProBadgeAtRisk | null {
   const { account } = useAuth();
   const catalog = useBadgesCatalog();
-  const { enabled } = useFeature(PRO_BADGE_FEATURE, { track: false });
   const [now] = useState(() => Date.now());
-  if (!enabled || !account) return null;
+  if (!account) return null;
   const badge = getUserBadges(account, true, catalog).find((entry) => isPlanBadge(entry.id));
   const level = proBadgeLevel(account.premium?.streakStartedAt, now);
   return badge && level > 0 ? { badge, level } : null;

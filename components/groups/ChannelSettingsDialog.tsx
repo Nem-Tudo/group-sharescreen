@@ -41,7 +41,6 @@ import { ChannelWebhooksTab } from "@/components/groups/ChannelWebhooksTab";
 import { useGroupNavigation } from "@/lib/groupNavigation";
 import { refreshGroup, useGroupDetail } from "@/lib/useGroups";
 import { useT } from "@/lib/useI18n";
-import { useFeature } from "@/lib/features";
 import { GROUP_VOICE_LIMIT_FEATURE, trackVoiceLimitSet, userLimitOf } from "@/lib/groupVoiceLimit";
 import { NewBadge } from "@/components/NewBadge";
 
@@ -145,10 +144,7 @@ function GeneralTab({ detail, channel, onDeleted }: { detail: GroupDetail; chann
   const [name, setName] = useState(channel.name);
   const [topic, setTopic] = useState(channel.topic ?? "");
   const [userLimit, setUserLimit] = useState(userLimitOf(channel));
-  // "Limite de participantes" — see lib/groupVoiceLimit. A room that already
-  // has one keeps the field, so it can always be taken off again.
-  const limitFeature = useFeature(GROUP_VOICE_LIMIT_FEATURE, { group: groupId, track: channel.kind === "voice" });
-  const showLimit = channel.kind === "voice" && (limitFeature.enabled || userLimitOf(channel) > 0);
+  const showLimit = channel.kind === "voice";
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);

@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { trackEvent } from "@/lib/analytics";
 import { useT } from "@/lib/useI18n";
 import { trackFeatureEvent } from "@/lib/features";
-import { APPLE_LOGIN_EVENTS, APPLE_LOGIN_FEATURE, isApplePlatform, useAppleLoginVisible } from "@/lib/appleLogin";
+import { APPLE_LOGIN_EVENTS, APPLE_LOGIN_FEATURE, isApplePlatform } from "@/lib/appleLogin";
 import { translate } from "@/lib/i18n";
 import { Tooltip } from "@/components/Tooltip";
 
@@ -104,11 +104,6 @@ export function OAuthButtons({
     return () => controller.abort();
   }, []);
 
-  // Apple is still behind its experiment (see lib/appleLogin.ts); that decides
-  // whether it is drawn at all. Whether it *works* is the API's list, like the
-  // others.
-  const appleVisible = useAppleLoginVisible(true);
-
   async function handleClick(provider: OAuthProviderId) {
     setError(null);
     setPending(provider);
@@ -142,13 +137,11 @@ export function OAuthButtons({
   // `null` is "still loading": every button is drawn and clickable, since the
   // list almost always lands before anybody reaches for one, and a provider
   // that turns out to be missing answers with an error message anyway.
-  // Apple is hidden where it is not on yet (see lib/appleLogin.ts). On Apple
-  // devices it leads, in Apple's look; elsewhere it goes last, looking like
+  // On Apple devices Apple leads, in Apple's look; elsewhere it goes last, looking like
   // the rest.
   const appleDevice = isApplePlatform();
   const offered = new Map((providers ?? []).map((provider) => [provider.id, provider]));
   const shown = DEFAULT_PROVIDERS.map((provider) => offered.get(provider.id) ?? provider)
-    .filter((provider) => provider.id !== "apple" || appleVisible)
     .sort((a, b) => (Number(b.id === "apple") - Number(a.id === "apple")) * (appleDevice ? 1 : -1));
 
   const divider = dividerLabel && (

@@ -12,13 +12,11 @@ import { selectAccountName } from "@/lib/signalingSelectors";
 import { trackEvent } from "@/lib/analytics";
 import { Tooltip } from "@/components/Tooltip";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { BetaMark } from "@/components/BetaMark";
 import { DEFAULT_AVATAR_PATH } from "@/components/UserAvatar";
 import { useT } from "@/lib/useI18n";
 import { formatLocale } from "@/lib/i18n";
 import { avatarShapeClass } from "@/lib/avatarShape";
-import { useFeature } from "@/lib/features";
-import { openSettings, reportAccountCardOnScreen, SETTINGS_HUB_FEATURE } from "@/lib/settingsHub";
+import { openSettings, reportAccountCardOnScreen } from "@/lib/settingsHub";
 
 // Who you are, at the foot of the room's chat column (see WatchRoom, from lg
 // up). It used to be a chip wedged into the header between "Compartilhar
@@ -62,7 +60,6 @@ export function RoomAccountCard({
   const state = useSignalingSelector(selectAccountName, shallow);
   const { account, points } = useAuth();
   const { openPopup } = useNtPopups();
-  const settingsHub = useFeature(SETTINGS_HUB_FEATURE).enabled;
   const rootRef = useRef<HTMLDivElement>(null);
   const hasName = Boolean(state.name);
 
@@ -70,7 +67,7 @@ export function RoomAccountCard({
   // card, and a call can be drawn nowhere. See lib/settingsHub.
   useEffect(() => {
     const node = rootRef.current;
-    if (!settingsHub || !hasName || !node) return;
+    if (!hasName || !node) return;
     let seen = false;
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -86,7 +83,7 @@ export function RoomAccountCard({
       observer.disconnect();
       if (seen) reportAccountCardOnScreen(-1);
     };
-  }, [settingsHub, hasName]);
+  }, [hasName]);
 
   // Nothing to show before an identity exists — a name is what mints even the
   // guest one, and until then the room is still asking for it.
@@ -245,18 +242,16 @@ export function RoomAccountCard({
             </button>
           </Tooltip>
 
-          {settingsHub && (
-            <Tooltip content={t("settingsHub.title")} placement="top">
-              <button
-                type="button"
-                onClick={() => openSettings("card")}
-                aria-label={t("settingsHub.title")}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-600 transition hover:bg-zinc-100 [@media(max-height:52rem)]:h-7 [@media(max-height:52rem)]:w-7 dark:text-zinc-400 dark:hover:bg-zinc-900 ${iconFrame}`}
-              >
-                <MdOutlineSettings className="h-4 w-4 shrink-0 [@media(max-height:52rem)]:h-3.5 [@media(max-height:52rem)]:w-3.5" />
-              </button>
-            </Tooltip>
-          )}
+          <Tooltip content={t("settingsHub.title")} placement="top">
+            <button
+              type="button"
+              onClick={() => openSettings("card")}
+              aria-label={t("settingsHub.title")}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-600 transition hover:bg-zinc-100 [@media(max-height:52rem)]:h-7 [@media(max-height:52rem)]:w-7 dark:text-zinc-400 dark:hover:bg-zinc-900 ${iconFrame}`}
+            >
+              <MdOutlineSettings className="h-4 w-4 shrink-0 [@media(max-height:52rem)]:h-3.5 [@media(max-height:52rem)]:w-3.5" />
+            </button>
+          </Tooltip>
         </div>
 
         {/* A row of its own where there is height for it, a chip on the name's

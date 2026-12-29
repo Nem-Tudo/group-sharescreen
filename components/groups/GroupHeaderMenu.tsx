@@ -6,18 +6,9 @@ import { MoreIcon } from "@/components/icons";
 import { MobileSheet } from "@/components/MobileSheet";
 import { NewBadge } from "@/components/NewBadge";
 import { useRoomProOffer } from "@/components/RoomProOffer";
-import {
-  DoubleClickFocusToggle,
-  OpenRoomsInAppToggle,
-  ProfileSongToggle,
-  RoomThemeToggle,
-  SoundEffectsToggle,
-} from "@/components/SitePreferenceToggles";
-import { ThemeSegmented } from "@/components/ThemeToggle";
 import { Popover } from "@/components/Tooltip";
 import { trackEvent } from "@/lib/analytics";
-import { useFeature } from "@/lib/features";
-import { openSettings, SETTINGS_HUB_BADGE, SETTINGS_HUB_FEATURE } from "@/lib/settingsHub";
+import { openSettings, SETTINGS_HUB_BADGE } from "@/lib/settingsHub";
 import { SM_BREAKPOINT_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useT } from "@/lib/useI18n";
 
@@ -41,8 +32,6 @@ export function GroupHeaderMenu() {
   const offer = useRoomProOffer();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-
-  const settingsHub = useFeature(SETTINGS_HUB_FEATURE).enabled;
 
   const items = (
     <>
@@ -73,37 +62,18 @@ export function GroupHeaderMenu() {
         {t("watch.watchRoom.reportABug")}
       </a>
 
-      {settingsHub ? (
-        <button
-          type="button"
-          onClick={() => {
-            close();
-            openSettings("group", "general");
-          }}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-        >
-          <MdOutlineSettings className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
-          <span className="flex-1">{t("settingsHub.title")}</span>
-          <NewBadge id={SETTINGS_HUB_BADGE} />
-        </button>
-      ) : (
-        <>
-          <div className="my-2 border-t border-zinc-200 dark:border-zinc-800" />
-
-          <div className="mb-1 px-1">
-            <p className="mb-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">{t("common.theme")}</p>
-            <ThemeSegmented />
-          </div>
-          <RoomThemeToggle />
-
-          <div className="my-2 border-t border-zinc-200 dark:border-zinc-800" />
-
-          <DoubleClickFocusToggle />
-          <ProfileSongToggle />
-          <SoundEffectsToggle />
-          <OpenRoomsInAppToggle />
-        </>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          close();
+          openSettings("group", "general");
+        }}
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+      >
+        <MdOutlineSettings className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
+        <span className="flex-1">{t("settingsHub.title")}</span>
+        <NewBadge id={SETTINGS_HUB_BADGE} />
+      </button>
     </>
   );
 

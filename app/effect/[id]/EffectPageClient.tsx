@@ -8,28 +8,22 @@ import { EffectAuthor, ReportDialog, addToLibrary } from "@/components/CameraEff
 import { CopyButton } from "@/components/CopyButton";
 import { UserProfileDialog } from "@/components/UserProfileDialog";
 import { useAuth } from "@/lib/AuthContext";
-import { CAMERA_CUSTOM_FEATURE, useCustomCameraEffects } from "@/lib/cameraCustomEffects";
+import { useCustomCameraEffects } from "@/lib/cameraCustomEffects";
 import {
-  CAMERA_WORKSHOP_FEATURE,
   effectLink,
   fetchWorkshopEffectInfo,
   likeWorkshopEffect,
   workshopPreviewUrl,
   type WorkshopEffect,
 } from "@/lib/cameraEffectWorkshop";
-import { useFeature } from "@/lib/features";
 import { useT } from "@/lib/useI18n";
 
-// One effect's public page. Only for who is in the experiments, as the workshop
-// is: anyone else could not use what it offers, and goes to the themes.
+// One effect's public page. Accounts only, as the workshop is: a guest could
+// not use what it offers, and goes to the themes.
 export function EffectPageClient({ id }: { id: string }) {
   const t = useT();
   const router = useRouter();
-  const { account } = useAuth();
-  const workshop = useFeature(CAMERA_WORKSHOP_FEATURE, { track: true });
-  const custom = useFeature(CAMERA_CUSTOM_FEATURE, { track: false });
-  const allowed = workshop.enabled && custom.enabled;
-  const decided = workshop.ready && custom.ready;
+  const { account, loading } = useAuth();
   const local = useCustomCameraEffects();
   const [effect, setEffect] = useState<WorkshopEffect | null>(null);
   const [missing, setMissing] = useState(false);
@@ -40,8 +34,8 @@ export function EffectPageClient({ id }: { id: string }) {
   const [reported, setReported] = useState(false);
 
   useEffect(() => {
-    if (decided && !allowed) router.replace("/workshop");
-  }, [decided, allowed, router]);
+    if (!loading && !account) router.replace("/workshop");
+  }, [loading, account, router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,7 +47,7 @@ export function EffectPageClient({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, account?.id]);
 
-  if (!allowed) return null;
+  if (!account) return null;
 
   if (missing) {
     return (

@@ -15,7 +15,7 @@ import {
 
 export * from "./cameraCustomEffectsModel";
 
-// "Criar efeito" (experiment "camera-custom-effects"): effects the person builds
+// "Criar efeito": effects the person builds
 // out of picture adjustments and stickers (an emoji or an image of their own)
 // pinned to a point of the face. This file is what is stored, per browser; the
 // wiring to the worker is in lib/cameraEffects.ts (setCameraEffect("custom", id)

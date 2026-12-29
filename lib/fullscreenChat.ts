@@ -2,7 +2,7 @@
 
 import { createContext } from "react";
 
-// "Chat na tela cheia" (experiment `fullscreen-chat`, see lib/clipsMode): a
+// "Chat na tela cheia" (see lib/clipsMode): a
 // tile in fullscreen can keep the room's chat open in a column on its right.
 //
 // The Fullscreen API only shows the element put on screen and what is inside

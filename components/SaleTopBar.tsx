@@ -11,7 +11,7 @@ import { nextSaleChange, scheduledSale } from "@/lib/saleSchedule";
 import { useSellsHere } from "@/lib/storePolicy";
 
 // The animated bar at the top of every page while a sale on the plans runs
-// (experiment sale-topbar), after the "3 meses" one (AnniversaryBanner). It
+// (experiment sale-topbar). It
 // changes from year end to new year by itself at midnight, and goes away by
 // itself when the last sale ends. The ✕ hides it until the next sale.
 //

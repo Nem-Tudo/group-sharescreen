@@ -58,7 +58,6 @@ import { ChatImages } from "@/components/ChatImages";
 import { attachmentsPreview, type ChatAttachment } from "@/lib/chatAttachments";
 import { useAttachmentUploads } from "@/lib/useAttachmentUploads";
 import { EmojiPickerButton } from "@/components/EmojiPicker";
-import { useCustomEmojiEnabled } from "@/lib/customEmoji";
 import { EmojiSuggestions } from "@/components/EmojiSuggestions";
 import { Twemoji } from "@/components/Twemoji";
 import { QuickReactionsRow, ReactionPicker, openReactionSheet } from "@/components/groups/ReactionPicker";
@@ -69,8 +68,7 @@ import { CopyMessageButton } from "@/components/CopyMessageButton";
 import { openContextMenu } from "@/lib/contextMenu";
 import { useMessageGestures, useCoarsePointer } from "@/lib/messageGestures";
 import { useNotifyPrefs } from "@/lib/notifyPrefs";
-import { trackFeatureEvent, useFeature } from "@/lib/features";
-import { CONTENT_REPORT_FEATURE } from "@/lib/contentReport";
+import { trackFeatureEvent } from "@/lib/features";
 import { useTypeToFocus } from "@/lib/typeToFocus";
 import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import {
@@ -164,7 +162,6 @@ import {
   MESSAGE_FINDER_EVENTS,
   MESSAGE_FINDER_FEATURE,
   trackFinderEvent,
-  useMessageFinder,
   type FinderPanel,
 } from "@/lib/messageFinder";
 import { createTypingAnnouncer, formatTypingLabel, type TypingAnnouncer } from "@/lib/typing";
@@ -1194,8 +1191,6 @@ export function DirectMessagesModal({
 }) {
   const t = useT();
   const { openPopup } = useNtPopups();
-  // "Denunciar mensagem" (content-report; the exposure counts on the profile).
-  const reportOn = useFeature(CONTENT_REPORT_FEATURE, { track: false }).enabled;
   const { account } = useAuth();
   const recentDms = useSignalingSelector(selectRecentDms);
   const now = useSyncExternalStore(subscribeClock, getClock, getClockServer);
@@ -1262,9 +1257,6 @@ export function DirectMessagesModal({
   const [profileId, setProfileId] = useState<string | null>(null);
   // The reaction picker that is open, as "<message id>:<where>".
   const [pickerFor, setPickerFor] = useState<string | null>(null);
-  // Pins and the conversation's own search — one experiment with the group
-  // rooms' (see lib/messageFinder).
-  const finder = useMessageFinder();
   const [finderPanel, setFinderPanel] = useState<FinderPanel | null>(null);
   // The message a jump landed on, lit for a moment (see jumpToMessage).
   const [flashId, setFlashId] = useState<string | null>(null);
@@ -1354,12 +1346,8 @@ export function DirectMessagesModal({
   const filesHere = filesFor !== null && filesFor === activeId ? uploads.items : [];
   const shownError = error && error.userId === (activeId ?? "") ? error.value : null;
 
-  // ":" for emoji, ":sob:" → 😭, and the picker beside "send" — see
-  // useEmojiAutocomplete. It writes into this conversation's draft.
-  const customEmojiEnabled = useCustomEmojiEnabled(null, true);
   const emoji = useEmojiAutocomplete({
     textareaRef: composerRef,
-    customEnabled: customEmojiEnabled,
     onReplace: (value) => {
       if (!activeId) return;
       setBoxText(activeId, value.slice(0, MAX_LENGTH));
@@ -2447,8 +2435,7 @@ export function DirectMessagesModal({
           icon: <MdImage className="h-4 w-4" />,
           onSelect: () => void copyImageOrLink(imageSrc),
         },
-        finder.enabled &&
-          bubble.messageId && {
+        bubble.messageId && {
             label: bubble.pinnedAt ? t("messageFinder.unpin") : t("messageFinder.pin"),
             icon: <MdPushPin className="h-4 w-4" />,
             onSelect: () => void togglePin(bubble.messageId!, !bubble.pinnedAt),
@@ -2465,8 +2452,7 @@ export function DirectMessagesModal({
           danger: true,
           onSelect: () => activeId && confirmDelete(activeId, bubble.messageId!),
         },
-        reportOn &&
-          !bubble.mine &&
+        !bubble.mine &&
           bubble.messageId &&
           activeId && {
             label: t("contentReport.reportMessage"),
@@ -2926,7 +2912,7 @@ export function DirectMessagesModal({
   // The conversation's pins and its own search. Only inside a thread: both
   // are about *this* conversation, and the list already has the search that
   // crosses all of them.
-  const finderButtons = finder.enabled && activeId && (
+  const finderButtons = activeId && (
     <>
       <Tooltip content={t("messageFinder.pinned")} placement="bottom">
         <button
@@ -3627,7 +3613,6 @@ export function DirectMessagesModal({
         )}
         <EmojiPickerButton
           onPick={emoji.insert}
-          customEnabled={emoji.customEnabled}
           custom={emoji.custom}
           onPickCustom={emoji.insertCustom}
           className={iconButton}

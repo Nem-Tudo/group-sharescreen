@@ -3,8 +3,6 @@
 import { useCallback, type ReactNode } from "react";
 import { MdAutoAwesome } from "react-icons/md";
 import { Tooltip } from "@/components/Tooltip";
-import { useFeature } from "@/lib/features";
-import { GROUP_AURA_FEATURE } from "@/lib/groupAura";
 import type { GroupDetail } from "@/lib/groupsApi";
 import { translate, translateCount } from "@/lib/i18n";
 
@@ -80,8 +78,7 @@ const AURA_LIT: Record<number, { className: string; fill?: string; textShadow: s
  * group with none, and for a viewer outside the experiment.
  */
 export function useAuraLevel(groupId: string | null | undefined, level: number | null | undefined): number {
-  const { enabled } = useFeature(GROUP_AURA_FEATURE, { group: groupId ?? null, track: false });
-  if (!enabled || !groupId || !level || level < 1) return 0;
+  if (!groupId || !level || level < 1) return 0;
   return Math.min(3, Math.floor(level));
 }
 
@@ -109,8 +106,7 @@ export function auraLitMark(level: number): {
  * the viewer is not in the experiment. Call once per list, not per row.
  */
 export function useAuraOf(detail: GroupDetail | null | undefined): (userId: string) => number {
-  const { enabled } = useFeature(GROUP_AURA_FEATURE, { group: detail?.group.id ?? null, track: false });
   const givers = detail?.auraGivers;
-  return useCallback((userId: string) => (enabled ? givers?.[userId] ?? 0 : 0), [enabled, givers]);
+  return useCallback((userId: string) => (givers?.[userId] ?? 0), [givers]);
 }
 

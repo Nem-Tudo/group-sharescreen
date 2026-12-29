@@ -246,15 +246,14 @@ export function useMicReceiveLinks(
 }
 
 /** Marks a row as having been shown stuck, once per wait. For the "shown" event. */
-export function useStuckShownEvents(stuck: ReadonlySet<string>, enabled: boolean) {
+export function useStuckShownEvents(stuck: ReadonlySet<string>) {
   const seen = useRef(new Set<string>());
   useEffect(() => {
     for (const id of [...seen.current]) if (!stuck.has(id)) seen.current.delete(id);
-    if (!enabled) return;
     for (const id of stuck) {
       if (seen.current.has(id)) continue;
       seen.current.add(id);
       trackFeatureEvent(MIC_LINK_STATUS_EVENTS.shown, { feature: MIC_LINK_STATUS_FEATURE });
     }
-  }, [stuck, enabled]);
+  }, [stuck]);
 }

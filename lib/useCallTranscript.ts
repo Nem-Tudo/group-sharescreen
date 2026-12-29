@@ -33,14 +33,8 @@ type Session = {
 // that recording's zip, under transcripts/.
 
 export const CALL_TRANSCRIPT_FEATURE = "room-call-transcript";
-// Transcription without Pro Max, for whoever is in this one: the button shows
-// up for them (even outside the experiment above), nothing says "Pro Max",
-// and the /pro page stops listing it. The API decides it from the same
-// rollout (see its transcribeRoutes.ts), with a smaller daily budget.
-export const CALL_TRANSCRIPT_FREE_FEATURE = "room-call-transcript-free";
-// "Legendas ao vivo" is only offered to this one; everybody else sees the
-// switch locked with "em breve", and a setting saved as on is ignored.
-export const CALL_TRANSCRIPT_CAPTIONS_FEATURE = "room-call-transcript-captions";
+// Free for everybody, no plan (the API sets the daily budget — see its
+// transcribeRoutes.ts), live captions included.
 
 // Every name has to be listed in the feature's "site events" to count.
 export const CALL_TRANSCRIPT_EVENTS = {
@@ -111,14 +105,12 @@ async function makeSummary(
 export function useCallTranscript(
   sources: CallSource[],
   options: {
-    captionsAllowed?: boolean;
     // Everybody else in the room (connection ids): they are told too, not
     // only whoever is talking — that is how somebody about to start a second
     // transcript learns one is already running (see TranscriptModal).
     roomPeerIds?: string[];
   } = {},
 ) {
-  const captionsAllowed = options.captionsAllowed ?? false;
   const roomPeerIds = options.roomPeerIds ?? [];
   const sessionRef = useRef<Session | null>(null);
   const [settings, setSettingsState] = useState<TranscriptSettings>(() =>
@@ -200,7 +192,7 @@ export function useCallTranscript(
   const start = useCallback(
     async (by: TranscriptOwner) => {
       if (sessionRef.current) return;
-      const session = captionsAllowed ? settings : { ...settings, liveCaptions: false };
+      const session = settings;
       sessionSettingsRef.current = session;
       const entries: TranscriptEntry[] = [];
       let emitQueued = false;
@@ -264,7 +256,7 @@ export function useCallTranscript(
       if (session.separateFiles) trackTranscript(CALL_TRANSCRIPT_EVENTS.separateFiles);
       if (session.liveCaptions) trackTranscript(CALL_TRANSCRIPT_EVENTS.liveCaptions);
     },
-    [settings, captionsAllowed],
+    [settings],
   );
 
   const finish = useCallback(async (): Promise<{ entries: TranscriptEntry[]; origin: number; end: number } | null> => {

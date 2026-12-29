@@ -77,11 +77,10 @@ import {
 import {
   localMediaSources,
   LOCAL_MEDIA_SLOTS,
-  setLocalAudioTracksEnabled,
   type LocalMediaSlot,
   type LocalMediaAction,
 } from "./localMediaSource";
-import { FILE_AUDIO_TRACKS_FEATURE, startFileAudioTracks } from "./fileAudioTracks";
+import { startFileAudioTracks } from "./fileAudioTracks";
 import {
   androidDualCameraSupport,
   AndroidDualCameraError,
@@ -119,10 +118,8 @@ import { mediaStats, type CapacitySample } from "./mediaStats";
 import {
   applyVideoCodecPreferences,
   choosesCodecPerConnection,
-  contentHintForShare,
+  SHARE_CONTENT_HINT,
   stillScreenFloor,
-  videoCodecOrder,
-  type VideoCodecOrder,
 } from "./videoCodecPreferences";
 import { getSharedAudioContext, setPreferredAudioSink } from "./audioContext";
 import { startExcludedSystemAudio, prewarmExcludedSystemAudio } from "./desktopSystemAudio";
@@ -160,7 +157,6 @@ import {
   shouldRetryFiltered,
 } from "./shareAudioFallback";
 import { GPU_SURVEY_FEATURE, noteGpuShareStarted } from "./gpuShareSurvey";
-import { isClassicSend, NEW_SEND_FEATURE, setClassicSend } from "./classicSend";
 import { H264_SEND_FEATURE, setH264Send } from "./h264Send";
 import { ADAPT_FIX_FEATURE, setAdaptFix } from "./adaptFix";
 import { OFF_CARD_CAP_FEATURE, setOffCardCap } from "./offCardCap";
@@ -171,7 +167,6 @@ import { KEY_PACE_FEATURE, setKeyPace } from "./keyPace";
 import { setSteadyCodec, STEADY_CODEC_FEATURE } from "./sharpPace";
 import { setVideoH264, VIDEO_H264_FEATURE } from "./videoH264";
 import { DRAWN_SIZE_FEATURE, setDrawnSize } from "./drawnSize";
-import { SCREEN_CODEC_FEATURE, setScreenCodecVariant } from "./screenCodec";
 import { AV1_HW_ONLY_FEATURE, declineCostlyCodecs, setAv1HwOnly } from "./receiveCodecs";
 import { releasePeerConnection } from "./peerConnectionRelease";
 import { TILE_EXPERIMENT_EVENTS, trackTileExperiment, useTileExperiment } from "./clipsMode";
@@ -195,11 +190,6 @@ import {
 } from "./phoneCamera";
 import { createPhoneCameraPlaceholder, isPhoneCameraPlaceholder } from "./phoneCameraPlaceholder";
 import {
-  CAMERA_EFFECTS_3D_FEATURE,
-  CAMERA_WARP_FEATURE,
-  CAMERA_STREAM_BG_FEATURE,
-  CUSTOM_BG_FREE_FEATURE,
-  canUseCustomBackground,
   useCameraEffectsSupported,
   createCameraEffectsTrack,
   cameraEffectsPrepared,
@@ -213,7 +203,7 @@ import {
   useCustomCameraBackground,
   type CameraEffectSettings,
 } from "./cameraEffects";
-import { CAMERA_CUSTOM_FEATURE, useCustomCameraEffects } from "./cameraCustomEffects";
+import { useCustomCameraEffects } from "./cameraCustomEffects";
 import { useReceivedCameraEffect } from "./cameraEffectGift";
 import { useStreamBackgroundSelected } from "./cameraStreamBackground";
 import { noteShareSurface } from "./roomDeclutter";
@@ -221,14 +211,12 @@ import {
   answerMirroringStereo,
   offerToSend,
   setMicStereoEnabled,
-  setStereoAudioEnabled,
   STEREO_AUDIO_FEATURE,
   STEREO_AUDIO_SHARE_EVENT,
 } from "./opusStereo";
 import { isHardwareImplementation } from "./connectionDiagnostics";
 import {
   HIDDEN_WINDOWS_EVENTS,
-  HIDDEN_WINDOWS_FEATURE,
   NATIVE_VIDEO_FEATURE,
   NATIVE_VIDEO_TROUBLE,
   setNativeVideoIntent,
@@ -247,7 +235,6 @@ import {
 import {
   FIRST_FRAME_WAIT_MS,
   SHARE_NO_FRAMES_EVENTS,
-  SHARE_NO_FRAMES_FEATURE,
   waitForFirstFrame,
 } from "./shareFrameWatch";
 
@@ -404,12 +391,6 @@ const BITRATE_CEILING_KBPS: Record<ShareBitrate, number> = {
   maximo: 16000,
   extremo: 32000,
 };
-// Outside experiment sq-new-send, "high" is what it was (see lib/classicSend).
-const CLASSIC_HIGH_KBPS = 4000;
-
-function bitrateCeilingKbps(bitrate: ShareBitrate, classic: boolean): number {
-  return classic && bitrate === "high" ? CLASSIC_HIGH_KBPS : BITRATE_CEILING_KBPS[bitrate];
-}
 
 // The best tier the resolution + fps dials allow. Reusing the tile-size
 // selector is deliberate: "the cheapest tier that still covers this many
@@ -524,7 +505,7 @@ export const SHARE_PROFILE_OPTIONS: {
 export const SHARE_BITRATE_OPTIONS: { value: ShareBitrate; label: string; feature?: Feature }[] = [
   { value: "low", get label() { return translate("useRoomMedia.lowBitrate700Kbps"); } },
   { value: "medium", get label() { return translate("useRoomMedia.mediumBitrate2Mbps"); } },
-  { value: "high", get label() { return translate(isClassicSend() ? "useRoomMedia.highBitrate4Mbps" : "useRoomMedia.highBitrate6Mbps"); } },
+  { value: "high", get label() { return translate("useRoomMedia.highBitrate6Mbps"); } },
   { value: "ultra", get label() { return translate("useRoomMedia.ultraBitrate8Mbps"); } },
   { value: "maximo", get label() { return translate("useRoomMedia.maximumBitrate16Mbps"); }, feature: "bitrate_maximo" },
   // Same key as "máximo" above, for the same reason 240 fps shares fps_120:
@@ -830,8 +811,7 @@ function useExtraCameraChannel(
 // profile means.
 function contentHintFor(
   channel: Channel,
-  source: ShareSource | undefined,
-  mode: DegradationMode
+  source: ShareSource | undefined
 ): "motion" | "detail" | "text" {
   // Camera is always motion. The "screen" channel is not always a screen: on
   // a phone, which has no getDisplayMedia, "compartilhar tela" captures the
@@ -843,7 +823,7 @@ function contentHintFor(
   if (!channel.startsWith("screen") || source === "camera") return "motion";
   // On a real screen share it goes with the codec (see lib/videoCodecPreferences), which
   // where each viewer has their own (see choosesCodecFor) makes this the preview's only.
-  return contentHintForShare(mode);
+  return SHARE_CONTENT_HINT;
 }
 
 // Whether a viewer of this capture gets a codec of their own, and with it a copy of
@@ -1185,7 +1165,7 @@ function useBroadcastChannel(
   // release the graph that just replaced the one it meant to release.
   onStopped?: () => void,
   // Mic only: whether the room should be told the mic is on while this channel
-  // is active. False while soft-muted (experiment "mic-soft-mute"): the channel
+  // is active. False while soft-muted: the channel
   // and its connections stay up, but nobody is being transmitted to — so the
   // re-announce after a signalling reconnect must not light the icon again.
   micAnnounced?: () => boolean
@@ -1456,10 +1436,8 @@ function useBroadcastChannel(
   const appliedConstraints = useRef<{ width: number; height: number; frameRate: number; floor: number } | null>(
     null
   );
-  // Which of the codec orderings the currently-open senders were negotiated
-  // with, and the source this share is capturing — both read by that same
-  // effect, which runs outside start()'s closure. Null while inactive.
-  const codecOrderRef = useRef<VideoCodecOrder | null>(null);
+  // The source this share is capturing, read by that same effect, which runs
+  // outside start()'s closure. Undefined while inactive.
   const sourceRef = useRef<ShareSource | undefined>(undefined);
   const qualityCeilingRef = useRef<QualityTier>(videoQuality?.ceilingTier ?? BEST_TIER);
   const degradationModeRef = useRef<DegradationMode>(videoQuality?.degradation ?? "text");
@@ -1703,7 +1681,7 @@ function useBroadcastChannel(
           const transceivers = pc.getTransceivers();
           const transceiver = transceivers.find((t) => t.sender === sender);
           const mode = degradationModeRef.current;
-          if (transceiver) applyVideoCodecPreferences(transceiver, mode);
+          if (transceiver) applyVideoCodecPreferences(transceiver);
 
           // Serve this peer at the lower of what they asked for and the
           // ceiling we picked. Before their first request arrives we assume
@@ -2023,7 +2001,7 @@ function useBroadcastChannel(
     // telling the encoder to protect sharpness and drop frames, which is the
     // one thing that profile exists to stop it doing.
     if (track) {
-      const hint = contentHintFor(channel, sourceRef.current, videoQuality.degradation);
+      const hint = contentHintFor(channel, sourceRef.current);
       if (track.contentHint !== hint) track.contentHint = hint;
     }
 
@@ -2040,25 +2018,6 @@ function useBroadcastChannel(
       if (!controller) continue;
       controller.setTier(tierForPeer(peerId));
     }
-
-    // The codec ordering is the one part of a profile that cannot be changed
-    // on a connection that already exists: setCodecPreferences applies to a
-    // transceiver at negotiation time, so every sender opened before the
-    // switch keeps the ordering the *old* profile asked for.
-    //
-    // So renegotiate — but only when the switch actually changed which codec
-    // goes first (see videoCodecOrder), so that moving a dial the codec does
-    // not care about costs nothing. The viewer side handles the fresh offer by
-    // rebuilding its recvPC (see the offer branch in onSignal). Staggered like
-    // any other burst of connections.
-    const codecOrder = videoCodecOrder(videoQuality.degradation);
-    if (codecOrderRef.current !== null && codecOrderRef.current !== codecOrder) {
-      const peerIds = [...sendPCs.current.keys()];
-      for (const peerId of peerIds) closeSendPC(peerId);
-      openSendPCsStaggered(peerIds);
-      trackEvent(`${eventPrefix}_profile_renegotiate`);
-    }
-    codecOrderRef.current = codecOrder;
   }, [
     videoQuality,
     tierForPeer,
@@ -2111,7 +2070,6 @@ function useBroadcastChannel(
     localStreamRef.current = null;
     setLocalStream(null);
     appliedConstraints.current = null;
-    codecOrderRef.current = null;
     sourceRef.current = undefined;
     setSource(undefined);
     qualityRegistry.current.clear();
@@ -2212,7 +2170,7 @@ function useBroadcastChannel(
       // depends entirely on what is being shared — which is why this is a
       // user-facing choice rather than a constant. See contentHintFor, which
       // the mid-share profile switch shares with this.
-      const hint = contentHintFor(channel, requestedSource, degradationModeRef.current);
+      const hint = contentHintFor(channel, requestedSource);
       stream.getVideoTracks().forEach((track) => {
         track.contentHint = hint;
       });
@@ -2228,7 +2186,6 @@ function useBroadcastChannel(
       appliedConstraints.current = preset
         ? { width: preset.width, height: preset.height, frameRate: preset.frameRate, floor }
         : null;
-      codecOrderRef.current = videoCodecOrder(degradationModeRef.current);
       sourceRef.current = requestedSource;
       setLocalStream(stream);
       setActive(true);
@@ -2381,11 +2338,7 @@ function useBroadcastChannel(
         return false;
       }
 
-      nextVideo.contentHint = contentHintFor(
-        channel,
-        requestedSource,
-        degradationModeRef.current
-      );
+      nextVideo.contentHint = contentHintFor(channel, requestedSource);
       const floor = holdStillScreenFloor(nextVideo, requestedSource);
 
       // Each viewer with a copy of the old capture gets a copy of the new one, in the
@@ -2743,7 +2696,7 @@ function useBroadcastChannel(
           if (pc) {
             nativeVideoSourceFor(localStreamRef.current?.getVideoTracks()[0])?.setViewerPaused(
               pc,
-              idle && !isClassicSend()
+              idle
             );
           }
         } else if (data.kind === "route") {
@@ -3296,19 +3249,8 @@ export function useRoomMedia(room: string) {
     return SHARE_PROFILE_OPTIONS.find((opt) => opt.value === stored)?.value ?? null;
   });
 
-  // Experiment "sq-new-send" (see lib/classicSend): read all over the send path, so
-  // decided here; the exposure is counted once a screen share runs.
-  const newSendFeature = useFeature(NEW_SEND_FEATURE, { track: false });
-  useEffect(() => {
-    setClassicSend(!newSendFeature.enabled);
-  }, [newSendFeature.enabled]);
-  // Outside it, experiment "screen-codec" has its say (see lib/screenCodec).
-  const screenCodecFeature = useFeature(SCREEN_CODEC_FEATURE, { track: false });
-  useEffect(() => {
-    setScreenCodecVariant(screenCodecFeature.variant);
-  }, [screenCodecFeature.variant]);
   const shareProfile: DegradationMode =
-    pickedShareProfile ?? (!newSendFeature.enabled && screenCodecFeature.variant === "text" ? "text" : "balanced");
+    pickedShareProfile ?? "balanced";
   // The same for experiment "sq-h264-send" (see lib/h264Send).
   const h264SendFeature = useFeature(H264_SEND_FEATURE, { track: false });
   useEffect(() => {
@@ -3367,12 +3309,6 @@ export function useRoomMedia(room: string) {
   useEffect(() => {
     setAv1HwOnly(av1HwOnlyFeature.enabled);
   }, [av1HwOnlyFeature.enabled]);
-  // Experiment "stereo-audio" (see lib/opusStereo): read by every offer
-  // that goes out, so decided here; exposure counted while sharing, below.
-  const stereoAudioFeature = useFeature(STEREO_AUDIO_FEATURE, { track: false });
-  useEffect(() => {
-    setStereoAudioEnabled(stereoAudioFeature.enabled);
-  }, [stereoAudioFeature.enabled]);
   // Experiment "share-own-audio-filter" (see lib/ownAudioFilter): read when
   // a screen share asks for system audio; exposure counted while sharing.
   const ownAudioFilterFeature = useFeature(OWN_AUDIO_FILTER_FEATURE, { track: false });
@@ -3498,12 +3434,12 @@ export function useRoomMedia(room: string) {
       width: dims.width,
       height: dims.height,
       frameRate: shareFps,
-      maxBitrateKbps: bitrateCeilingKbps(shareBitrate, !newSendFeature.enabled),
+      maxBitrateKbps: BITRATE_CEILING_KBPS[shareBitrate],
       ceilingTier: ceilingTierFor(shareResolution, shareFps),
       degradation: shareProfile,
       honorViewerRequests: smartQualityEnabled,
     };
-  }, [shareResolution, shareFps, shareBitrate, smartQualityEnabled, shareProfile, newSendFeature.enabled]);
+  }, [shareResolution, shareFps, shareBitrate, smartQualityEnabled, shareProfile]);
 
   // The camera runs the screen's resolution/fps/bitrate dials — those are what
   // the picker offers — but never its content profile. A camera is motion, and
@@ -3574,16 +3510,7 @@ export function useRoomMedia(room: string) {
     setStoredNativeVideoMethod(value);
     trackFeatureEvent(value === "wgc" ? SCREEN_SHARE_STATS.nativeMethodWgc : SCREEN_SHARE_STATS.nativeMethodDuplication);
   }, []);
-  // Keeping chosen applications out of the picture of a share — the picker's
-  // "não mostrar estas janelas" panel. Its own rollout, tracked where the
-  // control can actually appear: the panel is drawn by the desktop app's
-  // picker, and only when the helper is going to capture the share, so
-  // counting anybody else as exposed to it would be counting people who were
-  // never shown anything.
-  const hiddenWindowsFeature = useFeature(HIDDEN_WINDOWS_FEATURE, {
-    track: nativeVideoBridge && nativeVideoWanted,
-  });
-  const hiddenWindowsOn = nativeVideoBridge && nativeVideoWanted && hiddenWindowsFeature.enabled;
+  const hiddenWindowsOn = nativeVideoBridge && nativeVideoWanted;
 
   // "A transmissão por GPU ficou melhor?", asked once after a long one (see
   // lib/gpuShareSurvey.ts). Tracked where it can actually be shown — only
@@ -3595,16 +3522,12 @@ export function useRoomMedia(room: string) {
   const gpuSurveyOn = nativeVideoBridge && gpuSurveyFeature.enabled;
 
   // "Tela preta": a capture that never produces a frame (see
-  // lib/shareFrameWatch.ts). Exposure is counted from the first share
-  // attempted on this page — that is where the check runs, and counting
-  // everybody who merely opened a room would drown the few it is about.
-  // Control measures only; "on" also tries the GPU helper and warns.
-  const [shareAttempted, setShareAttempted] = useState(false);
-  const noFramesFeature = useFeature(SHARE_NO_FRAMES_FEATURE, { track: shareAttempted });
-  const noFramesRef = useRef({ group: noFramesFeature.group, on: noFramesFeature.enabled });
+  // lib/shareFrameWatch.ts): the GPU helper is tried and the room is told.
+  // For accounts; a guest's share goes on as it is.
+  const watchesNoFramesRef = useRef(Boolean(account));
   useEffect(() => {
-    noFramesRef.current = { group: noFramesFeature.group, on: noFramesFeature.enabled };
-  }, [noFramesFeature.group, noFramesFeature.enabled]);
+    watchesNoFramesRef.current = Boolean(account);
+  }, [account]);
 
   const nativeVideoWantedRef = useRef(false);
   useEffect(() => {
@@ -3648,7 +3571,7 @@ export function useRoomMedia(room: string) {
       // Held to what any tier sends, like every other capture (see
       // captureConstraints): the helper encodes every frame it captures.
       fps: Math.min(shareFpsRef.current, MAX_TIER_FPS),
-      bitrateKbps: bitrateCeilingKbps(shareBitrateRef.current, isClassicSend()),
+      bitrateKbps: BITRATE_CEILING_KBPS[shareBitrateRef.current],
       captureMethod: rescueMethod ?? nativeVideoMethodRef.current,
     };
     const { source: native, failure, hidden } = await startNativeVideo(options, { rescue: Boolean(rescueMethod) });
@@ -3710,12 +3633,10 @@ export function useRoomMedia(room: string) {
   const guardFirstFrame = useCallback(
     async (stream: MediaStream): Promise<MediaStream> => {
       setShareNoFrames(false);
-      setShareAttempted(true);
       const track = stream.getVideoTracks()[0];
       // The helper watches its own first frame and falls back without one.
       if (!track || nativeVideoSourceFor(track)) return stream;
-      const { group, on } = noFramesRef.current;
-      if (group === null) return stream;
+      if (!watchesNoFramesRef.current) return stream;
       const surface = (track.getSettings() as { displaySurface?: string }).displaySurface;
       const report = () => {
         trackFeatureEvent(SHARE_NO_FRAMES_EVENTS.noFrames);
@@ -3732,16 +3653,6 @@ export function useRoomMedia(room: string) {
           setShareNoFrames(false);
         });
       };
-      if (!on) {
-        // Control: the same measurement, off the share's critical path, and
-        // nothing else.
-        void waitForFirstFrame(track, FIRST_FRAME_WAIT_MS).then((got) => {
-          if (got !== false || track.readyState === "ended") return;
-          report();
-          watchLate();
-        });
-        return stream;
-      }
       const got = await waitForFirstFrame(track, FIRST_FRAME_WAIT_MS);
       if (got !== false || track.readyState === "ended") return stream;
       report();
@@ -4313,8 +4224,8 @@ export function useRoomMedia(room: string) {
     await camera2.start();
   }, [camera, camera2, nativeDualSupported, t]);
 
-  // "Efeitos de câmera" (see lib/cameraEffects): the switch (experiment
-  // "camera-effects") and what is picked, as one thing — null unless the
+  // "Efeitos de câmera" (see lib/cameraEffects): the switch
+  // and what is picked, as one thing — null unless the
   // camera should actually be drawn on. Picking another effect on a camera
   // already going through them only tells the worker; the first pick on a
   // plain camera swaps the effects track in over the running capture (no
@@ -4322,47 +4233,31 @@ export function useRoomMedia(room: string) {
   // pipeline passing frames straight through until the camera next starts.
   // The dual camera's native path is left alone: it has its own pipeline.
   const cameraEffectsMode = useTileExperiment("cameraEffects").active;
-  // The 3D faces only for whoever is in "camera-effects-3d" (see
-  // effectiveCameraEffects); exposure is counted where they are offered.
-  const allowCameraEffects3d = useFeature(CAMERA_EFFECTS_3D_FEATURE, { track: false }).enabled;
-  // The warps likewise, for "camera-warp".
-  const allowCameraWarp = useFeature(CAMERA_WARP_FEATURE, { track: false }).enabled;
   const storedCameraEffects = useCameraEffectSettings();
-  // The custom background only on the plan for it, and only with an image.
+  // The custom background only with an image.
   const customCameraBackground = useCustomCameraBackground();
-  const customBackgroundFree = useFeature(CUSTOM_BG_FREE_FEATURE, { track: false }).enabled;
   const allowCustomCameraBackground =
-    canUseCustomBackground(account?.flags, customBackgroundFree) && customCameraBackground !== null;
-  // A transmission as the background: "camera-stream-bg", Pro Max (or
-  // "custom-bg-free", which frees it too), and the one picked still in the room.
-  const cameraStreamBackgroundExperiment = useFeature(CAMERA_STREAM_BG_FEATURE, { track: false }).enabled;
+    customCameraBackground !== null;
   const cameraStreamBackground = useStreamBackgroundSelected();
   const allowCameraStreamBackground =
-    cameraStreamBackgroundExperiment &&
-    canUseCustomBackground(account?.flags, customBackgroundFree) &&
     cameraStreamBackground !== null;
-  // An effect the person made: "camera-custom-effects", and it still existing.
-  const cameraCustomEffectsExperiment = useFeature(CAMERA_CUSTOM_FEATURE, { track: false }).enabled;
+  // An effect the person made: accounts only, and it still existing.
   const cameraCustomEffects = useCustomCameraEffects();
   const allowCameraCustomEffect =
-    cameraCustomEffectsExperiment && cameraCustomEffects.some((effect) => effect.id === storedCameraEffects.custom);
+    Boolean(account) && cameraCustomEffects.some((effect) => effect.id === storedCameraEffects.custom);
   // Safari's answer comes in after the first render (see cameraEffectsSupported).
   const cameraEffectsCanRun = useCameraEffectsSupported();
   const cameraEffectSettings = useMemo(
     () =>
       effectiveCameraEffects(
         storedCameraEffects,
-        allowCameraEffects3d,
         allowCustomCameraBackground,
-        allowCameraWarp,
         allowCameraStreamBackground,
         allowCameraCustomEffect
       ),
     [
       storedCameraEffects,
-      allowCameraEffects3d,
       allowCustomCameraBackground,
-      allowCameraWarp,
       allowCameraStreamBackground,
       allowCameraCustomEffect,
     ]
@@ -4732,11 +4627,10 @@ export function useRoomMedia(room: string) {
   // The phone relay stays up while the switch is on, where phones are offered
   // at all ("Celular como câmera" is the feature that owns pairing them).
   const multiCameraMode = useTileExperiment("multiCamera").active;
-  const phoneCameraOffered = useTileExperiment("phoneCamera").available;
   useEffect(() => {
-    if (!multiCameraMode || !phoneCameraOffered) return;
+    if (!multiCameraMode) return;
     return retainPhoneCameraHost();
-  }, [multiCameraMode, phoneCameraOffered]);
+  }, [multiCameraMode]);
 
   // Re-opens whichever live captures are running off the camera, so a change
   // to which lens that means actually reaches the room.
@@ -4913,14 +4807,6 @@ export function useRoomMedia(room: string) {
 
   const anyFileActive = LOCAL_MEDIA_SLOTS.some((slot) => fileChannels[slot].active);
 
-  // Experiment "file-audio-tracks": every audio track of a local file, each
-  // viewer picking theirs (see lib/fileAudioTracks). An exposure once a file
-  // is actually being played. The signal handling runs for everyone — a
-  // viewer outside the experiment still gets to pick on a broadcaster inside.
-  const fileAudioTracks = useFeature(FILE_AUDIO_TRACKS_FEATURE, { track: anyFileActive });
-  useEffect(() => {
-    setLocalAudioTracksEnabled(fileAudioTracks.enabled);
-  }, [fileAudioTracks.enabled]);
   useEffect(() => {
     startFileAudioTracks();
   }, []);
@@ -4962,9 +4848,7 @@ export function useRoomMedia(room: string) {
   const [capacity, setCapacity] = useState<CapacitySample>(() => mediaStats.getCapacity());
   useEffect(() => mediaStats.onCapacity(setCapacity), []);
 
-  useFeature(NEW_SEND_FEATURE, { track: screen.active });
   useFeature(H264_SEND_FEATURE, { track: screen.active });
-  useFeature(STEREO_AUDIO_FEATURE, { track: screen.active });
   useFeature(OWN_AUDIO_FILTER_FEATURE, { track: screen.active });
   useFeature(SHARE_AUDIO_FALLBACK_FEATURE, { track: screen.active });
   useFeature(AV1_HW_ONLY_FEATURE, { track: Object.keys(screen.remoteStreams).length > 0 });
@@ -5012,7 +4896,7 @@ export function useRoomMedia(room: string) {
   // the UI says so instead of pretending.
   const [micGainAvailable, setMicGainAvailable] = useState(true);
 
-  // "Microfone estéreo" (experiment "stereo-mic", switch in the mic's panel):
+  // "Microfone estéreo" (switch in the mic's panel):
   // the capture, the graph and the offers all in two channels. Same "ref
   // mirrors state, for the capture closure" pattern as above; the switch
   // itself restarts the mic, further down.
@@ -5027,7 +4911,7 @@ export function useRoomMedia(room: string) {
   const [micDeviceId, setMicDeviceIdState] = useState<string | null>(() => getStoredMicDeviceId());
   const [speakerDeviceId, setSpeakerDeviceIdState] = useState<string | null>(() => getStoredSpeakerDeviceId());
 
-  // "Várias entradas de áudio" (experiment "multi-mic", switch in the mic's
+  // "Várias entradas de áudio" (switch in the mic's
   // panel): the inputs mixed in with the one above. The stored list survives
   // the switch going off; it just stops being opened.
   const multiMic = useTileExperiment("multiMic").active;
@@ -5061,7 +4945,7 @@ export function useRoomMedia(room: string) {
   // however many of the paths that notice it get there in the same moment.
   const restartPhoneMicRef = useRef<(ask: boolean) => void>(() => {});
 
-  // Soft mute (experiment "mic-soft-mute", see the block after the channel):
+  // Soft mute (see the block after the channel):
   // muted with the connections kept. Declared up here because the channel
   // asks it what to announce after a signalling reconnect.
   const micSoftMutedRef = useRef(false);
@@ -5257,31 +5141,6 @@ export function useRoomMedia(room: string) {
     };
   }, [releaseMicGraph]);
 
-  // "Mutar sem desconectar" (experiment "mic-soft-mute").
-  //
-  // Muting used to be mic.stop(): every connection carrying this mic closed,
-  // and unmuting was mic.start() — the device opened again, then a brand-new
-  // connection negotiated with every person in the room, 150 ms apart. The
-  // first second or three of whatever was said after unmuting reached nobody,
-  // and anybody whose negotiation failed that time heard nothing at all until
-  // CONNECT_TIMEOUT_MS and a retry later: "às vezes o áudio não sai", "um ouve
-  // e o outro não".
-  //
-  // In the experiment, muting lets go of the microphone (device released, the
-  // browser's indicator off — the privacy half of the old behaviour is kept)
-  // and leaves the graph and every connection up, sending silence. Unmuting
-  // opens the device into the same graph: nothing to negotiate.
-  //
-  // Bounded, because connections kept for a muted mic are connections every
-  // other person in the room keeps too: only in rooms up to
-  // SOFT_MUTE_MAX_PEERS, and let go for real after SOFT_MUTE_HOLD_MS muted.
-  // Anything the graph cannot do (no graph — the context never ran; a phone as
-  // the mic) falls back to the full stop, as before.
-  const micSoftMuteFeature = useFeature(MIC_SOFT_MUTE_FEATURE, { track: mic.active });
-  const micSoftMuteOnRef = useRef(micSoftMuteFeature.enabled);
-  useEffect(() => {
-    micSoftMuteOnRef.current = micSoftMuteFeature.enabled;
-  }, [micSoftMuteFeature.enabled]);
   // Which capture is soft-muted. Tied to the stream rather than a plain flag so
   // that the mic going off and on again (a new stream) is never read as muted.
   const [softMutedStream, setSoftMutedStream] = useState<MediaStream | null>(null);
@@ -5316,26 +5175,24 @@ export function useRoomMedia(room: string) {
       mic.stop();
       return;
     }
-    if (micSoftMuteOnRef.current) {
-      const graph = micGraphRef.current;
-      const roomSize = signalingClient.state.peers.length;
-      if (graph && !micFromPhoneRef.current && roomSize <= SOFT_MUTE_MAX_PEERS && detachGraphInputs(graph)) {
-        softUnmuteSeq.current += 1;
-        micSoftMutedRef.current = true;
-        setSoftMutedStream(mic.localStream);
-        signalingClient.setMic(false);
-        if (softMuteTimer.current) clearTimeout(softMuteTimer.current);
-        softMuteTimer.current = setTimeout(() => {
-          softMuteTimer.current = null;
-          if (!micSoftMutedRef.current) return;
-          trackFeatureEvent(MIC_SOFT_MUTE_EVENTS.expired, { feature: MIC_SOFT_MUTE_FEATURE });
-          micRef.current.stop();
-        }, SOFT_MUTE_HOLD_MS);
-        trackFeatureEvent(MIC_SOFT_MUTE_EVENTS.mute, { feature: MIC_SOFT_MUTE_FEATURE });
-        return;
-      }
-      trackFeatureEvent(MIC_SOFT_MUTE_EVENTS.fallback, { feature: MIC_SOFT_MUTE_FEATURE });
+    const graph = micGraphRef.current;
+    const roomSize = signalingClient.state.peers.length;
+    if (graph && !micFromPhoneRef.current && roomSize <= SOFT_MUTE_MAX_PEERS && detachGraphInputs(graph)) {
+      softUnmuteSeq.current += 1;
+      micSoftMutedRef.current = true;
+      setSoftMutedStream(mic.localStream);
+      signalingClient.setMic(false);
+      if (softMuteTimer.current) clearTimeout(softMuteTimer.current);
+      softMuteTimer.current = setTimeout(() => {
+        softMuteTimer.current = null;
+        if (!micSoftMutedRef.current) return;
+        trackFeatureEvent(MIC_SOFT_MUTE_EVENTS.expired, { feature: MIC_SOFT_MUTE_FEATURE });
+        micRef.current.stop();
+      }, SOFT_MUTE_HOLD_MS);
+      trackFeatureEvent(MIC_SOFT_MUTE_EVENTS.mute, { feature: MIC_SOFT_MUTE_FEATURE });
+      return;
     }
+    trackFeatureEvent(MIC_SOFT_MUTE_EVENTS.fallback, { feature: MIC_SOFT_MUTE_FEATURE });
     mic.stop();
   }, [mic]);
 
@@ -5563,8 +5420,8 @@ export function useRoomMedia(room: string) {
     setGraphInputGain(micGraphRef.current, clamped);
   }, []);
 
-  // "Tentar de novo" on a person whose audio is not reaching us (experiment
-  // "mic-link-status"). "resume" is the strongest thing a listener can say: the
+  // "Tentar de novo" on a person whose audio is not reaching us.
+  // "resume" is the strongest thing a listener can say: the
   // sender drops whatever connection it holds to us and builds a fresh one,
   // whatever its own side believes (see the handler in useBroadcastChannel).
   const retryMicFrom = useCallback((peerId: string) => {

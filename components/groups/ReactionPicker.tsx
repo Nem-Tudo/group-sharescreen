@@ -12,7 +12,6 @@ import {
   CUSTOM_EMOJI_EVENTS,
   CUSTOM_EMOJI_FEATURE,
   emojiToken,
-  useCustomEmojiEnabled,
   useCustomEmojiSet,
   type EmojiPlace,
 } from "@/lib/customEmoji";
@@ -41,14 +40,12 @@ export function ReactionPicker({
   fill?: boolean;
 }) {
   const t = useT();
-  const customEnabled = useCustomEmojiEnabled(place, false);
-  const custom = useCustomEmojiSet(place, customEnabled);
+  const custom = useCustomEmojiSet(place);
   return (
     <EmojiPickerPanel
       onSelect={onSelect}
       fill={fill}
       autoFocus={!fill}
-      customEnabled={customEnabled}
       custom={custom}
       onSelectCustom={(emoji) => {
         trackFeatureEvent(CUSTOM_EMOJI_EVENTS.react, { feature: CUSTOM_EMOJI_FEATURE });

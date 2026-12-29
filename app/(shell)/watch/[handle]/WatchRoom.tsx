@@ -128,14 +128,7 @@ import {
   setStoredMicHintSeen,
 } from "@/lib/mediaPreferences";
 import { useStoredDoubleClickFocus } from "@/lib/usePreferences";
-import {
-  DoubleClickFocusToggle,
-  OpenRoomsInAppToggle,
-  ProfileSongToggle,
-  RoomThemeToggle,
-  SoundEffectsToggle,
-} from "@/components/SitePreferenceToggles";
-import { openSettings, SETTINGS_HUB_BADGE, SETTINGS_HUB_FEATURE, useSettingsCallSlot } from "@/lib/settingsHub";
+import { openSettings, SETTINGS_HUB_BADGE, useSettingsCallSlot } from "@/lib/settingsHub";
 import {
   VideoTile,
   StoppedPeerTile,
@@ -152,7 +145,6 @@ import {
   trackRoomDeclutterEvent,
   useRoomDeclutterCallMinutes,
 } from "@/lib/roomDeclutter";
-import { CONNECTING_TILE_FEATURE } from "@/lib/connectingTile";
 import { ViewerConnectionList } from "@/components/ViewerConnectionList";
 import { RemoteAudio } from "@/components/RemoteAudio";
 import { ParticipantRow } from "@/components/ParticipantRow";
@@ -180,8 +172,6 @@ import {
   onRemoteControlDriving,
   useRemoteControl,
   useRemoteControlState,
-  REMOTE_CONTROL_LABEL_FEATURE,
-  REMOTE_CONTROL_SOUND_FEATURE,
 } from "@/lib/remoteControl";
 import { RemoteControlDockButton, RemoteControlPrompt } from "@/components/RemoteControlTile";
 import { OpenInAppBanner } from "@/components/OpenInAppBanner";
@@ -203,7 +193,6 @@ import {
   ShareSuggestions,
 } from "@/components/ShareSuggestions";
 import { prewarmCaptcha } from "@/lib/turnstile";
-import { FAST_JOIN_CHECK_FEATURE } from "@/lib/captchaPass";
 import { RoomAccountCard } from "@/components/RoomAccountCard";
 import { RoomSidePanel, type RoomSideTab } from "@/components/RoomSidePanel";
 import { ManageRoomModal } from "@/components/ManageRoomModal";
@@ -212,7 +201,6 @@ import { openProModal } from "@/lib/proModal";
 import {
   MEDIA_KINDS,
   ROOM_TOOLS_FEATURE,
-  ROOM_TOOLS_FREE_FEATURE,
   roomTools,
   useRoomToolsSelector,
   type RoomToolsState,
@@ -225,7 +213,7 @@ import { ToolPipLabel } from "@/components/roomTools/ToolPip";
 import { ChatToolsStrip, PollCreateDialog } from "@/components/roomTools/ChatToolsStrip";
 import { HandsQueue, RaiseHandButton } from "@/components/roomTools/HandRaise";
 import { MdAutoAwesome, MdBackHand, MdCloseFullscreen, MdHandyman, MdOpenInFull, MdOutlineSettings, MdPoll } from "react-icons/md";
-import { MOBILE_CHAT_EVENTS, MOBILE_CHAT_FEATURE, trackMobileChatEvent } from "@/lib/mobileChat";
+import { MOBILE_CHAT_EVENTS, trackMobileChatEvent } from "@/lib/mobileChat";
 import { useSoftKeyboardOpen } from "@/lib/mobileShell";
 import { NotificationBell } from "@/components/NotificationBell";
 import { VideoSourceTile } from "@/components/VideoSourceTile";
@@ -266,7 +254,6 @@ import {
   ObsSourceIcon,
 } from "@/components/icons";
 import { Tooltip, Popover } from "@/components/Tooltip";
-import { ThemeSegmented } from "@/components/ThemeToggle";
 import { MenuToggleRow } from "@/components/MenuToggleRow";
 import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import {
@@ -278,8 +265,6 @@ import {
 import { CameraEffectsPanel } from "@/components/CameraEffectsPanel";
 import { CameraEffectsSheet } from "@/components/CameraEffectsSheet";
 import { CameraCustomEffectHost } from "@/components/CameraCustomEffectEditor";
-import { CAMERA_CUSTOM_FEATURE } from "@/lib/cameraCustomEffects";
-import { CAMERA_WORKSHOP_FEATURE } from "@/lib/cameraEffectWorkshop";
 import { ReceivedCameraEffectNotice } from "@/components/CameraEffectForOthers";
 import { useCustomEffectEditing } from "@/lib/cameraCustomEffects";
 import {
@@ -300,7 +285,6 @@ import {
 import { trackFeatureEvent, useFeature } from "@/lib/features";
 import {
   IOS_SCREEN_AUDIO_FEATURE,
-  IOS_SCREEN_FEATURE,
   dismissIOSScreenError,
   setIOSScreenAudio,
   useIOSScreenAudio,
@@ -314,8 +298,8 @@ import {
   useIOSScreenSelfPreview,
 } from "@/lib/iosScreenBroadcast";
 import { useIOSBackgroundCall } from "@/lib/iosBackgroundCall";
-import { STREAM_PREVIEW_FEATURE, useStreamPreviewUploader } from "@/lib/streamPreview";
-import { ROOM_REDESIGN_EVENTS, ROOM_REDESIGN_FEATURE, trackRoomRedesignEvent } from "@/lib/roomRedesign";
+import { useStreamPreviewUploader } from "@/lib/streamPreview";
+import { ROOM_REDESIGN_EVENTS, trackRoomRedesignEvent } from "@/lib/roomRedesign";
 import {
   setRoomShellSwitchedOff,
   trackRoomShellFold,
@@ -336,10 +320,8 @@ import {
   useLiveTranslation,
 } from "@/lib/useLiveTranslation";
 import {
-  CALL_TRANSCRIPT_CAPTIONS_FEATURE,
   CALL_TRANSCRIPT_EVENTS,
   CALL_TRANSCRIPT_FEATURE,
-  CALL_TRANSCRIPT_FREE_FEATURE,
   trackTranscript,
   useCallTranscript,
 } from "@/lib/useCallTranscript";
@@ -391,8 +373,7 @@ import { TIER_NAMES, tierIconId } from "@/lib/entitlements";
 import { useRecordingNotices } from "@/lib/recordingNotice";
 import { sendTileCommand } from "@/lib/tileCommands";
 import { getRoomProOffer } from "@/components/RoomProOffer";
-import TurnUpsellNotice from "@/components/TurnUpsellNotice";
-import { APP_REVIEW_FEATURE, maybeRequestAppReview } from "@/lib/appReview";
+import { maybeRequestAppReview } from "@/lib/appReview";
 import { isAppShell } from "@/lib/desktop";
 import { useMediaQuery, SM_BREAKPOINT_QUERY, LG_BREAKPOINT_QUERY } from "@/lib/useMediaQuery";
 import {
@@ -412,7 +393,6 @@ import {
   MdMusicNote,
   MdCameraswitch,
   MdFlipCameraAndroid,
-  MdOutlineKeyboard,
   MdKeyboardArrowUp,
   MdPersonAddAlt1,
   MdChevronRight,
@@ -432,7 +412,6 @@ import { BsGearFill, BsCoin } from "react-icons/bs";
 import {
   LuPanelLeftClose,
   LuPanelLeftOpen,
-  LuPanelRightClose,
   LuPanelRightOpen,
 } from "react-icons/lu";
 import { BetaMark } from "@/components/BetaMark";
@@ -449,7 +428,6 @@ import { MobileScreenShareModal } from "@/components/MobileScreenShareModal";
 import { GUEST_FEATURES, accountTierOf, hasFeature, isThemeBanned, tierAtLeast } from "@/lib/entitlements";
 import { PartnerMediaTile } from "@/components/PartnerMediaTile";
 import { usePartnerAd } from "@/lib/usePartnerAd";
-import { usePartnerExperiment } from "@/lib/partnerExperiment";
 import {
   useGlobalShortcutListener,
   setStoredShortcut,
@@ -2035,8 +2013,8 @@ function WatchRoomView({
   const homePath = useHomePath();
   // The room stripped down to the call itself. See the `dm` prop.
   const callLayout = Boolean(dm);
-  // An ordinary room's own page, framed by the group shell (experiment
-  // "room-shell", see lib/roomShell): the rail of groups on its left and the
+  // An ordinary room's own page, framed by the group shell
+  // (see lib/roomShell): the rail of groups on its left and the
   // shell's bar on top. The room keeps everything that is its own — its
   // participant column and ad, its chat, its menus, its theme — but its header
   // is the shell's: the name and description go to the bar's left (inHeaderSlot
@@ -2093,14 +2071,7 @@ function WatchRoomView({
   // to the room, and a call carried around the site must not repaint the page
   // somebody walked off to read.
   const roomTheme = useRoomTheme(state.roomTheme, viewThemeId, !group && visible);
-  // The room redesign (lib/roomRedesign): a scoped layer in globals.css keyed
-  // off data-room-redesign below. Not in a direct call, which is drawn inside
-  // a conversation's card and is not this page's look to change. Exposure
-  // only while the room is the page on screen.
-  // The call controls' look (data-rr-calldock) goes by the feature alone: they
-  // are the same controls wherever they end up, a direct call's included.
-  const roomRedesignOn = useFeature(ROOM_REDESIGN_FEATURE, { track: visible && !callLayout }).enabled;
-  const roomRedesign = roomRedesignOn && !callLayout;
+  const roomRedesign = !callLayout;
   // The popovers and modals the room opens are portalled outside its page
   // element, so the redesign's layer in globals.css finds them through this
   // mark on <html> — only while the room is the page on screen, so a docked
@@ -2115,18 +2086,14 @@ function WatchRoomView({
     root.setAttribute("data-room-redesign-on", redesignInGroup ? "group" : "");
     return () => root.removeAttribute("data-room-redesign-on");
   }, [roomRedesign, visible, redesignInGroup]);
-  // The "Configurações" dialog: from here on the room's menu keeps the room's
-  // own things, and the switches about a running call go to the dialog's spot.
-  const settingsHub = useFeature(SETTINGS_HUB_FEATURE, { track: visible }).enabled;
-  // Experiment "room-shell" (see lib/roomShell): read here for the switch in
-  // "⋯" and for the time-in-call count; its exposure is the shell's, which is
-  // where the frame is drawn. Never for a group's room or a direct call.
-  const roomShell = useRoomShell(group || callLayout ? null : handle, { track: false });
+  // The group shell's frame (see lib/roomShell): read here for the switch in
+  // "⋯" and for the time-in-call count. Never for a group's room or a direct call.
+  const roomShell = useRoomShell(group || callLayout ? null : handle);
   useRoomShellCallMinutes(roomShell.eligible && state.room === handle);
   // "Silenciar fontes": the headphones split in two - voices, and the room's
-  // videos and music (see lib/mediaSourcesMute). Exposure wherever the room
-  // is on screen, since its switch under the headphones' arrow always is.
-  const mediaMuteOn = useFeature(MEDIA_MUTE_FEATURE, { track: visible }).enabled;
+  // videos and music (see lib/mediaSourcesMute). Accounts only.
+  const { loading: resolvingAccount, account, points, retryIdentity } = useAuth();
+  const mediaMuteOn = Boolean(account);
   useEffect(() => {
     setMediaSourcesMuteAvailable(mediaMuteOn);
   }, [mediaMuteOn]);
@@ -2144,7 +2111,6 @@ function WatchRoomView({
   // its limits, especially on iOS).
   useBackgroundKeepAlive(Boolean(state.room));
   const hasStoredName = useHasStoredName();
-  const { loading: resolvingAccount, account, points, retryIdentity } = useAuth();
   // Up here with the other hooks rather than beside the Pro button, which is
   // drawn past an early return (see getRoomProOffer).
   const proUltraOnSale = usePlanOnSale(
@@ -2161,7 +2127,7 @@ function WatchRoomView({
   // which joins this room on its own as another device of this person (see
   // lib/iosScreenBroadcast.ts). Every screen button below checks this first.
   const iosScreenAvailable = useIOSScreenBroadcastAvailable();
-  const iosScreenOn = useFeature(IOS_SCREEN_FEATURE, { track: iosScreenAvailable }).enabled && iosScreenAvailable;
+  const iosScreenOn = iosScreenAvailable;
   const iosScreen = useIOSScreenBroadcast();
   const iosScreenActive = iosScreenOn && isIOSScreenActive(iosScreen.state);
   // The screen's sound (ios-screen-audio): an app build whose extension can
@@ -2186,7 +2152,7 @@ function WatchRoomView({
         // The rooms list's hover picture, which the extension sends itself
         // (see useStreamPreviewUploader below for a computer's share).
         preview:
-          joinedGroupRoom && streamPreviewOn && group?.groupId && group.channelId
+          joinedGroupRoom && group?.groupId && group.channelId
             ? { groupId: group.groupId, channelId: group.channelId }
             : null,
       });
@@ -2210,10 +2176,6 @@ function WatchRoomView({
   useEffect(() => {
     prewarmCaptcha("join_room");
   }, []);
-  // Exposure only: the server decides fast-join-check and the join follows
-  // the pass it hands out (see lib/captchaPass.ts). Counted here because this
-  // page is where every join happens.
-  useFeature(FAST_JOIN_CHECK_FEATURE, { track: true });
 
   const {
     isSharing,
@@ -2493,17 +2455,12 @@ function WatchRoomView({
   const [transmissionVolumes, setTransmissionVolumes] = useState<Record<string, number>>(() =>
     getStoredTransmissionVolumes()
   );
-  const [renaming, setRenaming] = useState(false);
-  const [renameInput, setRenameInput] = useState("");
   const [qualityOpen, setQualityOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  // "Enviar para…" under the share button (experiment share-suggestions):
+  // "Enviar para…" under the share button (share-suggestions):
   // where it opened from, or null when closed. Accounts only — a guest has
-  // no conversations or friends to suggest. Exposure is everyone who can see
-  // a share button, so both sides compare on the same `share_click`.
-  const shareSuggestionsOn = useFeature(SHARE_SUGGESTIONS_FEATURE, {
-    track: Boolean(account) && !group && !callLayout,
-  }).enabled && Boolean(account);
+  // no conversations or friends to suggest.
+  const shareSuggestionsOn = Boolean(account);
   const [shareSuggestions, setShareSuggestions] = useState<{ anchor: DOMRect | null } | null>(null);
   const {
     mics: micDevices,
@@ -2566,7 +2523,7 @@ function WatchRoomView({
   const [leftToolIds, setLeftToolIds] = useState<Set<string>>(new Set());
   // Consolidates every header control except the mic toggle and the
   // share/camera transmission buttons into one "more options" panel — see
-  // the header below. Those sub-toggles (renaming/switching/qualityOpen)
+  // the header below. Those sub-toggles (switching/qualityOpen)
   // now live *inside* that panel instead of behind their own separate
   // buttons, so closing the panel also collapses whichever of them was left
   // open (see closeMenu below).
@@ -2583,16 +2540,16 @@ function WatchRoomView({
   useShareInterestTracking(localStream);
   // The tile experiments, "Modo clipes" and "Gravação" (see lib/clipsMode).
   // Tracked here, where their switches are shown, rather than in every tile.
-  const clipsMode = useTileExperiment("clips", { track: true });
+  const clipsMode = useTileExperiment("clips");
   // Switched off by itself after a week without a clip (lib/clipsIdleOff).
   const clipsIdle = useClipsIdleOff(clipsMode.available, clipsMode.on);
-  const recordingMode = useTileExperiment("recording", { track: true });
+  const recordingMode = useTileExperiment("recording");
   const clipsTip = useTileExperimentTip("clips", clipsMode.available);
   const recordingTip = useTileExperimentTip("recording", recordingMode.available);
   // "Várias telas" (see lib/multiScreen): same shape — who gets the switch is
   // the experiment, and the switch (off by default) is what shows the "+" next
   // to the screen button.
-  const multiScreenMode = useTileExperiment("multiScreen", { track: true });
+  const multiScreenMode = useTileExperiment("multiScreen");
   // Not on "⋯" like the others: anchored on the "+" itself, which only exists
   // while a screen is going out — so it appears the first time somebody with
   // the feature starts a share, whether or not they used GoLive before.
@@ -2605,27 +2562,24 @@ function WatchRoomView({
   // "Apertar para falar" (see lib/pushToTalk): the same two gates, plus a key
   // the person records in the shortcuts panel. Desktop app only.
   const pushToTalk = usePushToTalk();
-  const pushToTalkTip = useTileExperimentTip("pushToTalk", pushToTalk.available);
-  // "Microfone estéreo" (experiment "stereo-mic"): its switch, in the mic's
+  const pushToTalkTip = useTileExperimentTip("pushToTalk", isDesktopApp());
+  // "Microfone estéreo": its switch, in the mic's
   // panel. useRoomMedia reads the same switch and restarts the mic on it.
-  const stereoMicMode = useTileExperiment("stereoMic", { track: true });
-  // "Várias entradas de áudio" (experiment "multi-mic"): the same, for mixing
+  const stereoMicMode = useTileExperiment("stereoMic");
+  // "Várias entradas de áudio": the same, for mixing
   // more inputs into the microphone. useRoomMedia restarts the mic on it.
-  const multiMicMode = useTileExperiment("multiMic", { track: true });
-  // "Efeitos de câmera" (experiment "camera-effects"): its switch and choices,
+  const multiMicMode = useTileExperiment("multiMic");
+  // "Efeitos de câmera": its switch and choices,
   // in the camera's panel. Only where the browser can run it (Chromium), and
   // only counted as an exposure there. useRoomMedia reads the same switch.
-  const cameraEffectsSupported = useCameraEffectsSupported();
-  const cameraEffectsMode = useTileExperiment("cameraEffects", { track: cameraEffectsSupported });
-  const cameraEffectsAvailable = cameraEffectsMode.available && cameraEffectsSupported;
+  const cameraEffectsAvailable = useCameraEffectsSupported();
+  const cameraEffectsMode = useTileExperiment("cameraEffects");
   const cameraEffectsOwnTip = useTileExperimentTip("cameraEffects", cameraEffectsAvailable);
   // The community's effects (see lib/cameraEffectWorkshop), on the same button: once
   // the effects' own tip is out of the way, so one at a time and this on a later visit.
-  const cameraWorkshopFeature = useFeature(CAMERA_WORKSHOP_FEATURE, { track: false }).enabled;
-  const cameraCustomFeature = useFeature(CAMERA_CUSTOM_FEATURE, { track: false }).enabled;
   const cameraWorkshopTip = useTileExperimentTip(
     "cameraWorkshop",
-    cameraEffectsAvailable && cameraWorkshopFeature && cameraCustomFeature && !cameraEffectsOwnTip.show
+    cameraEffectsAvailable && Boolean(account) && !cameraEffectsOwnTip.show
   );
   const cameraEffectsTip = cameraEffectsOwnTip.show
     ? { ...cameraEffectsOwnTip, text: translate("watch.watchRoom.cameraEffectsTip") }
@@ -2638,26 +2592,13 @@ function WatchRoomView({
   }, [localCameraStream]);
   // "Girar/inverter" (see lib/tileOrientation): the button in each tile's
   // corner. Tracked here, where its switch is, rather than in every tile.
-  const orientationMode = useTileExperiment("orientation", { track: true });
-  // "Chat na tela cheia" (see lib/fullscreenChat). Exposure is counted by the
-  // tile, once its button is on screen; here it only decides whether tiles
-  // are offered the slot at all. While one is set, the chat lives there.
-  const fullscreenChatMode = useTileExperiment("fullscreenChat");
+  const orientationMode = useTileExperiment("orientation");
   const [fullscreenChatSlot, setFullscreenChatSlot] = useState<HTMLElement | null>(null);
-  const orientationTip = useTileExperimentTip("orientation", orientationMode.available);
-  // "Transcrição" (lib/useCallTranscript): its button is in "⋯", so its tip
-  // joins that menu's queue below. Exposure counted here, once per room.
-  const callTranscriptFeature = useFeature(CALL_TRANSCRIPT_FEATURE, { track: true });
-  // Transcription without Pro Max (lib/useCallTranscript). Counted here too:
-  // for these people the button is where it shows up.
-  const callTranscriptFree = useFeature(CALL_TRANSCRIPT_FREE_FEATURE, { track: true }).enabled;
+  const orientationTip = useTileExperimentTip("orientation", true);
   // From lg up the button is in the account card and the tip sits on it;
   // below that the button is in "⋯", so the tip joins that menu's queue.
   const isWideLayoutForTip = useMediaQuery(LG_BREAKPOINT_QUERY);
-  const callTranscriptTip = useTileExperimentTip(
-    "callTranscript",
-    callTranscriptFeature.enabled || callTranscriptFree,
-  );
+  const callTranscriptTip = useTileExperimentTip("callTranscript", true);
   // How *we* asked the room to show each of our own transmissions, by
   // broadcast channel ("screen", "camera", "screen2", "file1", ...). Kept
   // here rather than in the tile because the server forgets it on every join
@@ -2765,9 +2706,8 @@ function WatchRoomView({
   const [mobileExtraMenuOpen, setMobileExtraMenuOpen] = useState(false);
   // The phone chat sheet of the room redesign (lib/mobileChat): two heights,
   // and full by itself while the keyboard is up, with the bottom bar hidden
-  // behind it. Exposure is counted where the redesign itself is read.
-  const mobileChatV2 =
-    useFeature(MOBILE_CHAT_FEATURE, { track: false }).enabled && !isWideLayout;
+  // behind it.
+  const mobileChatV2 = !isWideLayout;
   const [mobileSheetFull, setMobileSheetFull] = useState(false);
   const softKeyboardOpen = useSoftKeyboardOpen();
   const chatComposing = mobileChatV2 && softKeyboardOpen && mobilePanel === "chat";
@@ -2983,7 +2923,6 @@ function WatchRoomView({
   // behind that sheet is completely silent. The count itself lives in
   // ChatUnreadBadge, which is what re-renders when a message lands.
   const chatOnScreen = isWideLayout || mobilePanel === "chat";
-  const previousNameRef = useRef(state.name);
 
   // Same hydration-flash guard as page.tsx: useAccountToken()/
   // useHasStoredName() briefly report empty/false on the very first client
@@ -3025,17 +2964,17 @@ function WatchRoomView({
   // user agent, which the server render has no answer for.
   const onPhone = mounted && isMobileDevice();
   const isMobileBrowser = mounted && isMobileDevice() && !isMobileApp();
-  // "Celular como câmera" (experiment "phone-camera"): its switch, the saved
+  // "Celular como câmera": its switch, the saved
   // phones and the QR code, in the camera's panel. Not on a phone — a phone
   // already is a camera. useRoomMedia reads the same switch.
-  const phoneCameraMode = useTileExperiment("phoneCamera", { track: mounted && !onPhone });
-  const phoneCameraAvailable = phoneCameraMode.available && mounted && !onPhone;
+  const phoneCameraMode = useTileExperiment("phoneCamera");
+  const phoneCameraAvailable = mounted && !onPhone;
   const phoneCameraTip = useTileExperimentTip("phoneCamera", phoneCameraAvailable);
   // "Várias câmeras" (see lib/multiCamera): its switch in the camera's panel,
   // and with it on, the "+" beside the camera. A computer's thing — a phone
   // has the dual camera instead.
-  const multiCameraMode = useTileExperiment("multiCamera", { track: mounted && !onPhone });
-  const multiCameraAvailable = multiCameraMode.available && mounted && !onPhone;
+  const multiCameraMode = useTileExperiment("multiCamera");
+  const multiCameraAvailable = multiCameraMode.available;
   const multiCameraTip = useTileExperimentTip("multiCamera", multiCameraAvailable);
   const cameraLimit = multiCameraLimit(account?.flags);
   const cameraUpgrade = nextCameraUpgrade(account?.flags);
@@ -3047,17 +2986,6 @@ function WatchRoomView({
     }, 0);
     return () => clearTimeout(id);
   }, []);
-
-  // Closes the rename popover once the name actually changes — covers both
-  // success (server confirmed the new name) and a plain reconnect, without
-  // needing to guess at exact timing.
-  useEffect(() => {
-    if (renaming && state.name !== previousNameRef.current) {
-      setRenaming(false);
-      setRenameInput("");
-    }
-    previousNameRef.current = state.name;
-  }, [state.name, renaming]);
 
   // The participant list and the ad under it, folded away to give the video
   // their width. In a group the room has no such column of its own, and this is
@@ -3101,9 +3029,6 @@ function WatchRoomView({
   // A Pro Max subscriber may close the group's ad (see GroupPartnerSlot); the
   // one this room draws in its place is the same ad, and stays closed with it.
   const groupAdHidden = useGroupAdHidden();
-  // The partner-ctr experiment (see lib/partnerExperiment): its exposure is
-  // counted by usePartnerAd above, this only reads which side we are on.
-  const partnerExperimentOn = usePartnerExperiment();
 
   const hasLocalScreen = Boolean(isSharing && localStream) || extraScreensActive > 0;
   const hasLocalCamera = Boolean(localCameraStream) || extraCamerasActive > 0;
@@ -3457,7 +3382,6 @@ function WatchRoomView({
 
   function closeMenu() {
     setMenuOpen(false);
-    setRenaming(false);
     setSwitching(false);
     setQualityOpen(false);
     setShareQualityOpen(false);
@@ -3751,15 +3675,12 @@ function WatchRoomView({
   }, [groupVoiceLive]);
   useEffect(() => () => setGroupVoiceLive(null), []);
 
-  // A picture of your screen every few seconds while you transmit in a
-  // group's voice room, for the rooms list's hover card (see lib/streamPreview).
-  // Exposure is counted where the card shows, not here.
-  const streamPreviewOn = useFeature(STREAM_PREVIEW_FEATURE, { group: group?.groupId ?? null, track: false }).enabled;
+  // A picture of your screen every few seconds while you transmit in a group's
+  // voice room, for the rooms list's hover card (see lib/streamPreview).
   useStreamPreviewUploader(
     group?.groupId ?? null,
     group?.channelId ?? null,
-    joinedGroupRoom && isSharing ? localStream ?? null : null,
-    streamPreviewOn
+    joinedGroupRoom && isSharing ? localStream ?? null : null
   );
 
   // The rooms list's "ao vivo" badge: put that person's transmission on the
@@ -3871,10 +3792,7 @@ function WatchRoomView({
   // only us" (mirrors the server's canUseRoomPermission, which is what
   // actually enforces it; this copy only decides what to render).
   const isRoomManager = isRoomOwner || isRoomAdmin;
-  // Managers deleting other people's chat messages — an experiment, counted
-  // only for whoever would actually see the button.
-  const chatDeleteFeature = useFeature("room-chat-delete", { track: isRoomManager });
-  const canDeleteChat = isRoomManager && chatDeleteFeature.enabled;
+  const canDeleteChat = isRoomManager;
   // Same limits the server enforces: never the owner's, and an admin's only
   // when we own the room.
   const chatProtectedUserIds = useMemo(
@@ -3914,19 +3832,11 @@ function WatchRoomView({
   // Opening a tool takes its kind's plan (the server checks it again — see its
   // roomTools.ts); using one somebody opened is whatever that tool allows.
   const accountFeatures = account?.features ?? GUEST_FEATURES;
-  // The tools are an experiment (see lib/roomTools's ROOM_TOOLS_FEATURE): out
-  // of it nobody gets a way to open one, but what somebody in it opened still
-  // shows up — the button too, to reach it. "room-tools-free" opens every kind
-  // without a plan; accounts only, which is what the API checks.
-  const roomToolsFeature = useFeature(ROOM_TOOLS_FEATURE, { room: handle, track: true });
-  const roomToolsFreeFeature = useFeature(ROOM_TOOLS_FREE_FEATURE, { track: true });
-  const roomToolsFree = Boolean(account) && roomToolsFreeFeature.enabled;
-  const roomToolsAvailable = roomToolsFeature.enabled || roomToolsFree;
-  const showRoomToolsButton = roomToolsAvailable || toolCount > 0;
+  const roomToolsFree = Boolean(account);
   // The blue "novo" tip on the header's "Ferramentas" button — a computer's
   // header only: on a phone the button lives inside the extras menu, which
   // carries the "NOVO" badge instead.
-  const roomToolsTip = useTileExperimentTip("roomTools", roomToolsAvailable && isWideLayout);
+  const roomToolsTip = useTileExperimentTip("roomTools", isWideLayout);
 
   // "Controle remoto" (see lib/remoteControl). A room feature — whoever asks
   // and whoever is asked land on the same side of it — and accounts only.
@@ -3940,20 +3850,10 @@ function WatchRoomView({
   // picked last, and with several going out that is a guess.
   const remoteControlSharing = Boolean(isSharing && localStream) && extraScreensActive === 0;
   const remoteControlLang = useLocale();
-  // The controller's name beside the pointer, on the screen being controlled
-  // (see REMOTE_CONTROL_LABEL_FEATURE). Exposure: whoever could be controlled.
-  const remoteControlLabel = useFeature(REMOTE_CONTROL_LABEL_FEATURE, { track: remoteControlHost });
   const remoteControlState = useRemoteControlState();
-  // "Ouvir o som do computador" (see REMOTE_CONTROL_SOUND_FEATURE), a room
-  // feature like remote control. Exposure: driving someone's computer, which
-  // is when the bar with its button is on screen.
-  const remoteControlSound = useFeature(REMOTE_CONTROL_SOUND_FEATURE, {
-    room: handle,
-    track: remoteControlEnabled && remoteControlState.controller?.phase === "active",
-  });
   useRemoteControl({
-    cursorLabel: remoteControlLabel.enabled,
-    sound: remoteControlEnabled && remoteControlSound.enabled,
+    cursorLabel: remoteControlEnabled,
+    sound: remoteControlEnabled,
     screenStream: remoteControlSharing ? localStream : null,
     room: handle,
     enabled: remoteControlEnabled,
@@ -3997,7 +3897,7 @@ function WatchRoomView({
     [state.peers, state.selfUserId, state.name]
   );
   // Opening and closing tools — the managers, or everybody when the room says so.
-  const canOpenRoomTools = roomToolsAvailable && canUseRoomPermission("tools");
+  const canOpenRoomTools = canUseRoomPermission("tools");
   const toolsViewer = useMemo(
     () => ({ selfUserId: state.selfUserId, isManager: isRoomManager, canOpenTools: canOpenRoomTools }),
     [state.selfUserId, isRoomManager, canOpenRoomTools]
@@ -4010,7 +3910,6 @@ function WatchRoomView({
   // With microphones open again the button (and every raised hand) is hidden,
   // not cleared: closing them again brings back the hands that were up.
   const canRaiseHand =
-    roomToolsAvailable &&
     !isRoomManager &&
     !(myPermissions ? myPermissions.mic : state.roomPermissions.mic);
 
@@ -4127,10 +4026,9 @@ function WatchRoomView({
   // The first-visit tour (see components/RoomTour) goes first: the map popup
   // and the mic nudge below wait for it to be skipped or finished instead of
   // landing on top of it. Only where the tour can run (the room's own page,
-  // not a direct call), and not for somebody on the experiment's control side
-  // (RoomTour marks them done as soon as the answer is known).
+  // not a direct call).
   const roomTour = useRoomTour();
-  const roomTourWaiting = visible && !callLayout && roomTour.pending && (!roomTour.ready || roomTour.enabled);
+  const roomTourWaiting = visible && !callLayout && roomTour.pending;
 
   // "Você criou uma sala pública!" — opened by itself, once, for whoever's
   // join brought the room into existence (see the server's "room-state"
@@ -4605,14 +4503,6 @@ function WatchRoomView({
     signalingClient.register(trimmed);
   }
 
-  function handleRenameSubmit(e: FormEvent) {
-    e.preventDefault();
-    const trimmed = renameInput.trim();
-    if (!trimmed || trimmed === state.name) return;
-    trackEvent("name_change");
-    signalingClient.register(trimmed);
-  }
-
   function handleSwitchSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = switchInput.trim();
@@ -4714,24 +4604,20 @@ function WatchRoomView({
       !stoppedCameraPeers.has(p.id) &&
       !resumingCameraPeers.has(p.id)
   );
-  // Counted for both sides the moment there is somebody to show the tile for —
-  // which is exactly when the other side shows nothing.
-  const connectingTileOn = useFeature(CONNECTING_TILE_FEATURE, {
-    track: connectingScreenPeers.length + connectingCameraPeers.length > 0,
-  }).enabled;
+  // The tile of somebody still connecting: accounts only.
+  const connectingTileOn = Boolean(account);
   const visiblePeers = useMemo(
     () => tilePeers.filter((p) => !isAttachedScreenCompanion(p, presentPeerIds)),
     [tilePeers, presentPeerIds]
   );
   // Whether each person's audio is reaching us, measured for everyone (see
-  // lib/micReliability) — and, in the experiment "mic-link-status", said on
+  // lib/micReliability) — said on
   // their row with a retry, instead of the one "Conectando..." in the header
   // that never says who. Not while our own signalling is down: everybody would
   // look unreachable, and none of it would be about them.
   const micLinksLive = state.status === "open" && state.room === handle && Boolean(state.name);
   const micLinks = useMicReceiveLinks(visiblePeers, micConnectionStates, micLinksLive);
-  const micLinkStatusOn = useFeature(MIC_LINK_STATUS_FEATURE, { track: micLinks.stuck.size > 0 }).enabled;
-  useStuckShownEvents(micLinks.stuck, micLinkStatusOn);
+  useStuckShownEvents(micLinks.stuck);
   const { noteRetry: noteMicRetry } = micLinks;
   const retryPeerAudio = useCallback(
     (peerId: string) => {
@@ -4823,19 +4709,9 @@ function WatchRoomView({
   // Closed in this visit — the browser's memory of it is read where the card is.
   const [roomToGroupClosed, setRoomToGroupClosed] = useState(false);
 
-  // "Gravar chamada" (see lib/callRecording): every voice and transmission in
-  // the room, ours included (the modal decides whether ours go in). Built
-  // from the streams, not the tiles, so a tile hidden by hyperfocus or a
-  // collapsed grid is still recorded as long as its stream is arriving.
-  const callRecordingFeature = useFeature(CALL_RECORDING_FEATURE, { track: true });
-  // "Avalie o app" on Google Play, asked when leaving a call that went well
-  // (see lib/appReview). Only the Android app can show it, so only it counts.
-  const appReviewEnabled = useFeature(APP_REVIEW_FEATURE, { track: isMobileApp() }).enabled;
-  const appReviewEnabledRef = useRef(appReviewEnabled);
-  appReviewEnabledRef.current = appReviewEnabled;
   useEffect(() => {
     const joinedAt = Date.now();
-    return () => maybeRequestAppReview(Date.now() - joinedAt, appReviewEnabledRef.current);
+    return () => maybeRequestAppReview(Date.now() - joinedAt);
   }, [handle]);
   const [callRecordingOpen, setCallRecordingOpen] = useState(false);
   const callSources = useMemo<CallSource[]>(() => {
@@ -4920,18 +4796,13 @@ function WatchRoomView({
     );
   }, [callSources]);
   useEffect(() => () => publishStreamBackgroundSources([]), []);
-  // "Transcrição": on its own from "⋯", or with the recording (its text goes
-  // into the recording's zip, under transcripts/). Pro Max, which the API is
-  // what enforces; this only decides what to offer.
-  // "Legendas ao vivo" has its own experiment; exposure is counted on the
-  // switch in the modal, not here.
-  const callTranscriptCaptions = useFeature(CALL_TRANSCRIPT_CAPTIONS_FEATURE, { track: false }).enabled;
   const transcriptPeerIds = useMemo(
     () => state.peers.map((p) => p.id).filter((id) => id !== state.selfId),
     [state.peers, state.selfId],
   );
+  // "Transcrição": on its own from "⋯", or with the recording (its text goes
+  // into the recording's zip, under transcripts/).
   const callTranscript = useCallTranscript(callSources, {
-    captionsAllowed: callTranscriptCaptions,
     roomPeerIds: transcriptPeerIds,
   });
   // The room's shared live transcript (lib/liveTranscriptShare) sees every
@@ -4945,15 +4816,11 @@ function WatchRoomView({
     });
   }, [callSources, state.selfId, state.name, state.peers]);
 
-  // "Tradução ao vivo" (lib/useLiveTranslation): Pro Max or its own free
-  // experiment; shown to the experiment below, in "⋯".
-  const liveTranslationFeature = useFeature(LIVE_TRANSLATION_FEATURE, { track: true });
   const liveTranslationFree = useFeature(LIVE_TRANSLATION_FREE_FEATURE, { track: true }).enabled;
   const liveTranslation = useLiveTranslation({ roomPeerIds: transcriptPeerIds, sources: callSources });
   const canTranslate = hasFeature("live_translation", account?.features ?? []) || (liveTranslationFree && Boolean(account));
   const showLiveTranslation =
-    (liveTranslationFeature.enabled || liveTranslationFree || liveTranslation.status !== "idle") &&
-    (roomAllowsTranscript || liveTranslation.status !== "idle");
+    roomAllowsTranscript || liveTranslation.status !== "idle";
   const [liveTranslationOpen, setLiveTranslationOpen] = useState(false);
   const openLiveTranslation = () => {
     if (liveTranslation.status === "idle") {
@@ -4971,7 +4838,8 @@ function WatchRoomView({
         .map((n) => n.name ?? state.peers.find((p) => p.id === n.from)?.name ?? translate("common.someone2")),
     [recordingNotices, state.peers],
   );
-  const canTranscribe = hasFeature("call_transcript", account?.features ?? []) || (callTranscriptFree && Boolean(account));
+  // Free, for whoever has an account.
+  const canTranscribe = Boolean(account);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const openTranscript = () => {
     if (callTranscript.status === "idle") {
@@ -4980,8 +4848,10 @@ function WatchRoomView({
     setTranscriptOpen(true);
   };
   const showTranscript =
-    (callTranscriptFeature.enabled || callTranscriptFree || callTranscript.status !== "idle") &&
-    (roomAllowsTranscript || callTranscript.status !== "idle");
+    roomAllowsTranscript || callTranscript.status !== "idle";
+  // "Gravar chamada" (see lib/callRecording). Built from the streams, not the
+  // tiles, so a tile hidden by hyperfocus or a collapsed grid is still recorded
+  // as long as its stream is arriving.
   const callRecording = useCallRecording(
     callSources,
     {
@@ -5009,10 +4879,9 @@ function WatchRoomView({
     setMobileExtraMenuOpen(false);
     setCallRecordingOpen(true);
   };
-  // Available to the experiment's people — and to anyone already mid-recording
-  // if the feature is switched off under them, so "parar" never disappears.
+  // Still there for whoever is mid-recording when the room turns it off, so
+  // "parar" never disappears.
   const showCallRecording =
-    (callRecordingFeature.enabled || callRecording.status !== "idle") &&
     !roomProtected &&
     (roomAllowsRecording || callRecording.status !== "idle");
   // A recording already running when the room is switched to protected is
@@ -5058,7 +4927,7 @@ function WatchRoomView({
   // The blue "novo" tip, on the button itself (not on "⋯", so it is not in
   // the newFeatureTip chain). Only one of the two buttons exists at a time:
   // the card's from lg up, the pull-up menu's tile below it.
-  const callRecordingTip = useTileExperimentTip("callRecording", callRecordingFeature.enabled);
+  const callRecordingTip = useTileExperimentTip("callRecording", true);
 
   // The tools store hears whether what is in focus is something you can
   // write on (a screen, a camera, a file — not a tool's own tile or a
@@ -7497,7 +7366,7 @@ function WatchRoomView({
   // previews are hidden (that pane has no buttons to sit under). Never for
   // Pro or above: a subscriber keeps the ad in the sidebar, out of the way.
   const partnerOnStage =
-    partnerExperimentOn && !partnerAdHidden && !tierAtLeast(accountTierOf(account?.flags), "premium") && nothingToShow && !callLayout && !group && !(ownPreviewHidden && hasOwnPreview);
+    !partnerAdHidden && !tierAtLeast(accountTierOf(account?.flags), "premium") && nothingToShow && !callLayout && !group && !(ownPreviewHidden && hasOwnPreview);
 
   // Right-click on the video pane: bring our own previews back, or hide them
   // again. Not over a control (its own click is what that is for), and only
@@ -7901,7 +7770,7 @@ function WatchRoomView({
   // opções" and in the mic's own panel — the mic button is where somebody
   // wondering why nobody hears them right-clicks first, and the key it waits
   // for is set right under it.
-  const pushToTalkToggle = pushToTalk.available && isDesktopApp() && (
+  const pushToTalkToggle = isDesktopApp() && (
     <MenuToggleRow
       label={translate("watch.watchRoom.pushToTalkMode")}
       badge={<NewBadge id={PUSH_TO_TALK_BADGE} />}
@@ -7938,7 +7807,7 @@ function WatchRoomView({
 
   // "Microfone estéreo": only in the mic's panel — it is a setting of the
   // microphone, and nowhere else would anybody look for it.
-  const stereoMicToggle = stereoMicMode.available && (
+  const stereoMicToggle = (
     <MenuToggleRow
       label={translate("watch.watchRoom.stereoMic")}
       badge={<NewBadge id="stereo-mic" />}
@@ -7959,7 +7828,7 @@ function WatchRoomView({
   // "Várias entradas de áudio": only in the mic's panel, like the stereo
   // switch. Once on, a second device list right under the switch picks what
   // gets mixed in with the main input.
-  const multiMicToggle = multiMicMode.available && (
+  const multiMicToggle = (
     <MenuToggleRow
       label={translate("watch.watchRoom.multiMic")}
       badge={<NewBadge id="multi-mic" />}
@@ -8014,7 +7883,7 @@ function WatchRoomView({
 
   // The key itself, next to the switch in the mic's panel. Only once the
   // switch is on: a key for a feature that is off is a question nobody asked.
-  const pushToTalkKeyRow = pushToTalk.available && isDesktopApp() && pushToTalk.on && (
+  const pushToTalkKeyRow = isDesktopApp() && pushToTalk.on && (
     <div className="flex items-center justify-between gap-2 px-2 py-1.5">
       <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
         {translate("watch.watchRoom.pushToTalkKey")}
@@ -8143,36 +8012,20 @@ function WatchRoomView({
         {translate("watch.watchRoom.reportABug")}
       </a>
 
-      {settingsHub && (
-        <button
-          type="button"
-          onClick={() => {
-            closeMenu();
-            openSettings("room", "general");
-          }}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-        >
-          <MdOutlineSettings className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
-          <span className="flex-1">{translate("settingsHub.title")}</span>
-          <NewBadge id={SETTINGS_HUB_BADGE} />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          closeMenu();
+          openSettings("room", "general");
+        }}
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+      >
+        <MdOutlineSettings className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
+        <span className="flex-1">{translate("settingsHub.title")}</span>
+        <NewBadge id={SETTINGS_HUB_BADGE} />
+      </button>
 
       {/* A keyboard's shortcuts, for the screens that have one. */}
-      {isDesktopLayout && !settingsHub && (
-        <button
-          type="button"
-          data-tour="shortcuts"
-          onClick={() => {
-            closeMenu();
-            setShortcutsModalOpen(true);
-          }}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-        >
-          <MdOutlineKeyboard className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
-          {translate("watch.watchRoom.keyboardShortcuts")}
-        </button>
-      )}
 
       {/* "Transcrição" (lib/useCallTranscript): its own modal, like the
           shortcuts above. Below lg only — from lg up it is a button in the
@@ -8270,12 +8123,12 @@ function WatchRoomView({
         </div>
       )}
 
-      {/* Experiment "room-shell": the room framed by the group shell — the
+      {/* The room framed by the group shell — the
           groups down the left, the conversations in the top bar. The way back
           to the room as it always was, for whoever prefers it, on this
           browser; and the way back in. The menu closes on the way: the bar it
           hangs from is the one being swapped. */}
-      {roomShell.available && (
+      {roomShell.eligible && (
         <MenuToggleRow
           label={translate("watch.watchRoom.roomShellToggle")}
           active={!roomShell.switchedOff}
@@ -8291,30 +8144,6 @@ function WatchRoomView({
 
       <div className="my-2 border-t border-zinc-200 dark:border-zinc-800" />
 
-      {!settingsHub && (
-        <>
-      {/* Above the toggles rather than among them: it is the only setting in
-          here that changes how the whole site looks, and it is three states
-          rather than the on/off every MenuToggleRow below is. The same
-          control sits in the site header on every page that has one (see
-          components/SiteHeader.tsx) — a room has no such header, which is
-          exactly why it needs a copy in here. */}
-      <div data-tour="theme" className="mb-1 px-1">
-        <p className="mb-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">{translate("common.theme")}</p>
-        <ThemeSegmented />
-      </div>
-
-      {/* Directly under the light/dark control, because it is the same
-          question one step further out: that one decides how the site looks to
-          you, this one decides whether a room is allowed to decide for you.
-          Worded as the *permission* rather than as the result — "usar o tema
-          da sala" reads as a thing you are turning off, where "sempre usar o
-          meu" would read as a second theme picker. */}
-      <RoomThemeToggle />
-
-      <div className="my-2 border-t border-zinc-200 dark:border-zinc-800" />
-        </>
-      )}
 
       {/* Below lg the header's control row does not exist — the bottom dock
           replaces it, and a dock wide enough for a phone has room for the
@@ -8380,17 +8209,15 @@ function WatchRoomView({
         />
         </div>
       )}
-      {orientationMode.available && (
-        <MenuToggleRow
-          label={translate("watch.watchRoom.orientationMode")}
-          badge={<NewBadge id="tile-orientation" />}
-          active={orientationMode.on}
-          onToggle={() => setTileExperimentMode("orientation", !orientationMode.on)}
-          hint={translate("watch.watchRoom.orientationModeHint")}
-          activeIcon={<OrientationIcon className="h-4 w-4" />}
-          inactiveIcon={<OrientationIcon className="h-4 w-4 opacity-50" />}
-        />
-      )}
+      <MenuToggleRow
+        label={translate("watch.watchRoom.orientationMode")}
+        badge={<NewBadge id="tile-orientation" />}
+        active={orientationMode.on}
+        onToggle={() => setTileExperimentMode("orientation", !orientationMode.on)}
+        hint={translate("watch.watchRoom.orientationModeHint")}
+        activeIcon={<OrientationIcon className="h-4 w-4" />}
+        inactiveIcon={<OrientationIcon className="h-4 w-4 opacity-50" />}
+      />
       {multiScreenMode.available && (
         <div data-tour="multiScreen" className="contents">
         <MenuToggleRow
@@ -8404,28 +8231,13 @@ function WatchRoomView({
         />
         </div>
       )}
-      {!settingsHub && (
-        <>
-          <DoubleClickFocusToggle />
-          <ProfileSongToggle />
-          <SoundEffectsToggle />
-        </>
-      )}
       {/* In the experiment a phone keeps this one here too: its mic button has
           no panel to put it in, unlike the desktop's (see mainControls). */}
-      {(!settingsHub || !isDesktopLayout) && (
+      {!isDesktopLayout && (
         <div data-tour="noise" className="contents">{noiseSuppressionToggle}</div>
       )}
       {!isDesktopLayout && mediaSourcesToggle}
       {iosScreenAudioToggle}
-      {!settingsHub && (
-        <>
-          {autoJoinToggle}
-          <OpenRoomsInAppToggle />
-          {forceRelayRows}
-          {remoteControlToggle}
-        </>
-      )}
       <div className="my-2 border-t border-zinc-200 dark:border-zinc-800" />
 
       <div className="sm:hidden">
@@ -8451,49 +8263,6 @@ function WatchRoomView({
           would just error on every attempt (or worse, silently
           look like it did nothing), so it's hidden entirely
           instead of a confusing dead end. */}
-      {!state.account && !settingsHub && (
-        <>
-          <div className="my-2 border-t border-zinc-200 dark:border-zinc-800" />
-          <button
-            type="button"
-            onClick={() => {
-              setRenaming((r) => {
-                if (!r) setRenameInput(state.name ?? "");
-                return !r;
-              });
-            }}
-            className="rounded-lg px-2 py-2 text-left text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-          >
-            {translate("watch.watchRoom.changeName")}
-          </button>
-          {renaming && (
-            <form
-              onSubmit={handleRenameSubmit}
-              className="mx-2 mb-1 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-              <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                {translate("common.newName")}
-              </label>
-              <input
-                autoFocus
-                value={renameInput}
-                onChange={(e) => setRenameInput(e.target.value)}
-                maxLength={24}
-                placeholder={translate("common.exMaria")}
-                className="w-full rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-950 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
-              />
-              {state.nameError && <p className="mt-1 text-xs text-red-500">{state.nameError}</p>}
-              <button
-                type="submit"
-                disabled={!renameInput.trim() || renameInput.trim() === state.name}
-                className="mt-2 w-full rounded-md bg-zinc-950 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
-              >
-                {translate("watch.watchRoom.saveName")}
-              </button>
-            </form>
-          )}
-        </>
-      )}
 
       <div className="my-2 border-t border-zinc-200 dark:border-zinc-800" />
 
@@ -8647,19 +8416,17 @@ function WatchRoomView({
               {pushToTalkToggle}
               {pushToTalkKeyRow}
               {phoneCameraAvailable && <PhoneCameraPanel on={phoneCameraMode.on} kind="mic" />}
-              {settingsHub && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuickShortcutAction(null);
-                    openSettings("mic", "call");
-                  }}
-                  className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-zinc-200 px-2 py-2 text-left text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                >
-                  <MdOutlineSettings className="h-4 w-4 shrink-0" />
-                  {translate("settingsHub.allSettings")}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickShortcutAction(null);
+                  openSettings("mic", "call");
+                }}
+                className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-zinc-200 px-2 py-2 text-left text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+              >
+                <MdOutlineSettings className="h-4 w-4 shrink-0" />
+                {translate("settingsHub.allSettings")}
+              </button>
             </div>
           }
         >
@@ -9308,8 +9075,8 @@ function WatchRoomView({
             onToggleMute={toggleParticipantMute}
             volume={peerVolumes[volumeKey] ?? 1}
             connectionLost={micConnectionStates[p.id] === "disconnected"}
-            audioMissing={micLinkStatusOn && micLinks.stuck.has(p.id)}
-            onRetryAudio={micLinkStatusOn ? retryPeerAudio : undefined}
+            audioMissing={micLinks.stuck.has(p.id)}
+            onRetryAudio={retryPeerAudio}
           />
         );
       })}
@@ -9786,7 +9553,7 @@ function WatchRoomView({
   );
   const activitiesButton = (
     <Tippy
-      visible={showRoomToolsButton && roomToolsTip.show && !activitiesOpen}
+      visible={roomToolsTip.show && !activitiesOpen}
       placement="top"
       interactive
       theme="golive-panel"
@@ -9833,21 +9600,20 @@ function WatchRoomView({
                 openAddMusicPopup,
                 canManageMusic ? null : (musicBlockedReason ?? translate("common.playMusicInTheRoom"))
               )}
-              {showRoomToolsButton &&
-                activityRow(
-                  <MdHandyman className="h-5 w-5" />,
-                  translate("roomTools.title"),
-                  () => {
-                    markFeatureUsed(ROOM_TOOLS_FEATURE);
-                    roomTools.togglePanel();
-                  },
-                  null,
-                  toolCount > 0 ? (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white">
-                      {toolCount}
-                    </span>
-                  ) : undefined
-                )}
+              {activityRow(
+                <MdHandyman className="h-5 w-5" />,
+                translate("roomTools.title"),
+                () => {
+                  markFeatureUsed(ROOM_TOOLS_FEATURE);
+                  roomTools.togglePanel();
+                },
+                null,
+                toolCount > 0 ? (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white">
+                    {toolCount}
+                  </span>
+                ) : undefined
+              )}
             </div>
           }
         >
@@ -9855,7 +9621,7 @@ function WatchRoomView({
             type="button"
             onClick={() => {
               if (!activitiesOpen) {
-                if (showRoomToolsButton && roomToolsTip.show) roomToolsTip.clicked();
+                if (roomToolsTip.show) roomToolsTip.clicked();
                 trackRoomDeclutterEvent(ROOM_DECLUTTER_EVENTS.activitiesOpen);
               }
               setActivitiesOpen((o) => !o);
@@ -9880,7 +9646,7 @@ function WatchRoomView({
     <div
       // On the row itself and not only on the bar under the stage: the row is
       // portalled out to the group's top bar and the floating call bar.
-      data-rr-calldock={roomRedesignOn ? "" : undefined}
+      data-rr-calldock=""
       // Its colours under room-declutter (globals.css), wherever the row goes.
       data-room-declutter={declutter ? "" : undefined}
       className={
@@ -9962,7 +9728,6 @@ function WatchRoomView({
           (see components/roomTools). Same family as the two buttons
           before it — something brought in for the whole room — and
           shown to everyone: members use what the managers opened. */}
-      {showRoomToolsButton && (
       <Tippy
         visible={roomToolsTip.show}
         placement="bottom"
@@ -10013,7 +9778,6 @@ function WatchRoomView({
       </Tooltip>
       </span>
       </Tippy>
-      )}
       </>)}
 
       {canRaiseHand && (
@@ -10058,7 +9822,7 @@ function WatchRoomView({
   return (
     <RoomToolsViewer.Provider value={toolsViewer}>
     <RoomDeclutterContext.Provider value={declutter}>
-    <FullscreenChatSlotContext.Provider value={fullscreenChatMode.available ? setFullscreenChatSlot : null}>
+    <FullscreenChatSlotContext.Provider value={setFullscreenChatSlot}>
     {fullscreenChatSlot && createPortal(chatPanel, fullscreenChatSlot)}
     <div
       // Marks this page as an app shell for globals.css, which is what pins
@@ -11133,7 +10897,7 @@ function WatchRoomView({
                         {translate("common.playMusicInTheRoom")}
                       </button>
                     )}
-                    {showRoomToolsButton && canOpenRoomTools && (
+                    {canOpenRoomTools && (
                       <button
                         type="button"
                         onClick={() => {
@@ -11677,7 +11441,6 @@ function WatchRoomView({
                     </button>
 
                     {/* [ferramentas] — see components/roomTools */}
-                    {showRoomToolsButton && (
                     <button
                       type="button"
                       onClick={() => {
@@ -11704,7 +11467,6 @@ function WatchRoomView({
                         </span>
                       </div>
                     </button>
-                    )}
 
                     {/* [levantar a mão] */}
                     {canRaiseHand && (
@@ -11794,7 +11556,7 @@ function WatchRoomView({
               {/* Layout da barra de baixo: [mic] [escutar] [camera] [tela] [sair] | Chat Pessoas */}
               <nav className="flex shrink-0 items-center gap-1 px-1.5 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
                 {/* 5 botões de chamada rigorosamente do mesmo tamanho: mic, mute, camera, tela, sair */}
-                <div data-rr-calldock={roomRedesignOn ? "" : undefined} className="flex flex-1 min-w-0 items-center gap-1">
+                <div data-rr-calldock="" className="flex flex-1 min-w-0 items-center gap-1">
                   {/* 1. [mic] */}
                   <MicUsageHint
                     open={micHintOpen}
@@ -12180,8 +11942,6 @@ function WatchRoomView({
           conta grátis" opens that one *over* this, and someone who backs out
           of registering should find the explanation still there instead of
           having silently spent it. */}
-      {/* "Assine o Pro" when a stream could not connect without TURN. */}
-      <TurnUpsellNotice />
       {adGate && adGateOpen && (
         <BroadcastAdGateModal gate={adGate} onClose={() => setDismissedGate(adGate)} />
       )}
@@ -12229,7 +11989,6 @@ function WatchRoomView({
           showTranscript
             ? {
                 allowed: canTranscribe,
-                free: callTranscriptFree,
                 running: callTranscript.status !== "idle",
                 start: () => void callTranscript.start("recording"),
                 openSettings: () => {
@@ -12246,7 +12005,6 @@ function WatchRoomView({
         sources={callSources}
         transcript={callTranscript}
         allowed={canTranscribe}
-        free={callTranscriptFree}
         othersTranscribing={othersTranscribing}
       />
       <LiveTranslationModal
@@ -12260,7 +12018,7 @@ function WatchRoomView({
       {liveTranslation.status === "running" && liveTranslation.settings.captions && (
         <TranslationCaptions lines={liveTranslation.lines} showOriginal={liveTranslation.settings.showOriginal} />
       )}
-      {callTranscriptCaptions && callTranscript.status === "running" && callTranscript.settings.liveCaptions && (
+      {callTranscript.status === "running" && callTranscript.settings.liveCaptions && (
         <LiveCaptions entries={callTranscript.entries} translated={callTranscript.settings.translateTo !== "none"} />
       )}
 

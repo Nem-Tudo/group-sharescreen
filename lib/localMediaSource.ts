@@ -57,15 +57,6 @@ export type LocalMediaItem = {
   blob: Blob;
 };
 
-// Experiment "file-audio-tracks" (see lib/fileAudioTracks), set by
-// useRoomMedia. Off: every file plays exactly as before, element audio only.
-let audioTracksEnabled = false;
-export function setLocalAudioTracksEnabled(value: boolean) {
-  if (audioTracksEnabled === value) return;
-  audioTracksEnabled = value;
-  for (const source of Object.values(localMediaSources)) source.audioTracksToggled();
-}
-
 type Listener = () => void;
 
 // Which of the two add-source flows this queue came from (see
@@ -159,7 +150,7 @@ class LocalMediaSource implements AudioTrackOwner {
     registerAudioTrackOwner(this);
   }
 
-  // ─── Audio tracks (experiment "file-audio-tracks") ─────────────────────
+  // ─── Audio tracks ─────────────────────
   //
   // A file with two or more audio tracks gets them decoded by
   // MultiAudioEngine instead of by the element: each track has an output,
@@ -199,20 +190,6 @@ class LocalMediaSource implements AudioTrackOwner {
     return destination;
   }
 
-  /** Called when the experiment flag flips. */
-  audioTracksToggled() {
-    if (audioTracksEnabled) {
-      void this.probeCurrent();
-      return;
-    }
-    this.stopEngine();
-    this.probeToken += 1;
-    this.probed = null;
-    this.audioTracks = [];
-    this.audioTrack = null;
-    this.refresh();
-  }
-
   // A different item is loaded: whatever was decoding for the last one goes.
   private itemChanged() {
     this.stopEngine();
@@ -225,7 +202,7 @@ class LocalMediaSource implements AudioTrackOwner {
 
   private async probeCurrent() {
     const item = this.current;
-    if (!audioTracksEnabled || !item || !canDemux(item.name) || this.probed?.key === item.id) return;
+    if (!item || !canDemux(item.name) || this.probed?.key === item.id) return;
     const token = ++this.probeToken;
     const demuxer = await openAudioDemuxer(item.blob, item.name);
     if (token !== this.probeToken || !demuxer || demuxer.tracks.length === 0) return;

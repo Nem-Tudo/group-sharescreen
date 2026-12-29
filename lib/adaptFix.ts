@@ -1,7 +1,6 @@
 // Experiment "sq-adapt-fix": four repairs to the send path's adapters (lib/sendAdaptation),
 // found reading the code on 2026-11-25. None of them shows in the reports' session
-// averages, so they are measured against a control group instead of shipped blind. Only
-// means anything to those in sq-new-send (see lib/classicSend). With it:
+// averages, so they are measured against a control group instead of shipped blind. With it:
 //
 //   - A viewer back from a pause keeps what their link taught. Without it the link
 //     adapter starts over with the height it was holding but not the bits it was short

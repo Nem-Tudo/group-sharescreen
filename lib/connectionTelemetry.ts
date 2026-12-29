@@ -47,8 +47,6 @@ import {
 } from "./mediaPreferences";
 import { turnProvider } from "./iceConfig";
 import { trackFeatureEvent } from "./features";
-import { isClassicSend, NEW_SEND_FEATURE } from "./classicSend";
-import { defaultShareProfile, screenCodecTag } from "./screenCodec";
 import { H264_SEND_FEATURE, isH264Send } from "./h264Send";
 import { AV1_HW_ONLY_FEATURE, isAv1HwOnly } from "./receiveCodecs";
 import { ADAPT_FIX_FEATURE, isAdaptFix } from "./adaptFix";
@@ -64,7 +62,7 @@ import { qualityNegotiator } from "./qualityNegotiation";
 import { nativeSinkPauseChangedAt, nativeSendDelayMs, nativeSinkPaused, nativeSinkStats } from "./nativeVideoCapture";
 
 // One of each per session of our own screen, at its end, from both groups of
-// experiments sq-new-send and sq-h264-send (see lib/classicSend, lib/h264Send), so
+// experiment sq-h264-send (see lib/h264Send), so
 // the admin compares like with like. The GPU capture, which no group changes, is left
 // out.
 //   send_session            a connection carrying our screen
@@ -171,7 +169,7 @@ export interface ConnectionQualityReport extends SessionSummary {
   forceRelay: boolean;
   /** Whose TURN server our end relayed through, when it did. */
   turnProvider: "own" | "cloudflare" | null;
-  /** Our side of the transport experiments: "sq-new-send=on", or "screen-codec=auto" outside it. */
+  /** Our side of the transport experiments: "sq-h264-send=on" and the like, comma separated. */
   experiments: string | null;
   /**
    * Send only, the desktop app's GPU capture (native-video-capture): how its
@@ -214,12 +212,10 @@ export function setTelemetryShareSettings(settings: ShareSettings | null) {
 }
 
 function experimentsTag(): string | null {
-  const send = isClassicSend()
-    ? screenCodecTag()
-    : [NEW_SEND_FEATURE, isH264Send() && H264_SEND_FEATURE, isAdaptFix() && ADAPT_FIX_FEATURE, isOffCardCap() && OFF_CARD_CAP_FEATURE, isSteadyCodec() && STEADY_CODEC_FEATURE, isVideoH264() && VIDEO_H264_FEATURE]
-        .filter(Boolean)
-        .map((key) => `${key}=on`)
-        .join(";");
+  const send = [isH264Send() && H264_SEND_FEATURE, isAdaptFix() && ADAPT_FIX_FEATURE, isOffCardCap() && OFF_CARD_CAP_FEATURE, isSteadyCodec() && STEADY_CODEC_FEATURE, isVideoH264() && VIDEO_H264_FEATURE]
+      .filter(Boolean)
+      .map((key) => `${key}=on`)
+      .join(";");
   // The GPU capture's, which goes through neither send path.
   const gpu = [isKeyPace() && KEY_PACE_FEATURE, isGpuRate() && GPU_RATE_FEATURE]
     .filter(Boolean)
@@ -573,7 +569,7 @@ class ConnectionTelemetry {
             resolution: getStoredShareResolution() ?? "1080p",
             fps: getStoredShareFps() ?? 30,
             bitrate: getStoredShareBitrate() ?? "high",
-            profile: getStoredShareProfile() ?? defaultShareProfile(),
+            profile: getStoredShareProfile() ?? "balanced",
           })
         : null,
       device: {
@@ -596,7 +592,7 @@ class ConnectionTelemetry {
     // counts only those shares, the same ones in both groups (any connection off the card, or
     // five viewers or more), split by how many viewers and whether this one was off the card.
     const offCardShare = (summary.offCardShare ?? 0) > 0 || (summary.viewersMax ?? 0) >= 5;
-    const features = [NEW_SEND_FEATURE, H264_SEND_FEATURE, ADAPT_FIX_FEATURE, STEADY_CODEC_FEATURE, ...(offCardShare ? [OFF_CARD_CAP_FEATURE] : []), ...(video ? [VIDEO_H264_FEATURE] : [])];
+    const features = [H264_SEND_FEATURE, ADAPT_FIX_FEATURE, STEADY_CODEC_FEATURE, ...(offCardShare ? [OFF_CARD_CAP_FEATURE] : []), ...(video ? [VIDEO_H264_FEATURE] : [])];
     for (const feature of features) {
       const tags =
         feature === OFF_CARD_CAP_FEATURE ? { viewers: viewersTag(summary.viewersMax), card: offCard ? "off" : "on" } : undefined;

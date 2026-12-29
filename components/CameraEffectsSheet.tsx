@@ -5,16 +5,13 @@ import { MdAutoAwesome, MdBlock } from "react-icons/md";
 import { MobileSheet } from "@/components/MobileSheet";
 import { NewBadge, markFeatureUsed } from "@/components/NewBadge";
 import { CAMERA_EFFECT_LABELS, CustomBackgroundChips, CustomEffectChips, StreamBackgroundPicker } from "@/components/CameraEffectsPanel";
-import { CAMERA_CUSTOM_FEATURE } from "@/lib/cameraCustomEffects";
 import {
   CAMERA_BACKGROUNDS,
   CAMERA_COLORS,
-  CAMERA_EFFECTS_3D_FEATURE,
   CAMERA_EFFECTS_FEATURE,
   CAMERA_FACES,
   CAMERA_FACES_3D,
   CAMERA_REACTIONS,
-  CAMERA_WARP_FEATURE,
   CAMERA_WARPS,
   setCameraEffect,
   useCameraEffectSettings,
@@ -22,8 +19,8 @@ import {
   type CameraEffectSettings,
 } from "@/lib/cameraEffects";
 import { setTileExperimentMode } from "@/lib/clipsMode";
-import { useFeature } from "@/lib/features";
 import { useT } from "@/lib/useI18n";
+import { useAuth } from "@/lib/AuthContext";
 
 // "Efeitos de câmera" on a phone's bottom bar: a sheet with the camera as it
 // goes out on top and big tiles under it, one category at a time. The camera's
@@ -143,13 +140,8 @@ export function CameraEffectsSheet({
   const t = useT();
   const settings = useCameraEffectSettings();
   const status = useCameraEffectsStatus();
-  // Exposure for "camera-effects-3d", as in the panel: the sheet is only
-  // mounted while open.
-  const has3d = useFeature(CAMERA_EFFECTS_3D_FEATURE, { track: true }).enabled;
-  // And for "camera-warp".
-  const hasWarp = useFeature(CAMERA_WARP_FEATURE, { track: true }).enabled;
-  // And for "camera-custom-effects".
-  const hasCustom = useFeature(CAMERA_CUSTOM_FEATURE, { track: true }).enabled;
+  // "Meus efeitos" is for accounts.
+  const hasCustom = Boolean(useAuth().account);
   const [tab, setTab] = useState<Tab>("face");
   const video = useRef<HTMLVideoElement>(null);
 
@@ -177,10 +169,10 @@ export function CameraEffectsSheet({
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "face", label: t("watch.watchRoom.cameraEffectFace") },
-    ...(hasWarp ? [{ key: "warp" as const, label: t("watch.watchRoom.cameraEffectWarp") }] : []),
+    { key: "warp", label: t("watch.watchRoom.cameraEffectWarp") },
     { key: "background", label: t("watch.watchRoom.cameraEffectBackground") },
     { key: "color", label: t("watch.watchRoom.cameraEffectColor") },
-    ...(has3d ? [{ key: "reactions" as const, label: t("watch.watchRoom.cameraEffectReactions") }] : []),
+    { key: "reactions", label: t("watch.watchRoom.cameraEffectReactions") },
     ...(hasCustom ? [{ key: "custom" as const, label: t("watch.watchRoom.cameraCustomTitle") }] : []),
   ];
 
@@ -261,7 +253,7 @@ export function CameraEffectsSheet({
         <div className={`flex flex-col gap-2 ${on ? "" : "opacity-70"}`}>
           {tab === "face" && (
             <div className="grid grid-cols-4 gap-2">
-              {(has3d ? [...CAMERA_FACES, ...CAMERA_FACES_3D] : CAMERA_FACES).map((face) => (
+              {([...CAMERA_FACES, ...CAMERA_FACES_3D]).map((face) => (
                 <Tile key={face} selected={settings.face === face} label={label("face", face)} onClick={() => pick("face", face)}>
                   {face === "none" ? NONE_ICON : FACE_ICONS[face]}
                 </Tile>
@@ -269,7 +261,7 @@ export function CameraEffectsSheet({
             </div>
           )}
 
-          {tab === "warp" && hasWarp && (
+          {tab === "warp" && (
             <div className="grid grid-cols-4 gap-2">
               {CAMERA_WARPS.map((warp) => (
                 <Tile key={warp} selected={settings.warp === warp} label={label("warp", warp)} onClick={() => pick("warp", warp)}>
@@ -314,7 +306,7 @@ export function CameraEffectsSheet({
             <CustomEffectChips selected={settings.custom} turnOn={turnOn} />
           )}
 
-          {tab === "reactions" && has3d && (
+          {tab === "reactions" && (
             <>
               <div className="grid grid-cols-4 gap-2">
                 {CAMERA_REACTIONS.map((reactions) => (

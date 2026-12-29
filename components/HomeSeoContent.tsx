@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useT } from "@/lib/useI18n";
-import { useDiscordBotHidden } from "@/lib/discordBotHidden";
 import { proHref } from "@/lib/proSourceAttribution";
 
 /**
@@ -36,7 +35,6 @@ import { proHref } from "@/lib/proSourceAttribution";
  */
 export function HomeSeoContent({ className = "" }: { className?: string }) {
   const t = useT();
-  const { show: showBot } = useDiscordBotHidden();
 
   const steps = [
     { title: t("homeSeo.step1Title"), body: t("homeSeo.step1Body") },
@@ -195,13 +193,11 @@ export function HomeSeoContent({ className = "" }: { className?: string }) {
               {t("homeSeo.linkApp")}
             </Link>
           </li>
-          {showBot && (
-            <li>
-              <Link href="/discord-bot" className={linkClass}>
-                {t("homeSeo.linkDiscordBot")}
-              </Link>
-            </li>
-          )}
+          <li>
+            <Link href="/discord-bot" className={linkClass}>
+              {t("homeSeo.linkDiscordBot")}
+            </Link>
+          </li>
           <li>
             <Link href={proHref("home_seo")} className={linkClass}>
               {t("homeSeo.linkPro")}

@@ -11,7 +11,6 @@ let clock = 1_700_000_000_000;
 Date.now = () => clock;
 
 const { PeerQualityRegistry } = await import("./peerQualityController.ts");
-const { setClassicSend } = await import("./classicSend.ts");
 const { setOffCardCap } = await import("./offCardCap.ts");
 const { setSteadyCodec } = await import("./sharpPace.ts");
 const { setVideoH264 } = await import("./videoH264.ts");
@@ -23,7 +22,6 @@ const AV1 = { mimeType: "video/AV1", clockRate: 90000 };
 const H264 = { mimeType: "video/H264", clockRate: 90000, sdpFmtpLine: "packetization-mode=1;profile-level-id=42e01f" };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-setClassicSend(false);
 Object.defineProperty(globalThis.navigator, "hardwareConcurrency", { value: 16, configurable: true });
 
 let runs = 0;

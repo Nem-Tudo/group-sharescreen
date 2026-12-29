@@ -20,7 +20,6 @@ import { GroupLink } from "@/components/groups/GroupLink";
 import { GroupName } from "@/components/groups/GroupName";
 import { PublicGroupsDirectory } from "@/components/groups/PublicGroupsDirectory";
 import { ExploreMap } from "@/components/groups/ExploreMap";
-import { useExploreMap } from "@/lib/exploreMap";
 import { setGroupsHomeQuery, useGroupsHomeQuery } from "@/components/groups/groupSearch";
 import { RoomStartForm } from "@/components/RoomStartForm";
 import { DownloadAppButton } from "@/components/DownloadAppButton";
@@ -34,7 +33,6 @@ import { prefetchGroup, useMyGroups } from "@/lib/useGroups";
 import { useT } from "@/lib/useI18n";
 import { GoliveOnline, HubCentralHome, type HubCentralLink } from "@/components/groups/HubCentral";
 import { ChamadosSection } from "@/components/chamados/Chamados";
-import { useChamadosEnabled } from "@/lib/chamados";
 import { HUB_CENTRAL_EVENTS, trackHubCentral, useHubCentral } from "@/lib/hubCentral";
 
 // The two pages of the experiment groups-hub (see lib/groupsHub):
@@ -66,9 +64,6 @@ export function GroupsHubHome() {
   // has none of the three, so only accounts count as exposed.
   const centralLayout = useHubCentral({ track: Boolean(account) });
   const central = account ? centralLayout : null;
-  // The chamados feed (experiment chamados) is on this home and on the
-  // central's "now" layout; exposure counts only where it is drawn.
-  const chamados = useChamadosEnabled({ track: !central || central === "now" });
 
   // Calls going on right now in the groups this person keeps on their list —
   // the one thing about their groups worth putting on a home: somebody is
@@ -119,7 +114,6 @@ export function GroupsHubHome() {
         startRoomForm={startRoomForm}
         liveGroups={groups === null ? null : live}
         links={links}
-        chamados={chamados}
       />
     );
   }
@@ -189,7 +183,7 @@ export function GroupsHubHome() {
         </div>
         {happening}
         {discover}
-        {chamados && <ChamadosSection className="w-full" />}
+        {<ChamadosSection className="w-full" />}
       </div>
     </div>
   );
@@ -282,9 +276,6 @@ export function GroupsExplore() {
   const query = useGroupsHomeQuery();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const myIds = useMemo(() => new Set((groups ?? []).map((g) => g.id)), [groups]);
-  // The rooms-and-groups map on top (experiment explore-map). Exposure: this
-  // page open, on both sides.
-  const exploreMap = useExploreMap({ track: true });
 
   useEffect(() => {
     trackGroupsHub(GROUPS_HUB_EVENTS.exploreOpen);
@@ -331,7 +322,7 @@ export function GroupsExplore() {
           </div>
         </div>
 
-        {exploreMap && <ExploreMap />}
+        {<ExploreMap />}
 
         <div className="relative mt-6">
           <MdSearch className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />

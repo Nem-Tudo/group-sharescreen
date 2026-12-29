@@ -391,7 +391,7 @@ export function TextToolView({ tool, canUse }: ToolViewProps & { tool: TextTool 
             ))}
           </select>
         )}
-        {code && vscode.available && (
+        {code && (
           <button
             type="button"
             aria-pressed={vscode.on}

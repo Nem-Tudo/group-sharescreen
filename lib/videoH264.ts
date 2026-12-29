@@ -10,8 +10,7 @@
 // AV1, and 36% of them carried a moving picture.
 //
 // Only the "balanced" profile: "motion" already works this way, and "text" asked for sharpness. A
-// short link keeps AV1 (see wantsSharp in lib/sendAdaptation), where H264 loses the picture. Only
-// means anything to those in sq-new-send. Reports carry "sq-video-h264=on" in `experiments`.
+// short link keeps AV1 (see wantsSharp in lib/sendAdaptation), where H264 loses the picture. Reports carry "sq-video-h264=on" in `experiments`.
 
 import { experimentFlag } from "./experimentFlag";
 import { expectedFps, leastKbps, PICTURE_MIN_FPS, type SendObservation } from "./sendAdaptation";

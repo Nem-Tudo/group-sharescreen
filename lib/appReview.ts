@@ -91,10 +91,10 @@ export function noteAppOpen() {
 
 /**
  * The person just left a call of `callMs`. Asks for the review if this is a
- * good moment (see the top of this file) and `enabled` (the experiment).
+ * good moment (see the top of this file).
  */
-export function maybeRequestAppReview(callMs: number, enabled: boolean) {
-  if (!enabled || !available()) return;
+export function maybeRequestAppReview(callMs: number) {
+  if (!available()) return;
   if (callMs < MIN_CALL_MS || wasTurnUpsellRaised()) return;
   const state = readState();
   const now = Date.now();

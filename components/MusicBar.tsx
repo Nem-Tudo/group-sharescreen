@@ -24,7 +24,6 @@ import { markFeatureUsed } from "@/components/NewBadge";
 import {
   TILE_EXPERIMENT_EVENTS,
   trackTileExperiment,
-  useTileExperiment,
   useTileExperimentTip,
 } from "@/lib/clipsMode";
 import { VolumeSlider } from "@/components/VolumeSlider";
@@ -256,9 +255,6 @@ export function MusicBar({
   // thumb the person is holding.
   const [scrubbing, setScrubbing] = useState<number | null>(null);
 
-  // A aba da fila, a ordem aleatória e a importação do Spotify
-  // (experimento "room-music-queue").
-  const queueExperiment = useTileExperiment("musicQueue", { track: true });
   const [queueOpen, setQueueOpen] = useState(false);
   // O que o player diz que tem carregado. Só serve para duas coisas: expandir
   // uma playlist do YouTube em fila (os ids só existem dentro de um player
@@ -903,7 +899,7 @@ export function MusicBar({
   // A aba aparece para quem está no experimento, com fila ou com playlist —
   // uma playlist vira fila sozinha em segundos (ver a importação acima), e
   // quem pode pôr música precisa da aba mesmo quando a sala toca um vídeo só.
-  const queueAvailable = queueExperiment.available && (hasPlaylist || canAdd);
+  const queueAvailable = hasPlaylist || canAdd;
   // O aviso azul fica no botão que leva ao recurso — aqui, o da própria aba
   // (ver CLAUDE.md). Não entra na fila de dicas do "⋯": não disputa espaço com
   // elas porque não mora lá.

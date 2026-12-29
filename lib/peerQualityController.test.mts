@@ -4,7 +4,6 @@
 
 import assert from "node:assert/strict";
 import { PeerQualityRegistry, senderQualityState, setRelayCapExempt } from "./peerQualityController.ts";
-import { isClassicSend, setClassicSend } from "./classicSend.ts";
 import { setH264Send } from "./h264Send.ts";
 import type { SenderSample } from "./mediaStats.ts";
 import { mediaStats } from "./mediaStats.ts";
@@ -48,11 +47,6 @@ function setup(tier: Parameters<PeerQualityRegistry["add"]>[3] = "1080p30", capt
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-// Nobody is on the new path without being in experiment sq-new-send, which is what the rest of
-// this file goes through.
-assert.equal(isClassicSend(), true);
-setClassicSend(false);
 
 const sample = (over: Partial<SenderSample> = {}): SenderSample => ({
   peerId: "viewer",
@@ -739,32 +733,6 @@ setCores(6);
   const { registry, state } = setup("1080p30");
   await tick();
   assert.equal(state.params.encodings[0].codec, undefined);
-  registry.clear();
-}
-
-// Outside experiment sq-new-send: how it was. The profile's own preference, nothing
-// stopped, nothing adapted by us.
-{
-  setClassicSend(true);
-  const { registry, controller, state, pc } = setup("1080p30");
-  await tick();
-  controller.setDegradation("motion");
-  await tick();
-  assert.equal(state.params.degradationPreference, "maintain-framerate");
-  controller.setDegradation("balanced");
-  await tick();
-  assert.equal(state.params.degradationPreference, "balanced");
-  controller.setDegradation("text");
-  await tick();
-  assert.equal(state.params.degradationPreference, "maintain-resolution");
-  controller.setRequest("576p15", true);
-  await tick();
-  assert.equal(state.params.encodings[0].active, true, "continua codificando");
-  assert.equal(senderQualityState(pc)?.linkCapHeight, null);
-  // Turning it off moves a running share back on the new path.
-  setClassicSend(false);
-  await tick();
-  assert.equal(state.params.encodings[0].active, false);
   registry.clear();
 }
 

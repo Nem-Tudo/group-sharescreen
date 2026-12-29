@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FaDiscord } from "react-icons/fa";
-import { useDiscordBotHidden } from "@/lib/discordBotHidden";
 import { MdLocalOffer, MdMonitor, MdPalette } from "react-icons/md";
 import { NewBadge } from "@/components/NewBadge";
 import { trackFeatureEvent } from "@/lib/features";
@@ -103,7 +102,7 @@ const SECONDARY: SecondaryItem[] = [
 ];
 
 export function SiteHeader() {
-  // Inside the groups layout (experiment room-shell, see lib/roomShell) the
+  // Inside the groups layout (see lib/roomShell) the
   // shell's own bar is the page's: the account, the bell and the way around
   // are all there already, and a second bar under it is one too many.
   if (useRoomShellHosted()) return null;
@@ -126,7 +125,6 @@ function SiteHeaderBar() {
   // already in hand — the Você screen drops the same row for the same reason
   // (see app/me). False until hydration, so the server render still has it.
   const appShell = useIsAppShell();
-  const { show: showBot } = useDiscordBotHidden(true);
 
   // Ahead of the app and the bot, where "Pro" has always sat.
   // The iOS app sells nothing (lib/storePolicy.ts): no Pro row there. CSS
@@ -152,7 +150,6 @@ function SiteHeaderBar() {
   ].filter(
     (item) =>
       !(appShell && item.key === "app") &&
-      !(!showBot && item.key === "bot") &&
       !(!sells && (item.key === "pro" || item.key === "store"))
   );
 

@@ -123,7 +123,7 @@ export const ParticipantRow = memo(function ParticipantRow({
   // still expect one — see useRoomMedia's recvConnectionStates.
   connectionLost?: boolean;
   // Their mic is on and, for a while now, their audio has not been reaching us
-  // (experiment "mic-link-status", see lib/micReliability's useMicReceiveLinks).
+  // (see lib/micReliability's useMicReceiveLinks).
   // The mic icon becomes a warning that asks them for a fresh connection.
   audioMissing?: boolean;
   onRetryAudio?: (peerId: string) => void;

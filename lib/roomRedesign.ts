@@ -1,5 +1,4 @@
-// The room's half of the redesign that home-redesign (lib/homeRedesign) did
-// for the home page: darker canvas, flat borderless cards with bigger radii,
+// The room's look: darker canvas, flat borderless cards with bigger radii,
 // Plus Jakarta, pill-shaped dock buttons and a frosted bottom bar. Done as a
 // scoped layer in globals.css (see `[data-room-redesign]` there) the way room
 // themes are, rather than as a second copy of WatchRoom's markup.
