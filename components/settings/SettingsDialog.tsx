@@ -16,7 +16,6 @@ import {
   MdInfoOutline,
   MdLogin,
   MdLogout,
-  MdMonitor,
   MdNotificationsNone,
   MdOutlineKeyboard,
   MdPalette,
@@ -35,6 +34,7 @@ import {
   MyEmojisSetting,
   PartnerAdsSetting,
   ReopenLastScreenSetting,
+  AppRow,
   Row,
   Section,
 } from "@/app/(shell)/me/MeScreen";
@@ -538,7 +538,7 @@ function AboutSection() {
           icon={MdBugReport}
           label={t("watch.watchRoom.reportABug")}
         />
-        {!appShell && <Row href="/app" onClick={closeSettings} icon={MdMonitor} label={t("common.desktopApp")} />}
+        {!appShell && <AppRow onClick={closeSettings} />}
         {showBot && <Row href="/discord-bot" onClick={closeSettings} icon={FaDiscord} label={t("common.discordBot")} />}
         <Row href="/terms" onClick={closeSettings} icon={MdDescription} label={t("common.termsOfUse")} />
       </Section>

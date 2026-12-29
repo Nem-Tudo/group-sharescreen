@@ -442,6 +442,7 @@ import { AccountModal } from "@/components/AccountModal";
 import { GuestBroadcastLimitModal } from "@/components/GuestBroadcastLimitModal";
 import { BroadcastAdGateModal } from "@/components/BroadcastAdGateModal";
 import { useStreamEndSummary } from "@/lib/useStreamEndSummary";
+import { useNoteAppUse } from "@/lib/appReminder";
 import { setOutgoingVideoPaused } from "@/lib/broadcastAdGate";
 import { GpuShareSurveyModal } from "@/components/GpuShareSurveyModal";
 import { MobileScreenShareModal } from "@/components/MobileScreenShareModal";
@@ -3134,6 +3135,8 @@ function WatchRoomView({
     (p) => Boolean(p.screenOf) && p.userId === state.selfUserId && p.sharing
   );
   useStreamEndSummary((hasLocalScreen || sharingFromThisIPhone) && !callLayout, summaryPeople);
+  // What the reminder of the app talks about next (lib/appReminder).
+  useNoteAppUse(state.room === handle, hasLocalScreen);
   const hasLocalFiles = LOCAL_MEDIA_SLOTS.some((slot) => fileChannels[slot]?.localStream);
   const hasRemoteScreens =
     Object.keys(remoteStreams).length > 0 ||

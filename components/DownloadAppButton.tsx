@@ -5,7 +5,8 @@ import Link from "next/link";
 import { FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import { isDesktopApp } from "@/lib/desktop";
 import { detectDownloadPlatform, type DownloadPlatform } from "@/lib/downloadTargets";
-import { trackDownloadClick, type DownloadSource } from "@/lib/analytics";
+import type { DownloadSource } from "@/lib/analytics";
+import { trackAppDownload } from "@/lib/appReminder";
 import { Tooltip } from "./Tooltip";
 import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
@@ -64,7 +65,7 @@ export function DownloadAppButton({
       <Link
         href="/app"
         target="_blank"
-        onClick={() => trackDownloadClick(source, platform)}
+        onClick={() => trackAppDownload(source, platform)}
         className={`inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-900 ${className}`}
       >
         <Icon className="h-4 w-4 shrink-0" />

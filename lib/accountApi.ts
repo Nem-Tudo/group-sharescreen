@@ -178,7 +178,12 @@ export type PremiumState = {
   updatedAt: number;
 };
 
-export type AccountConnections = { providers: string[]; hasPassword: boolean };
+export type AccountConnections = {
+  providers: string[];
+  hasPassword: boolean;
+  /** When this account was last in each installed app. Absent from an API before 2026-12-29. */
+  apps?: { desktop: number | null; phone: number | null };
+};
 
 const TOKEN_STORAGE_KEY = "sharescreen:accountToken";
 

@@ -142,6 +142,8 @@ export function EventPromoWidget() {
   return (
     <div
       // Above the mobile tab bar; z-40 like the install prompt, below dialogs.
+      // The mark is what the app's reminder waits for (lib/appReminder).
+      data-event-promo={minimized ? undefined : ""}
       className={`fixed ${side} bottom-[calc(var(--app-tabbar-h)+1rem)] z-40`}
     >
       {minimized ? (

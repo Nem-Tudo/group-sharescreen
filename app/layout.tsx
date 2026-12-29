@@ -10,6 +10,7 @@ import { CapacitorBridge } from "@/components/CapacitorBridge";
 import { AndroidJankMonitor } from "@/components/AndroidJankMonitor";
 import { ForkWatermark } from "@/components/ForkWatermark";
 import { LastScreenRestorer } from "@/components/LastScreenRestorer";
+import { AppReminder } from "@/components/AppReminder";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { EventPromoWidget } from "@/components/EventPromoWidget";
 import { AnniversaryPopup } from "@/components/AnniversaryPopup";
@@ -442,6 +443,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                     closes the page's own flow — see components/MobileTabBar. */}
                 <MobileTabBar />
                 <InstallAppButton />
+                {/* The app, one advantage at a time, coming back further apart
+                    each time — experiment, see lib/appReminder. */}
+                <AppReminder />
                 {/* The "acontecendo agora" corner card, written from the
                     admin's Eventos tab — see components/EventPromoWidget. */}
                 <EventPromoWidget />

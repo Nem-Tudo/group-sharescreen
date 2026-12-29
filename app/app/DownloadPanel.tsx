@@ -5,7 +5,7 @@ import { FaApple, FaGooglePlay, FaLinux, FaWindows } from "react-icons/fa";
 import { MdCheckCircle, MdDownload, MdPhoneAndroid } from "react-icons/md";
 import { isDesktopApp } from "@/lib/desktop";
 import { APP_STORE_URL, GOOGLE_PLAY_URL, detectDownloadPlatform, type DownloadPlatform } from "@/lib/downloadTargets";
-import { trackDownloadClick } from "@/lib/analytics";
+import { trackAppDownload } from "@/lib/appReminder";
 import { trackFeatureEvent, useFeature } from "@/lib/features";
 import { MS_STORE_EVENTS, MS_STORE_FEATURE, msStoreUrl } from "@/lib/msStore";
 import { useT } from "@/lib/useI18n";
@@ -56,7 +56,7 @@ export function DownloadPanel() {
   const hrefFor = (id: DownloadPlatform) => (id === "win" && msStore ? msStoreUrl() : `/download?platform=${id}`);
   const fileFor = (id: DownloadPlatform, file: string) => (id === "win" && msStore ? "Microsoft Store" : file);
   const onDownload = (id: DownloadPlatform) => {
-    trackDownloadClick("app-page", id);
+    trackAppDownload("app-page", id);
     if (id === "win") trackFeatureEvent(msStore ? MS_STORE_EVENTS.storeClick : MS_STORE_EVENTS.exeClick, { feature: MS_STORE_FEATURE });
   };
 
@@ -153,7 +153,7 @@ export function DownloadPanel() {
           href={GOOGLE_PLAY_URL}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => trackDownloadClick("app-page", "android")}
+          onClick={() => trackAppDownload("app-page", "android")}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
         >
           <FaGooglePlay className="h-4 w-4 shrink-0" />
@@ -164,7 +164,7 @@ export function DownloadPanel() {
           href={APP_STORE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => trackDownloadClick("app-page", "ios")}
+          onClick={() => trackAppDownload("app-page", "ios")}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-950 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 dark:bg-zinc-50 dark:text-zinc-950"
         >
           <FaApple className="h-4 w-4 shrink-0" />

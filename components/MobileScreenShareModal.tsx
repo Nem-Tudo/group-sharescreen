@@ -5,6 +5,7 @@ import { MdClose } from "react-icons/md";
 import { FaApple, FaGooglePlay } from "react-icons/fa";
 import { ScreenIcon } from "@/components/icons";
 import { BetaMark } from "@/components/BetaMark";
+import { trackAppDownload } from "@/lib/appReminder";
 import { useT } from "@/lib/useI18n";
 import { isIosDevice } from "@/lib/browserEnv";
 import { APP_STORE_URL, GOOGLE_PLAY_URL } from "@/lib/downloadTargets";
@@ -89,6 +90,7 @@ export function MobileScreenShareModal({
             {ios ? (
               <a
                 href={APP_STORE_URL}
+                onClick={() => trackAppDownload("share-modal", "ios")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.98] dark:bg-zinc-50 dark:text-zinc-950"
@@ -99,6 +101,7 @@ export function MobileScreenShareModal({
             ) : (
               <a
                 href={GOOGLE_PLAY_URL}
+                onClick={() => trackAppDownload("share-modal", "android")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"

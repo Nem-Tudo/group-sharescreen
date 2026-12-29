@@ -18,6 +18,7 @@ import {
   MdLogin,
   MdLogout,
   MdMonitor,
+  MdPhoneAndroid,
   MdNotificationsNone,
   MdOutlineMap,
   MdOutlineSettings,
@@ -46,6 +47,7 @@ import { ThemeSegmented } from "@/components/ThemeToggle";
 import { DEFAULT_AVATAR_PATH } from "@/components/UserAvatar";
 import { useAuth } from "@/lib/AuthContext";
 import { trackEvent } from "@/lib/analytics";
+import { storeUrl, trackAppDownload, usePhoneAppOffer } from "@/lib/appReminder";
 import { getDesktopBridge } from "@/lib/desktop";
 import { BUILD_VERSION } from "@/lib/buildVersion";
 import { useIsAppShell } from "@/lib/mobileShell";
@@ -372,7 +374,7 @@ export function MeScreen() {
       <Section title={t("mobile.about")}>
         {/* The desktop app's page is about a program for a computer: worth
             finding from a phone's browser, pointless from inside the app. */}
-        {!appShell && <Row href="/app" icon={MdMonitor} label={t("common.desktopApp")} />}
+        {!appShell && <AppRow />}
         {showBot && <Row href="/discord-bot" icon={FaDiscord} label={t("common.discordBot")} />}
         <Row href="/terms" icon={MdDescription} label={t("common.termsOfUse")} />
       </Section>
@@ -417,6 +419,26 @@ export function Section({ title, children }: { title?: string; children: ReactNo
       )}
       <div className={`${card} divide-y divide-zinc-100 dark:divide-zinc-900`}>{children}</div>
     </section>
+  );
+}
+
+/**
+ * The app's row. A phone in the experiment "app-reminder" gets its own store
+ * instead of the page about the program for a computer.
+ */
+export function AppRow({ onClick }: { onClick?: () => void }) {
+  const t = useT();
+  const phone = usePhoneAppOffer();
+  if (!phone) return <Row href="/app" onClick={onClick} icon={MdMonitor} label={t("common.desktopApp")} />;
+  return (
+    <Row
+      onClick={() => {
+        trackAppDownload("menu", phone);
+        window.open(storeUrl(phone), "_blank", "noopener");
+      }}
+      icon={MdPhoneAndroid}
+      label={t("installAppButton.downloadTheGoliveApp")}
+    />
   );
 }
 

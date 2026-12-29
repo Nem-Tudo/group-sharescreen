@@ -105,6 +105,13 @@ export type DownloadSource =
   | "room-banner"
   | "room-gate"
   | "install-prompt"
+  // The reminders that come back (lib/appReminder.ts): the floating card, the
+  // strip above a room, and the row in the Você screen and the settings.
+  | "reminder"
+  | "room-reminder"
+  | "menu"
+  // "To share a phone's screen you need the app".
+  | "share-modal"
   | "app-page";
 
 export function trackDownloadClick(source: DownloadSource, platform: string) {

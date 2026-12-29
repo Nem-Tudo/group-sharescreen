@@ -10,6 +10,9 @@ import {
   getStoredOpenRoomsInApp,
   setStoredOpenInAppDismissed,
 } from "@/lib/mediaPreferences";
+import { APP_REMINDER_FEATURE } from "@/lib/appReminder";
+import { useFeature } from "@/lib/features";
+import { AppReminderStrip } from "./AppReminder";
 import { DownloadAppButton } from "./DownloadAppButton";
 import { useT } from "@/lib/useI18n";
 
@@ -23,7 +26,22 @@ import { useT } from "@/lib/useI18n";
 // Once taken and confirmed (see RoomAppGate, which watches for this tab
 // actually losing the screen), the question moves in front of the door and
 // this banner stops appearing — there is nothing left for it to find out.
+//
+// Inside the experiment "app-reminder" the strip that comes back takes its
+// place (see lib/appReminder); outside it, this is asked once.
 export function OpenInAppBanner() {
+  // Exposure is counted by the reminder itself, on both sides.
+  const { enabled, ready } = useFeature(APP_REMINDER_FEATURE, { track: false });
+  return (
+    <>
+      {/* Mounted either way: it is what counts who would have seen it. */}
+      <AppReminderStrip />
+      {ready && !enabled && <OneTimeBanner />}
+    </>
+  );
+}
+
+function OneTimeBanner() {
   const t = useT();
   // Every decision here depends on localStorage and on whether we are inside
   // the app, neither of which exists during the server render — so the banner

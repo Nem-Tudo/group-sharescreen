@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { trackEvent, trackDownloadClick } from "@/lib/analytics";
+import { trackEvent } from "@/lib/analytics";
+import { APP_REMINDER_FEATURE, trackAppDownload } from "@/lib/appReminder";
 import { DownloadIcon } from "@/components/icons";
 import { Tooltip } from "@/components/Tooltip";
 import { isIosDevice, isStandaloneDisplay } from "@/lib/browserEnv";
 import { isAppShell } from "@/lib/desktop";
 import { APP_STORE_URL, detectDownloadPlatform, type DownloadPlatform } from "@/lib/downloadTargets";
+import { useFeature } from "@/lib/features";
 import { useT } from "@/lib/useI18n";
 import { translate } from "@/lib/i18n";
 import { isTabBarRoute, useSoftKeyboardOpen } from "@/lib/mobileShell";
@@ -48,6 +50,8 @@ const LABEL: Record<DownloadPlatform, string> = {
 //
 // Once installed (running standalone), already inside the desktop app, or
 // dismissed, it stays gone — this is a one-time nudge, not a recurring nag.
+// The one that does come back is components/AppReminder, which replaces this
+// inside the experiment "app-reminder".
 export function InstallAppButton() {
   const t = useT();
   const pathname = usePathname();
@@ -63,6 +67,7 @@ export function InstallAppButton() {
   const [visible, setVisible] = useState(false);
   const wide = useMediaQuery(LG_BREAKPOINT_QUERY);
   const keyboard = useSoftKeyboardOpen();
+  const reminder = useFeature(APP_REMINDER_FEATURE, { track: false });
 
   useEffect(() => {
     if (isStandaloneDisplay()) return;
@@ -140,7 +145,7 @@ export function InstallAppButton() {
     dismiss();
   }
 
-  if (!visible) return null;
+  if (!visible || !reminder.ready || reminder.enabled) return null;
   // On /app the desktop branch's button would point at the page it is
   // floating over, and the page below already makes the same offer with room
   // to explain it. The PWA branch stays: "adicionar à tela de início" is a
@@ -184,7 +189,7 @@ export function InstallAppButton() {
           href="/app"
           target="_blank"
           onClick={() => {
-            trackDownloadClick("install-prompt", downloadPlatform);
+            trackAppDownload("install-prompt", downloadPlatform);
             dismiss();
           }}
           title={LABEL[downloadPlatform]}
@@ -200,7 +205,7 @@ export function InstallAppButton() {
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => {
-            trackDownloadClick("install-prompt", "ios");
+            trackAppDownload("install-prompt", "ios");
             dismiss();
           }}
           className="shrink-0 rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 dark:bg-zinc-50 dark:text-zinc-950"
