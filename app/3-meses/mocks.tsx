@@ -16,7 +16,7 @@ export function Day1Landing() {
         <h1 className="relative h-8 text-2xl font-semibold tracking-tight text-zinc-950">
           <span className="ou-old absolute left-0 top-0">ShareScreen</span>
           <span className="ou-new invisible absolute left-0 top-0 flex items-center gap-2">
-            <img src="/icon.png" alt="" className="h-7 w-7 rounded-lg" />
+            <img src="/icon.png?v=2" alt="" className="h-7 w-7 rounded-lg" />
             GoLive
           </span>
         </h1>
@@ -41,7 +41,7 @@ export function LaunchLanding() {
       </span>
       <main className="w-[448px] rounded-2xl border border-black/10 bg-white p-8 shadow-sm">
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-zinc-950">
-          <img src="/icon.png" alt="" className="h-7 w-7 rounded-lg" />
+          <img src="/icon.png?v=2" alt="" className="h-7 w-7 rounded-lg" />
           GoLive
         </h1>
         <p className="mt-1 text-sm text-zinc-500">Compartilhe sua tela com quem estiver na mesma sala, sem cadastro.</p>
@@ -159,7 +159,7 @@ export function NewRoom() {
   return (
     <div className="flex h-full w-full bg-[#0d1117] font-[family-name:var(--font-jakarta)] text-white">
       <nav className="flex w-[64px] flex-col items-center gap-3 border-r border-white/5 bg-[#0a0d12] py-4">
-        <img src="/icon.png" alt="" className="h-10 w-10 rounded-2xl" />
+        <img src="/icon.png?v=2" alt="" className="h-10 w-10 rounded-2xl" />
         <div className="h-px w-8 bg-white/10" />
         {["#6366f1", "#f43f5e", "#f59e0b", "#10b981"].map((c) => (
           <span key={c} className="h-10 w-10 rounded-2xl" style={{ background: c }} />

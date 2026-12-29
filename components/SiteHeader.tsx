@@ -170,7 +170,7 @@ function SiteHeaderBar() {
           {/* The same red square every Discord embed of the site shows (see
               the openGraph image in app/layout.tsx) — the mark people already
               associate with GoLive, rather than a second one invented here. */}
-          <img src="/icon.png" alt="site icon" style={{ width: "20px" }} />
+          <img src="/icon.png?v=2" alt="site icon" style={{ width: "20px" }} />
           <span
             className={`${tabBar ? "inline" : "hidden sm:inline"} text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50`}
           >

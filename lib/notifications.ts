@@ -300,7 +300,7 @@ export function setNotificationsMuted(muted: boolean): void {
 // ---------------------------------------------------------------------------
 
 // The app icon shipped in public/ and advertised by app/manifest.ts.
-const DEFAULT_ICON = "/icon.png";
+const DEFAULT_ICON = "/icon.png?v=2";
 
 function documentIsFocused(): boolean {
   return isBrowser() && isPageInFront();

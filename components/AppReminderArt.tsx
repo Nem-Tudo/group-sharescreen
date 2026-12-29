@@ -86,7 +86,7 @@ function WindowArt() {
       <div className="absolute bottom-0 right-0 h-16 w-28 overflow-hidden rounded-md border border-zinc-300 bg-white shadow-md dark:border-zinc-600 dark:bg-zinc-950">
         <div className="flex items-center gap-1 border-b border-zinc-200 px-1.5 py-1 dark:border-zinc-800">
           {/* eslint-disable-next-line @next/next/no-img-element -- the site's own mark, 10px */}
-          <img src="/icon.png" alt="" className="h-2.5 w-2.5" />
+          <img src="/icon.png?v=2" alt="" className="h-2.5 w-2.5" />
           <span className="text-[8px] font-semibold text-zinc-600 dark:text-zinc-300">Go Live</span>
         </div>
         <div className="grid grid-cols-2 gap-1 p-1.5">
@@ -140,7 +140,7 @@ function PhoneArt({ topic }: { topic: ReminderTopic }) {
           {Array.from({ length: 12 }, (_, i) =>
             i === 7 ? (
               // eslint-disable-next-line @next/next/no-img-element -- the site's own mark, 10px
-              <img key={i} src="/icon.png" alt="" className="h-2.5 w-2.5 rounded-[3px]" />
+              <img key={i} src="/icon.png?v=2" alt="" className="h-2.5 w-2.5 rounded-[3px]" />
             ) : (
               <span key={i} className="h-2.5 w-2.5 rounded-[3px] bg-zinc-700" />
             )

@@ -199,8 +199,8 @@ export const metadata: Metadata = {
     images: ["/assets/oembed/image.png"],
   },
   icons: {
-    icon: "/icon.png",
-    apple: "/icon.png",
+    icon: "/icon.png?v=2",
+    apple: "/icon.png?v=2",
   },
   robots: {
     index: true,

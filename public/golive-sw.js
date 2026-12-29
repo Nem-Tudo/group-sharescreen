@@ -26,7 +26,7 @@
  */
 
 /** The picture on the notification, when it carries none of its own. */
-const DEFAULT_ICON = "/icon.png";
+const DEFAULT_ICON = "/icon.png?v=2";
 
 /* The little mark in the status bar next to the notification.
  *

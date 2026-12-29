@@ -332,7 +332,7 @@ export function AnniversaryContent() {
             href="/"
             className="flex items-center gap-2 rounded-md bg-black/50 py-1.5 pl-1.5 pr-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-black/70"
           >
-            <img src="/icon.png" alt="" className="h-7 w-7 rounded" />
+            <img src="/icon.png?v=2" alt="" className="h-7 w-7 rounded" />
             Go Live
           </Link>
           <button

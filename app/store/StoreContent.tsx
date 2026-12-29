@@ -625,7 +625,7 @@ function Masthead({
         <div className="min-w-0">
           <span className="st-tag-black inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-extrabold">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.png" alt="" className="h-4 w-4" />
+            <img src="/icon.png?v=2" alt="" className="h-4 w-4" />
             {t("common.golive")}
           </span>
           <h1 className="st-display st-word mt-3 text-[clamp(4.2rem,17vw,8.5rem)]" aria-label={word}>

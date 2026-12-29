@@ -70,7 +70,7 @@ export function First72Section() {
                 {community ? (
                   <span className="anniv-mono flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#238636] text-xs font-semibold text-white">PR</span>
                 ) : (
-                  <img src="/icon.png" alt="" className="h-10 w-10 shrink-0 rounded-full" />
+                  <img src="/icon.png?v=2" alt="" className="h-10 w-10 shrink-0 rounded-full" />
                 )}
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-baseline gap-x-2">

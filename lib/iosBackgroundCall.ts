@@ -128,7 +128,7 @@ export function useIOSBackgroundCall({
       session.metadata = new MediaMetadata({
         title,
         artist: "Go Live",
-        artwork: [{ src: "/icon.png", sizes: "500x500", type: "image/png" }],
+        artwork: [{ src: "/icon.png?v=2", sizes: "500x500", type: "image/png" }],
       });
     } catch {
       // MediaMetadata missing: the player keeps the defaults.

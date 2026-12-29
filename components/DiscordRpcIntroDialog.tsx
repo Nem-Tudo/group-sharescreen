@@ -75,7 +75,7 @@ export function DiscordRpcIntroDialog() {
                 </div>
                 <div className="mt-3 flex items-center gap-3 rounded-xl bg-[#111214] p-2.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icon.png" alt="" className="h-12 w-12 shrink-0 rounded-lg" />
+                  <img src="/icon.png?v=2" alt="" className="h-12 w-12 shrink-0 rounded-lg" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">Go Live</div>
                     <div className="truncate text-xs text-neutral-300">{t("discordRpcIntro.artStatus")}</div>
