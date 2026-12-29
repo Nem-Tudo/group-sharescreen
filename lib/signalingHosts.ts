@@ -214,6 +214,13 @@ export function hasOtherHost(host: string | null): boolean {
   return load()?.hosts.some((other) => other !== host) ?? false;
 }
 
+/** `path` on one of the machines by its own address, for `base` (the shared one). Null when none is known. */
+export function pickHttpUrl(base: string, path: string, random: () => number = Math.random): string | null {
+  const list = load();
+  if (!list || base !== `https://${list.shared}`) return null;
+  return `https://${draw(list.hosts, 0, random)}${path}`;
+}
+
 /** `configured` on one machine in particular, or null when it is not one of those known. */
 export function socketUrlAt(configured: string, host: string): string | null {
   const list = load();

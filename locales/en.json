@@ -7406,7 +7406,7 @@
   "admin.controlPanel.deploy-api.confirmAll": "Publish the API and restart all the apps, one at a time?",
   "admin.controlPanel.deploy-api.confirmOne": "Publish the API and restart only {app}? The others stay on their version.",
   "admin.controlPanel.deploy-api.noWait": "Don't wait",
-  "admin.controlPanel.deploy-api.confirmNoWait": "Without waiting: it won't hold until the other apps have room for everyone. People who don't fit keep reconnecting until the app is back.",
+  "admin.controlPanel.deploy-api.confirmNoWait": "Without waiting: it won't hold for the safety margin on the other apps. It still only restarts once everyone fits on them.",
   "admin.controlPanel.release-desktop.name": "Desktop installers",
   "admin.controlPanel.release-desktop.hint": "Rebuilds the installers of a version that already has a tag, for when one system failed. A new version starts with a git tag.",
   "admin.controlPanel.release-desktop.confirm": "Rebuild the {tag} installers for Windows, Mac and Linux?",

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { featureBucket, featureOverrideTag, featureVariantIndex } from "./featureHash";
 import { getAccountToken } from "./accountApi";
+import { fetchAnyNode } from "./anyNode";
 import { getSignalingHttpBase } from "./roomsApi";
 import { getDeviceId } from "./deviceId";
 import { currentAnnouncementDevice } from "./announcement";
@@ -95,13 +96,16 @@ function setSnapshot(features: PublicFeature[], loaded: boolean, version: number
   for (const listener of listeners) listener();
 }
 
+// Whoever waits for "loaded" must not wait for as long as a request can hang.
+const REFRESH_TIMEOUT_MS = 10_000;
+
 async function refresh(): Promise<void> {
   try {
     // Past the browser's HTTP cache: the API sends max-age=30, and a copy
     // from there is what made a newly granted feature show up only on the
     // second reload. Our own copy (localStorage) already covers the first
     // paint; this fetch exists only to get the current answer.
-    const res = await fetch(`${getSignalingHttpBase()}/features`, { cache: "no-store" });
+    const res = await fetchAnyNode("/features", { cache: "no-store", signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) });
     if (!res.ok) throw new Error(String(res.status));
     const data = (await res.json()) as { features: PublicFeature[]; version: number };
     if (!Array.isArray(data.features)) throw new Error("bad payload");

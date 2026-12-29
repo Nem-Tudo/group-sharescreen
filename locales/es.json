@@ -7407,7 +7407,7 @@
   "admin.controlPanel.deploy-api.confirmAll": "¿Publicar la API y reiniciar todas las apps, una por vez?",
   "admin.controlPanel.deploy-api.confirmOne": "¿Publicar la API y reiniciar solo {app}? Las otras siguen en su versión.",
   "admin.controlPanel.deploy-api.noWait": "Sin espera",
-  "admin.controlPanel.deploy-api.confirmNoWait": "Sin espera: no aguarda a que quepan todos en las otras apps. Quien no quepa seguirá reconectando hasta que la app vuelva.",
+  "admin.controlPanel.deploy-api.confirmNoWait": "Sin espera: no aguarda el margen de seguridad en las otras apps. Aun así, solo reinicia cuando todos quepan en ellas.",
   "admin.controlPanel.release-desktop.name": "Instaladores de escritorio",
   "admin.controlPanel.release-desktop.hint": "Rehace los instaladores de una versión que ya tiene tag, para cuando falló algún sistema. Una versión nueva empieza por el tag en git.",
   "admin.controlPanel.release-desktop.confirm": "¿Rehacer los instaladores de {tag} para Windows, Mac y Linux?",

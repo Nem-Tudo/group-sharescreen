@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { fetchAnyNode } from "./anyNode";
 import { getSignalingHttpBase } from "./roomsApi";
 import { getCaptchaToken, type CaptchaAction } from "./turnstile";
 import { translate } from "@/lib/i18n";
@@ -322,7 +323,7 @@ export function refreshAccountToken(options: { force?: boolean } = {}): Promise<
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), REFRESH_TIMEOUT_MS);
     try {
-      const res = await fetch(`${getSignalingHttpBase()}/auth/session/refresh`, {
+      const res = await fetchAnyNode("/auth/session/refresh", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         signal: abort.signal,
@@ -598,7 +599,7 @@ async function fetchMeWith(token: string): Promise<MeResult | "unauthorized"> {
   const timeout = setTimeout(() => abort.abort(), ME_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(`${getSignalingHttpBase()}/auth/me`, {
+    res = await fetchAnyNode("/auth/me", {
       headers: { Authorization: `Bearer ${token}` },
       signal: abort.signal,
     });
