@@ -34,6 +34,7 @@ import {
   type ChatReplyTo,
   type RoomConversion,
 } from "@/lib/signalingClient";
+import { EARLY_SWAP_FEATURE } from "@/lib/earlySwap";
 import { useHasStoredName } from "@/lib/useSignaling";
 import { useSignalingSelector, shallow } from "@/lib/useSignalingSelector";
 import {
@@ -3975,6 +3976,13 @@ function WatchRoomView({
   // for that experiment's answer too, or a stored 2K would be demoted in the
   // moment before it arrives.
   const share2kFeature = useFeature(SHARE_2K_FREE_FEATURE, { track: false });
+  // The connection changed for a new one before the host cuts it (lib/earlySwap).
+  // Not undone on the way out: a call may go on outside this page.
+  const earlySwap = useFeature(EARLY_SWAP_FEATURE, { track: true });
+  const earlySwapMode = earlySwap.enabled ? "on" : earlySwap.group !== null ? "measure" : "off";
+  useEffect(() => {
+    if (earlySwap.ready) signalingClient.setEarlySwap(earlySwapMode);
+  }, [earlySwap.ready, earlySwapMode]);
   const shareFeatures = useMemo(
     () => withFree2k(account?.features ?? GUEST_FEATURES, share2kFeature.enabled),
     [account?.features, share2kFeature.enabled]

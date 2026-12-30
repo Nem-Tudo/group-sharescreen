@@ -41,6 +41,20 @@ import {
   socketUrlAt,
 } from "./signalingHosts";
 import { withLocaleParam } from "./apiLocale";
+import {
+  drawSwapAge,
+  duringSwap,
+  EARLY_SWAP_EVENTS,
+  EARLY_SWAP_FEATURE,
+  lateFromOldSocket,
+  SWAP_CHECK_MS,
+  SWAP_DRAIN_MS,
+  SWAP_HELD_MAX,
+  SWAP_LATE_MS,
+  SWAP_REJOIN_TIMEOUT_MS,
+  SWAP_RETRY_MS,
+  SWAP_TIMEOUT_MS,
+} from "./earlySwap";
 import { getGroupVoiceSession, setGroupVoiceSession } from "./groupVoiceSession";
 import { groupVoiceHandle } from "./groupLinks";
 import { refreshIceServers } from "./iceServers";
@@ -1232,6 +1246,12 @@ function trackFastJoinEvent(name: string, value?: number) {
     .catch(() => {});
 }
 
+function trackSwapEvent(name: string, value?: number) {
+  void import("./features")
+    .then(({ trackFeatureEvent }) => trackFeatureEvent(name, { feature: EARLY_SWAP_FEATURE, value }))
+    .catch(() => {});
+}
+
 /**
  * How long a peer we already knew may stay in the list after a reconnect
  * without the server having mentioned them again.
@@ -1526,6 +1546,31 @@ class SignalingClient {
   // Where the next socket has to be opened, when an admin said (see
   // NODE_MOVE_REASON). For one attempt: if it fails, any machine will do.
   private nextHost: string | null = null;
+  // Changing the socket before the host cuts it (see lib/earlySwap.ts).
+  // "off" also when this person is in neither side of the experiment.
+  private earlySwap: "off" | "measure" | "on" = "off";
+  private swapTimer: ReturnType<typeof setInterval> | null = null;
+  // When the socket in use is due to be changed.
+  private swapAt = Number.POSITIVE_INFINITY;
+  // The one being prepared, while `ws` is still the one in use.
+  private nextSocket: {
+    ws: WebSocket;
+    // What the API said before "registered", for when this one takes over.
+    inbox: Record<string, unknown>[];
+    // Set once the old one was asked to confirm it delivered everything.
+    draining: { t0: number; timer: ReturnType<typeof setTimeout> } | null;
+    // The "register" went out: from here on the API may close the old one.
+    asked: boolean;
+    oldClosed: { code: number; reason: string } | null;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  // Messages waiting for the change to finish; null when there is none.
+  private held: { since: number; messages: unknown[]; timer: ReturnType<typeof setTimeout> | null } | null = null;
+  private swapGivenUpAt = 0;
+  // The one just replaced, until it closes: what the API sent on it before the
+  // change may still be on the way.
+  private leavingSocket: WebSocket | null = null;
+  private droppedAt: number | null = null;
   // Backs REGISTER_ACK_TIMEOUT_MS.
   private registerAckTimer: ReturnType<typeof setTimeout> | null = null;
   // The socket a "registered" was last received on. Compared by identity, not
@@ -1797,6 +1842,7 @@ class SignalingClient {
 
   // Lets go of the connection there is, and of any on the way.
   private dropSocket() {
+    this.forgetNextSocket();
     const sockets = [this.ws, this.rival];
     this.ws = null;
     this.rival = null;
@@ -1814,6 +1860,8 @@ class SignalingClient {
 
     ws.onopen = () => {
       clearTimeout(connectTimer);
+      // Not in use yet: its "welcome" is what moves it along.
+      if (this.nextSocket?.ws === ws) return;
       const loser = ws === this.rival ? this.ws : ws === this.ws ? this.rival : null;
       if (ws === this.rival) this.ws = ws;
       if (this.ws === ws) this.rival = null;
@@ -1826,6 +1874,7 @@ class SignalingClient {
       this.reconnectAttempts = 0;
       this.rivalTried = false;
       this.setState({ status: "open" });
+      this.swapAt = Date.now() + drawSwapAge();
       this.startClockSync();
       // The presence subscription belongs to the connection, so a reconnect
       // starts with none — without this, a page that stayed open through a
@@ -1838,64 +1887,247 @@ class SignalingClient {
     };
 
     ws.onmessage = (event) => {
-      if (this.ws !== ws) return;
+      const preparing = this.nextSocket?.ws === ws;
+      const leaving = this.leavingSocket === ws;
+      if (this.ws !== ws && !preparing && !leaving) return;
       let msg: Record<string, unknown>;
       try {
         msg = JSON.parse(event.data as string);
       } catch {
         return;
       }
-      this.handleMessage(msg);
+      if (leaving && !lateFromOldSocket(msg.type)) return;
+      const draining = this.nextSocket?.draining;
+      if (preparing) this.onNextSocketMessage(msg);
+      else if (draining && msg.type === "time-sync" && msg.t0 === draining.t0) this.askNextSocket();
+      else this.handleMessage(msg);
     };
 
     ws.onclose = (event) => {
       clearTimeout(connectTimer);
       if (ws === this.rival) this.rival = null;
+      if (ws === this.leavingSocket) this.leavingSocket = null;
+      if (this.nextSocket?.ws === ws) return this.giveUpSwap();
       if (this.ws !== ws) return;
+      if (this.nextSocket?.asked) {
+        // Expected: the API closes this one as the other takes its place, and
+        // the two pieces of news may arrive in either order.
+        this.nextSocket.oldClosed = { code: event.code, reason: event.reason };
+        return;
+      }
+      this.forgetNextSocket();
       if (this.rival) {
         // The other one may still open.
         this.ws = this.rival;
         this.rival = null;
         return;
       }
-      this.clearRegisterAck();
-      this.lastCloseCode = event.code;
-      // Deliberately keep the last-known room/peers instead of blanking
-      // them: the underlying WebRTC connections to those peers are
-      // untouched by a brief signaling hiccup, so wiping the list here
-      // made participants (and their sharing/mic dots) flicker away and
-      // reappear even though their audio/video never actually stopped.
-      // Once we reconnect, a fresh room-state reconciles anything that's
-      // genuinely stale (see the pruning in useRoomMedia's onRoomJoined).
-      // Code 4000 (see server/signaling.ts's detachSession) means another
-      // connection — a second tab, or a reload that briefly overlapped the
-      // old connection — just reclaimed this exact clientId. Reconnecting
-      // would only reclaim it right back, kicking that one instead: without
-      // this check the two sockets alternate forever, each resetting its
-      // own backoff every time it briefly wins, never settling. Surface it
-      // as a distinct status instead of "closed" so the UI can tell the
-      // user what happened rather than looking like it's stuck reconnecting.
-      if (event.code === SUPERSEDED_CLOSE_CODE) {
-        this.setState({ status: "superseded" });
-        return;
-      }
-      // Mirrors the superseded case above: reconnecting would just get
-      // rejected again immediately (the ban is checked on every "/ws"
-      // upgrade), so stop retrying and surface it instead of looking stuck.
-      if (event.code === BANNED_CLOSE_CODE) {
-        this.desiredName = null;
-        this.setState({ status: "banned" });
-        return;
-      }
-      this.nextHost = NODE_MOVE_REASON.exec(event.reason)?.[1] ?? null;
-      this.setState({ status: "closed" });
-      this.scheduleReconnect();
+      this.socketClosed(event.code, event.reason);
     };
 
     ws.onerror = () => {
       ws.close();
     };
     return ws;
+  }
+
+  // The socket in use is gone.
+  private socketClosed(code: number, reason: string) {
+    this.clearRegisterAck();
+    this.lastCloseCode = code;
+    if (this.state.room && this.earlySwap !== "off") {
+      this.droppedAt ??= Date.now();
+      trackSwapEvent(EARLY_SWAP_EVENTS.dropped);
+    }
+    // Deliberately keep the last-known room/peers instead of blanking
+    // them: the underlying WebRTC connections to those peers are
+    // untouched by a brief signaling hiccup, so wiping the list here
+    // made participants (and their sharing/mic dots) flicker away and
+    // reappear even though their audio/video never actually stopped.
+    // Once we reconnect, a fresh room-state reconciles anything that's
+    // genuinely stale (see the pruning in useRoomMedia's onRoomJoined).
+    // Code 4000 (see server/signaling.ts's detachSession) means another
+    // connection — a second tab, or a reload that briefly overlapped the
+    // old connection — just reclaimed this exact clientId. Reconnecting
+    // would only reclaim it right back, kicking that one instead: without
+    // this check the two sockets alternate forever, each resetting its
+    // own backoff every time it briefly wins, never settling. Surface it
+    // as a distinct status instead of "closed" so the UI can tell the
+    // user what happened rather than looking like it's stuck reconnecting.
+    if (code === SUPERSEDED_CLOSE_CODE && Date.now() - this.swapGivenUpAt > SWAP_LATE_MS) {
+      this.setState({ status: "superseded" });
+      return;
+    }
+    // Mirrors the superseded case above: reconnecting would just get
+    // rejected again immediately (the ban is checked on every "/ws"
+    // upgrade), so stop retrying and surface it instead of looking stuck.
+    if (code === BANNED_CLOSE_CODE) {
+      this.desiredName = null;
+      this.setState({ status: "banned" });
+      return;
+    }
+    this.nextHost = NODE_MOVE_REASON.exec(reason)?.[1] ?? null;
+    this.setState({ status: "closed" });
+    this.scheduleReconnect();
+  }
+
+  /** Which side of the early-reconnect experiment this person is on (see lib/earlySwap.ts). */
+  setEarlySwap(mode: "off" | "measure" | "on") {
+    this.earlySwap = mode;
+    if (mode === "on") {
+      this.swapTimer ??= setInterval(() => {
+        if (Date.now() >= this.swapAt) void this.startSwap();
+      }, SWAP_CHECK_MS);
+    } else if (this.swapTimer) {
+      clearInterval(this.swapTimer);
+      this.swapTimer = null;
+    }
+  }
+
+  // Only in a room, settled in it, and with nothing under way that belongs to
+  // this very socket. Anything else waits for the next check, and at worst
+  // for the cut, which is what always happened.
+  private canSwap(): boolean {
+    return (
+      this.earlySwap === "on" &&
+      this.ws?.readyState === WebSocket.OPEN &&
+      this.registeredSocket === this.ws &&
+      !this.held &&
+      !this.rival &&
+      !this.parked &&
+      this.desiredName !== null &&
+      this.desiredRoom !== null &&
+      this.state.room === this.desiredRoom &&
+      !this.state.deviceConflict &&
+      !this.state.broadcastAdGate &&
+      !this.isObsSourceJoin &&
+      !isObsClient() &&
+      this.pendingRoomToGroupRequests.size === 0 &&
+      this.pendingScreenCompanionRequests.size === 0 &&
+      this.pendingObsTokenRequests.size === 0 &&
+      // A guest who would have to pass the captcha again is out of the room
+      // until then; an account is let through by the answer to its register.
+      (this.state.account !== null || this.captchaSettled())
+    );
+  }
+
+  private async startSwap() {
+    if (this.nextSocket || !this.canSwap()) return;
+    this.swapAt = Date.now() + SWAP_RETRY_MS;
+    const configured = getSignalingWsUrl();
+    const from = this.ws;
+    // Said again because a phone camera's socket draws from the same list.
+    connectedTo(this.state.node?.address ?? null);
+    await roomToCome(configured);
+    if (this.nextSocket || this.ws !== from || !this.canSwap()) return;
+    const ws = this.dial(pickSocketUrl(configured));
+    this.nextSocket = {
+      ws,
+      inbox: [],
+      draining: null,
+      asked: false,
+      oldClosed: null,
+      timer: setTimeout(() => this.giveUpSwap(), SWAP_TIMEOUT_MS),
+    };
+  }
+
+  private onNextSocketMessage(msg: Record<string, unknown>) {
+    const next = this.nextSocket;
+    if (!next) return;
+    if (msg.type === "registered") return this.finishSwap(msg);
+    if (msg.type === "register-error" || msg.type === "banned") return this.giveUpSwap();
+    next.inbox.push(msg);
+    if (msg.type !== "welcome" || next.draining || next.asked) return;
+    // The room may have been left, or changed, while this one was opening.
+    if (!this.canSwap()) return this.giveUpSwap();
+    // The two sockets take different ways, so what was just said on the old
+    // one could arrive after the change and be lost. It answers this only
+    // once it has read everything before it.
+    const t0 = Date.now();
+    this.held = { since: t0, messages: [], timer: null };
+    next.draining = { t0, timer: setTimeout(() => this.askNextSocket(), SWAP_DRAIN_MS) };
+    this.rawSend({ type: "time-sync", t0 });
+  }
+
+  // From here on the new socket is taking this person over.
+  private askNextSocket() {
+    const next = this.nextSocket;
+    if (!next?.draining || next.asked) return;
+    clearTimeout(next.draining.timer);
+    next.draining = null;
+    // Left the room while waiting: nothing to hurry for any more.
+    if (!this.desiredName || !this.desiredRoom || this.desiredRoom !== this.state.room) return this.giveUpSwap();
+    next.asked = true;
+    next.ws.send(JSON.stringify(this.registerMessage(this.desiredName)));
+  }
+
+  // The API answered: this person is on the new socket now, and the old one
+  // is out of the room and about to be closed from there.
+  private finishSwap(registered: Record<string, unknown>) {
+    const next = this.nextSocket;
+    if (!next) return;
+    clearTimeout(next.timer);
+    this.nextSocket = null;
+    const old = this.ws;
+    this.ws = next.ws;
+    this.swapAt = Date.now() + drawSwapAge();
+    this.reconnectAttempts = 0;
+    // In case nobody closes it.
+    this.leavingSocket = old;
+    setTimeout(() => old?.close(), 3_000);
+    if (this.held) this.held.timer = setTimeout(() => this.releaseHeld(), SWAP_REJOIN_TIMEOUT_MS);
+    for (const msg of next.inbox) {
+      // The id a new socket is given is only its own until it registers.
+      this.handleMessage(msg.type === "welcome" ? { ...msg, id: this.state.selfId } : msg);
+    }
+    this.startClockSync();
+    if (this.watchedPresenceIds.length > 0) {
+      this.rawSend({ type: "presence-watch", ids: this.watchedPresenceIds });
+    }
+    // Joins the room again, whose "room-state" releases what was held.
+    this.handleMessage(registered);
+    if (!this.desiredRoom) this.releaseHeld();
+  }
+
+  // Goes on with the old socket, or comes back the ordinary way if it is gone.
+  private giveUpSwap() {
+    const next = this.nextSocket;
+    if (!next) return;
+    this.nextSocket = null;
+    clearTimeout(next.timer);
+    if (next.draining) clearTimeout(next.draining.timer);
+    next.ws.close();
+    connectedTo(this.state.node?.address ?? null);
+    if (next.asked) this.swapGivenUpAt = Date.now();
+    trackSwapEvent(EARLY_SWAP_EVENTS.failed);
+    this.releaseHeld();
+    if (next.oldClosed) this.socketClosed(next.oldClosed.code, next.oldClosed.reason);
+    // Asked to go to another room meanwhile, which was left to the new socket.
+    else if (this.desiredRoom && this.desiredRoom !== this.state.room && this.state.name) {
+      void this.performJoin(this.desiredRoom);
+    }
+  }
+
+  // The connection is being let go of altogether.
+  private forgetNextSocket() {
+    const next = this.nextSocket;
+    this.nextSocket = null;
+    this.leavingSocket = null;
+    if (next) {
+      clearTimeout(next.timer);
+      if (next.draining) clearTimeout(next.draining.timer);
+      next.ws.close();
+    }
+    if (this.held?.timer) clearTimeout(this.held.timer);
+    this.held = null;
+  }
+
+  private releaseHeld() {
+    const held = this.held;
+    if (!held) return;
+    this.held = null;
+    if (held.timer) clearTimeout(held.timer);
+    for (const msg of held.messages) this.rawSend(msg);
   }
 
   private scheduleReconnect() {
@@ -2236,6 +2468,15 @@ class SignalingClient {
         trackEvent("room_joined");
         this.refusedJoin = null;
         this.clearedRefusal = null;
+        if (this.droppedAt !== null) {
+          trackSwapEvent(EARLY_SWAP_EVENTS.back, Math.max(1, Date.now() - this.droppedAt));
+          this.droppedAt = null;
+        }
+        if (this.held) {
+          trackSwapEvent(EARLY_SWAP_EVENTS.done, Math.max(1, Date.now() - this.held.since));
+          // Before what follows, which says how things are now.
+          this.releaseHeld();
+        }
         if (msg.reclaimed === true) this.reassertOwnState();
         this.roomJoinedListeners.forEach((l) => l());
         break;
@@ -3452,7 +3693,7 @@ class SignalingClient {
     });
   }
 
-  private sendRegister(name: string) {
+  private registerMessage(name: string) {
     // An account's session token is renewed in the background (accountApi's
     // short sessions), so the one handed to register() may have been
     // replaced since: a reconnect always registers with the current one.
@@ -3460,7 +3701,7 @@ class SignalingClient {
       const current = getAccountToken();
       if (current && current !== this.desiredToken) this.desiredToken = current;
     }
-    this.rawSend({
+    return {
       type: "register",
       name,
       clientId: getClientId(),
@@ -3497,7 +3738,11 @@ class SignalingClient {
       // the API's isUnplannedClose), so any other close was not its choice.
       announcesLeave: true,
       lastClose: this.lastCloseCode ?? undefined,
-    });
+    };
+  }
+
+  private sendRegister(name: string) {
+    this.rawSend(this.registerMessage(name));
     this.lastCloseCode = null;
     this.clearRegisterAck();
     const ws = this.ws;
@@ -3516,6 +3761,14 @@ class SignalingClient {
   }
 
   private rawSend(msg: unknown) {
+    if (this.held) {
+      const what = duringSwap((msg as { type?: unknown }).type, this.nextSocket ? "asked" : "rejoining");
+      if (what === "drop") return;
+      if (what === "hold") {
+        if (this.held.messages.length < SWAP_HELD_MAX) this.held.messages.push(msg);
+        return;
+      }
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg));
     }
@@ -3611,6 +3864,8 @@ class SignalingClient {
   // every reconnect. Pass `null` explicitly to drop the current identity
   // and force a brand new guest one instead.
   register(name: string, token?: string | null) {
+    // Another identity, or name, than the one the new socket is asking for.
+    this.giveUpSwap();
     this.desiredName = name;
     this.desiredToken = token !== undefined ? token : this.desiredToken ?? getStoredGuestToken();
     this.reconnectAttempts = 0;
@@ -3839,6 +4094,14 @@ class SignalingClient {
   // on screen and resolves only once it is solved. That is fine here — the UI
   // is already showing "Entrando..." and the challenge is on top of it — but
   // it is why nothing in this method treats slowness as failure.
+  /** Whether the next join needs no captcha, as far as this browser knows. */
+  private captchaSettled(): boolean {
+    return (
+      readCaptchaPass() !== null ||
+      (this.captchaVerifiedAt !== null && Date.now() - this.captchaVerifiedAt < CAPTCHA_REVERIFY_INTERVAL_MS)
+    );
+  }
+
   private async performJoin(room: string, confirmDevice = false) {
     // Verified recently (see room-state above) — the server remembers this
     // address passed too (see its captchaVerifiedIps) and won't ask again
@@ -3850,10 +4113,7 @@ class SignalingClient {
     // fast-join-check: a pass the server signed is its own word on this, so
     // it wins over the self-kept window whenever there is one.
     const captchaPass = isObs ? null : readCaptchaPass();
-    const stillFresh =
-      captchaPass !== null ||
-      (this.captchaVerifiedAt !== null &&
-        Date.now() - this.captchaVerifiedAt < CAPTCHA_REVERIFY_INTERVAL_MS);
+    const stillFresh = this.captchaSettled();
     const turnstileToken = isObs || stillFresh ? null : await getCaptchaToken("join_room");
     if (!isObs) {
       if (captchaPass !== null) trackFastJoinEvent("join_captcha_pass");
@@ -3963,6 +4223,7 @@ class SignalingClient {
     // walking back in after hanging up (see movePasses).
     if (this.desiredRoom) this.movePasses.delete(this.desiredRoom);
     this.desiredRoom = null;
+    this.droppedAt = null;
     this.refusedJoin = null;
     this.clearedRefusal = null;
     this.isObsSourceJoin = false;
