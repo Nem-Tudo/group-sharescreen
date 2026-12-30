@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { fetchPublicRooms, type PublicRoom } from "@/lib/roomsApi";
+import { isPageHidden, onPageHiddenChange } from "@/lib/pageHidden";
 import type { WorldMapMarker } from "@/components/WorldMap";
 import { roomCategory } from "@/lib/roomCategories";
 import { useT } from "@/lib/useI18n";
@@ -36,6 +37,8 @@ export function usePublicRoomMarkers(options?: {
     const controller = new AbortController();
 
     async function load() {
+      // Nobody is looking: the list is read again on the way back.
+      if (isPageHidden()) return;
       try {
         const data = await fetchPublicRooms(controller.signal);
         if (cancelled) return;
@@ -48,10 +51,12 @@ export function usePublicRoomMarkers(options?: {
 
     load();
     const interval = setInterval(load, POLL_INTERVAL_MS);
+    const unsubscribeHidden = onPageHiddenChange(() => void load());
     return () => {
       cancelled = true;
       controller.abort();
       clearInterval(interval);
+      unsubscribeHidden();
     };
   }, [t]);
 

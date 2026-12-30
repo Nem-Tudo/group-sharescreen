@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { MdGroups } from "react-icons/md";
 import { fetchPublicRoomDirectory, roomActivity } from "@/lib/roomsApi";
+import { isPageHidden, onPageHiddenChange } from "@/lib/pageHidden";
 import { roomMatches, sortRooms, type ListedRoom } from "@/lib/roomDirectory";
 import { GroupIcon } from "@/components/groups/GroupIcon";
 import { GroupName } from "@/components/groups/GroupName";
@@ -91,6 +92,8 @@ export function RoomsPageClient() {
     const controller = new AbortController();
 
     async function load() {
+      // Nobody is looking: the list is read again on the way back.
+      if (isPageHidden()) return;
       try {
         const data = await fetchPublicRoomDirectory(controller.signal);
         if (cancelled) return;
@@ -103,10 +106,12 @@ export function RoomsPageClient() {
 
     load();
     const interval = setInterval(load, POLL_INTERVAL_MS);
+    const unsubscribeHidden = onPageHiddenChange(() => void load());
     return () => {
       cancelled = true;
       controller.abort();
       clearInterval(interval);
+      unsubscribeHidden();
     };
   }, [t]);
 

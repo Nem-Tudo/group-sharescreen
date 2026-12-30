@@ -121,7 +121,9 @@ async function call<T>(path: string, init: RequestInit, pick: (data: Record<stri
 
 export async function fetchChamados(signal?: AbortSignal): Promise<Chamado[] | null> {
   try {
-    const res = await fetch(`${getSignalingHttpBase()}/chamados`, { signal, headers: authHeaders() });
+    // Without the token: the list is the same for everybody, and an
+    // Authorization header costs a preflight.
+    const res = await fetch(`${getSignalingHttpBase()}/chamados`, { signal });
     if (!res.ok) return null;
     const data = (await res.json()) as { chamados?: Chamado[] };
     return Array.isArray(data.chamados) ? data.chamados : [];
