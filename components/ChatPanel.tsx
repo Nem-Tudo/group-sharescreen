@@ -1928,6 +1928,7 @@ export function ChatPanel({
               onClose={() => setPickerOpen(false)}
               placement="top-start"
               content={<GifPicker onSelect={handleGifSelect} />}
+              lazy
               tooltip={
                 onSendGif
                   ? t("chatPanel.addGif")

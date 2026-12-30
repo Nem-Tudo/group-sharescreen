@@ -3585,6 +3585,7 @@ export function DirectMessagesModal({
           onClose={() => setGifOpen(false)}
           placement="top-start"
           tooltip="GIF"
+          lazy
           content={
             <div className="w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-zinc-200 bg-white p-2 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
               <GifPicker

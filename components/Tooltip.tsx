@@ -87,6 +87,7 @@ export function Popover({
   offset = [0, 8],
   tooltip,
   wrapperClassName,
+  lazy = false,
 }: {
   content: ReactNode;
   open: boolean;
@@ -110,7 +111,14 @@ export function Popover({
   // would never open), and when the trigger sits in a slot whose layout
   // classes have to stay on a wrapper — the value carries them.
   wrapperClassName?: string;
+  // Tippy mounts `content` whether or not the panel has ever been opened. Set
+  // this for content that does something on mount (the GIF picker asks KLIPY
+  // for what is trending): it is then left out until the first opening, and
+  // kept from then on, so closing and reopening finds it as it was.
+  lazy?: boolean;
 }) {
+  const [hasOpened, setHasOpened] = useState(open);
+  if (open && !hasOpened) setHasOpened(true);
   // State, not a ref: the tippys can only be created once the trigger's node
   // exists, and a ref alone would not re-render to tell us that it does.
   const [anchor, setAnchor] = useState<Element | null>(null);
@@ -151,7 +159,7 @@ export function Popover({
         <>
           <Tippy
             reference={anchor}
-            content={content}
+            content={!lazy || hasOpened ? content : null}
             visible={open}
             // A click on something drawn over the page that is *about* this
             // panel (the room tour's bubble pointing into it) is not a click

@@ -1256,6 +1256,7 @@ export function GroupMessageComposer({
         <Popover
           open={gifOpen}
           onClose={() => setGifOpen(false)}
+          lazy
           placement="top-start"
           content={
             <GifPicker

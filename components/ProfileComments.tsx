@@ -610,6 +610,7 @@ function Composer({
             placement="bottom-start"
             tooltip={t("chatPanel.addGif")}
             content={<GifPicker onSelect={pickGif} />}
+            lazy
           >
             <button
               type="button"
