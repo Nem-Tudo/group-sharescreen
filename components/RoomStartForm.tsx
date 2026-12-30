@@ -42,12 +42,15 @@ function segmentClass(selected: boolean): string {
 
 export function RoomStartForm({
   onStart,
+  onRecentRoom,
   autoFocus = false,
   layout = "stack",
   prominent = false,
 }: {
   /** Told which kind of room is being opened, before the navigation. */
   onStart?: (mode: RoomMode) => void;
+  /** Told when one of the recent rooms is opened instead. */
+  onRecentRoom?: (visibility: "public" | "private") => void;
   autoFocus?: boolean;
   /**
    * `bar`: one line — public/private, the name, the button — with the recent
@@ -252,14 +255,14 @@ export function RoomStartForm({
             <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p>
           )}
         </div>
-        <RecentRooms layout="chips" />
+        <RecentRooms layout="chips" onOpen={onRecentRoom} />
       </form>
     );
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <RecentRooms />
+      <RecentRooms onOpen={onRecentRoom} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => switchMode("public")} aria-pressed={mode === "public"} className={tabClass(mode === "public")}>
           <GlobeIcon className="h-4 w-4 shrink-0" />

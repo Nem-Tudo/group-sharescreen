@@ -86,6 +86,11 @@ export function GroupsHubHome() {
         trackGroupsHub(GROUPS_HUB_EVENTS.roomStart, ROOM_MODE_VALUE[mode]);
         if (account) trackHubCentral(HUB_CENTRAL_EVENTS.roomStart, { value: ROOM_MODE_VALUE[mode] });
       }}
+      onRecentRoom={(visibility) => {
+        const value = visibility === "private" ? 2 : 1;
+        trackGroupsHub(GROUPS_HUB_EVENTS.roomRecent, value);
+        if (account) trackHubCentral(HUB_CENTRAL_EVENTS.roomRecent, { value });
+      }}
     />
   );
 

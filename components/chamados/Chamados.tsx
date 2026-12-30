@@ -568,7 +568,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 /**
  * The chamados as a side panel of the groups home's central (the "now"
- * layout puts it beside the room card): a header with "Abrir chamado", then
+ * layout puts it beside the room card, "bento" under the inbox): a header with "Abrir chamado", then
  * one row per chamado — who calls, for what, how full — with "Entrar". The
  * row itself opens the chamado's page, where the full card lives ("Tô
  * dentro", the link, report, end).

@@ -19,6 +19,8 @@ export const GROUPS_HUB_FEATURE = "groups-hub";
 export const GROUPS_HUB_EVENTS = {
   /** A room started or joined from the home inside the layout. value: 1 public, 2 private created, 3 private joined. */
   roomStart: "hub_room_start",
+  /** One of the recent rooms opened from the home (the form's roomStart does not count it). value: 1 public, 2 private. */
+  roomRecent: "hub_room_recent",
   /** "Explorar grupos" opened. */
   exploreOpen: "explore_open",
   /** A public group joined from Explorar. */

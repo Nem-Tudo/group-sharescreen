@@ -19,7 +19,14 @@ import { useT } from "@/lib/useI18n";
  * `chips`: one wrapping line of small pills (the groups home's room bar, see
  * RoomStartForm's `bar` layout) instead of the stacked list.
  */
-export function RecentRooms({ layout = "list" }: { layout?: "list" | "chips" }) {
+export function RecentRooms({
+  layout = "list",
+  onOpen,
+}: {
+  layout?: "list" | "chips";
+  /** Told which kind of room was clicked, before the navigation. */
+  onOpen?: (visibility: "public" | "private") => void;
+}) {
   const t = useT();
   // useSyncExternalStore after all. The note that used to be here said this
   // hook "demands Object.is equality, which a localStorage parse cannot
@@ -66,6 +73,7 @@ export function RecentRooms({ layout = "list" }: { layout?: "list" | "chips" }) 
                 href={`/watch/${room.handle}`}
                 onClick={() => {
                   setOpening(room.handle);
+                  onOpen?.(isPrivate ? "private" : "public");
                   trackEvent("recent_room_click", { visibility: isPrivate ? "private" : "public", index });
                 }}
                 aria-label={t("recentRooms.joinTheVisibilityRoomName", { visibility, name })}
@@ -127,6 +135,7 @@ export function RecentRooms({ layout = "list" }: { layout?: "list" | "chips" }) 
                 href={`/watch/${room.handle}`}
                 onClick={() => {
                   setOpening(room.handle);
+                  onOpen?.(isPrivate ? "private" : "public");
                   trackEvent("recent_room_click", {
                     visibility: isPrivate ? "private" : "public",
                     index,

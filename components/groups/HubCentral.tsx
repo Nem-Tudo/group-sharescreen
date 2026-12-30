@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { MdCall, MdChatBubbleOutline, MdCheck, MdChevronRight, MdClose, MdPalette, MdPersonAdd, MdPersonOutline, MdSearch } from "react-icons/md";
+import { MdCall, MdCheck, MdChevronRight, MdClose, MdPalette, MdPersonAdd, MdPersonOutline, MdSearch } from "react-icons/md";
 import { DisplayUserName } from "@/components/DisplayUserName";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserProfileDialog } from "@/components/UserProfileDialog";
@@ -273,7 +273,9 @@ interface LayoutProps {
 // (what is live in your groups on one side, chamados on the other), and the friends across the full width under that band,
 // running to the bottom. The symmetry is what lets a centred card belong to
 // the page instead of floating in it. Below 2xl the card keeps the axis on its
-// own row and the two panels sit side by side under it.
+// own row, the friends come right under it (their list capped, scrolling
+// inside) and the two panels sit side by side last: people first, because on
+// a laptop whatever comes third is under the fold.
 //
 // What is waiting for you (messages and the bell, one inbox) is the column
 // glued to the right edge, with the way to the themes at its foot. The ways
@@ -305,17 +307,16 @@ function NowLayout({ data, actions, startRoomForm, liveGroups }: LayoutProps) {
           </div>
         </div>
 
-        <div className="mt-5 grid shrink-0 grid-cols-2 gap-4 2xl:grid-cols-[minmax(0,1fr)_30rem_minmax(0,1fr)]">
+        <div className="mt-5 grid shrink-0 grow grid-cols-2 gap-4 max-2xl:content-start 2xl:grid-cols-[minmax(0,1fr)_30rem_minmax(0,1fr)] 2xl:grid-rows-[auto_1fr]">
           <StartStrip
             form={startRoomForm}
             hero
             className="col-span-2 mx-auto max-w-xl 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1 2xl:max-w-none"
           />
+          <FriendsSection data={data} actions={actions} tab={friendsTab} setTab={setFriendsTab} sectionRef={friendsRef} />
           <LivePanel live={live} loading={liveGroups === null} className={`2xl:col-start-1 2xl:row-start-1 ${side}`} />
           <ChamadosPanel className={`2xl:col-start-3 2xl:row-start-1 ${side}`} />
         </div>
-
-        <FriendsSection data={data} actions={actions} tab={friendsTab} setTab={setFriendsTab} sectionRef={friendsRef} />
       </div>
 
       {/* Cards, like the rest of the page, held to the right edge by the
@@ -394,10 +395,14 @@ function FriendsSection({
       key={user.id}
       className="group flex items-center gap-3 rounded-xl bg-zinc-100/70 p-3 transition hover:bg-zinc-100 dark:bg-zinc-900/60 dark:hover:bg-zinc-900"
     >
+      {/* A friend opens the conversation (the profile is a button on the
+          row); somebody who is not one yet opens the profile. */}
       <button
         type="button"
-        onClick={() => actions.openProfile(user.id)}
-        aria-label={t("common.seeDisplaynameSProfile", { displayName: user.displayName })}
+        onClick={() => (tab === "pending" ? actions.openProfile(user.id) : chat(user))}
+        aria-label={t(tab === "pending" ? "common.seeDisplaynameSProfile" : "common.chatWithDisplayname", {
+          displayName: user.displayName,
+        })}
         className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left ${
           tab === "pending" || connected(presence) ? "" : "opacity-60 group-hover:opacity-100"
         }`}
@@ -425,11 +430,6 @@ function FriendsSection({
     "flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50";
   const friendActions = (user: SocialUser) => (
     <span className="flex shrink-0 gap-0.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-      <Tooltip content={t("common.chatWithDisplayname", { displayName: user.displayName })}>
-        <button type="button" onClick={() => chat(user)} aria-label={t("common.chatWithDisplayname", { displayName: user.displayName })} className={iconButton}>
-          <MdChatBubbleOutline className="h-4 w-4" />
-        </button>
-      </Tooltip>
       <Tooltip content={t("common.callDisplayname", { displayName: user.displayName })}>
         <button
           type="button"
@@ -439,6 +439,16 @@ function FriendsSection({
           className={iconButton}
         >
           <MdCall className="h-4 w-4" />
+        </button>
+      </Tooltip>
+      <Tooltip content={t("common.viewProfile")}>
+        <button
+          type="button"
+          onClick={() => actions.openProfile(user.id)}
+          aria-label={t("common.seeDisplaynameSProfile", { displayName: user.displayName })}
+          className={iconButton}
+        >
+          <MdPersonOutline className="h-4 w-4" />
         </button>
       </Tooltip>
     </span>
@@ -545,7 +555,7 @@ function FriendsSection({
   }
 
   return (
-    <section ref={sectionRef} className={`${tile} mt-4 flex min-h-[16rem] flex-1 shrink-0 scroll-mt-4 flex-col !p-4`}>
+    <section ref={sectionRef} className={`${tile} col-span-2 flex scroll-mt-4 flex-col !p-4 2xl:col-span-3 2xl:row-start-2 2xl:min-h-[16rem]`}>
       <div className="flex flex-wrap items-center gap-3">
         <SectionTitle>{t("common.friends")}</SectionTitle>
         <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900" role="tablist">
@@ -613,7 +623,7 @@ function FriendsSection({
         </div>
       </div>
       {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
-      <div className="mt-3">{body}</div>
+      <div className="mt-3 max-2xl:-mr-2 max-2xl:max-h-80 max-2xl:overflow-y-auto max-2xl:pr-2">{body}</div>
     </section>
   );
 }
@@ -712,13 +722,17 @@ function BentoLayout({ data, actions, startRoomForm, liveGroups, links }: Layout
       <div className="mt-5 grid min-h-0 flex-1 gap-4 lg:grid-cols-6 lg:grid-rows-[auto_minmax(0,1fr)_auto]">
         <StartStrip form={startRoomForm} className="lg:col-span-4" />
 
-        {/* Tall, the whole right side: what is waiting. */}
-        <section className={`${tile} flex min-h-0 flex-col lg:col-span-2 lg:row-span-3`}>
-          <InboxHeader data={data} compact />
-          <Scroll>
-            <InboxList data={data} />
-          </Scroll>
-        </section>
+        {/* Tall, the whole right side: what is waiting, and the chamados under
+            it at their own height, capped so the inbox keeps most of it. */}
+        <div className="flex min-h-0 flex-col gap-4 lg:col-span-2 lg:row-span-3">
+          <section className={`${tile} flex min-h-0 flex-1 flex-col`}>
+            <InboxHeader data={data} compact />
+            <Scroll>
+              <InboxList data={data} />
+            </Scroll>
+          </section>
+          <ChamadosPanel className="max-h-60 shrink-0" />
+        </div>
 
         {/* The big one: who is around, groups and people together. */}
         <section className={`${tile} flex min-h-0 flex-col lg:col-span-4`}>

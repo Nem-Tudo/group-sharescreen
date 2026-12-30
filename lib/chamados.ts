@@ -5,6 +5,7 @@ import { getAccountToken } from "./accountApi";
 import { trackFeatureEvent } from "./features";
 import { getSignalingHttpBase } from "./roomsApi";
 import { translate } from "./i18n";
+import { isPageHidden, onPageHiddenChange } from "./pageHidden";
 
 // Somebody calls people to play, watch, talk or study,
 // in a room made for the chamado, and everybody on the site sees it on the
@@ -168,13 +169,16 @@ export function reportChamado(id: string): Promise<Result<true>> {
 
 // ─── The feed ─────────────────────────────────────────────────────────────
 
-const POLL_MS = 10_000;
+// A handful are opened a day, and every groups home on screen asks: at 10 s
+// that was some 80 requests a second for a list that is nearly always empty.
+const POLL_MS = 60_000;
 
 // One list for every component showing it, refreshed on a timer while the
 // tab is visible and at once after anything this tab changed.
 let feed: Chamado[] | null = null;
 const listeners = new Set<(value: Chamado[] | null) => void>();
 let timer: number | null = null;
+let unsubscribeHidden: (() => void) | null = null;
 let inFlight: Promise<void> | null = null;
 
 function publish(value: Chamado[] | null) {
@@ -205,13 +209,19 @@ function startPolling() {
   if (timer !== null || typeof window === "undefined") return;
   void refreshChamados();
   timer = window.setInterval(() => {
-    if (document.visibilityState === "visible") void refreshChamados();
+    if (!isPageHidden()) void refreshChamados();
   }, POLL_MS);
+  // Back in front of somebody: not up to a minute old.
+  unsubscribeHidden = onPageHiddenChange(() => {
+    if (!isPageHidden()) void refreshChamados();
+  });
 }
 
 function stopPolling() {
   if (timer !== null) window.clearInterval(timer);
   timer = null;
+  unsubscribeHidden?.();
+  unsubscribeHidden = null;
 }
 
 /** The open chamados, or null until the first read. Polls while mounted and on. */

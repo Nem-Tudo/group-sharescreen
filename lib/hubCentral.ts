@@ -20,6 +20,8 @@ export const HUB_CENTRAL_FEATURE = "hub-central";
 export const HUB_CENTRAL_EVENTS = {
   /** A room started or joined from the home (both sides). value: 1 public, 2 private created, 3 private joined. */
   roomStart: "central_room_start",
+  /** One of the recent rooms opened from the home (the form's roomStart does not count it). value: 1 public, 2 private. */
+  roomRecent: "central_room_recent",
   /** "Ligar" on a friend's row. */
   call: "central_call",
   /** The chat button on a friend's row. */
