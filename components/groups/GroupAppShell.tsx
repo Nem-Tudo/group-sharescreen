@@ -68,6 +68,7 @@ import {
   shellPageOf,
   useRoomShell,
   useRoomShellPageEvents,
+  type RoomShellState,
 } from "@/lib/roomShell";
 import { useSignalingSelector } from "@/lib/useSignalingSelector";
 import { selectRoom } from "@/lib/signalingSelectors";
@@ -830,7 +831,7 @@ export function GroupAppShell({ children }: { children: ReactNode }) {
         />
         )}
 
-        <RoomShellPageEvents pathname={pathname} eligibleRoom={roomShell.eligible} />
+        <RoomShellPageEvents pathname={pathname} audience={roomShell.audience} />
       </div>
     </GroupNavContext.Provider>
   );
@@ -915,8 +916,8 @@ function useSlideAfterSlot(slot: HTMLElement | null, mover: HTMLElement | null):
  * its sides. A component of its own so that what it listens to — the private
  * messages opening and closing — redraws nothing but this.
  */
-function RoomShellPageEvents({ pathname, eligibleRoom }: { pathname: string; eligibleRoom: boolean }) {
-  useRoomShellPageEvents(pathname, eligibleRoom);
+function RoomShellPageEvents({ pathname, audience }: { pathname: string; audience: RoomShellState["audience"] }) {
+  useRoomShellPageEvents(pathname, audience);
   return null;
 }
 

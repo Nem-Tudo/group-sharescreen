@@ -2089,7 +2089,7 @@ function WatchRoomView({
   // The group shell's frame (see lib/roomShell): read here for the switch in
   // "⋯" and for the time-in-call count. Never for a group's room or a direct call.
   const roomShell = useRoomShell(group || callLayout ? null : handle);
-  useRoomShellCallMinutes(roomShell.eligible && state.room === handle);
+  useRoomShellCallMinutes(state.room === handle ? roomShell.audience : null);
   // "Silenciar fontes": the headphones split in two - voices, and the room's
   // videos and music (see lib/mediaSourcesMute). Accounts only.
   const { loading: resolvingAccount, account, points, retryIdentity } = useAuth();
@@ -8130,7 +8130,7 @@ function WatchRoomView({
           hangs from is the one being swapped. */}
       {roomShell.eligible && (
         <MenuToggleRow
-          label={translate("watch.watchRoom.roomShellToggle")}
+          label={translate(roomShell.audience === "member" ? "watch.watchRoom.roomShellToggle" : "watch.watchRoom.roomShellToggleAll")}
           active={!roomShell.switchedOff}
           onToggle={() => {
             closeMenu();
@@ -8138,7 +8138,7 @@ function WatchRoomView({
           }}
           activeIcon={<LuPanelLeftOpen className="h-4 w-4" />}
           inactiveIcon={<LuPanelLeftClose className="h-4 w-4" />}
-          hint={translate("watch.watchRoom.roomShellHint")}
+          hint={translate(roomShell.audience === "member" ? "watch.watchRoom.roomShellHint" : "watch.watchRoom.roomShellHintAll")}
         />
       )}
 

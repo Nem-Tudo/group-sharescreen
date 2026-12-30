@@ -4,9 +4,10 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { useAuth } from "./AuthContext";
 import { useAccountToken } from "./accountApi";
 import { useDirectMessagesWindow } from "./dmWindow";
-import { trackFeatureEvent } from "./features";
+import { trackFeatureEvent, useFeature } from "./features";
 import { GROUP_VOICE_PREFIX, parseGroupsPath } from "./groupLinks";
 import { isCallRoomHandle, isThemeRoomHandle } from "./roomsApi";
+import { decideRoomShell, type RoomShellAudience } from "./roomShellRule";
 import { refreshGroups, useGroupsSlice } from "./useGroups";
 import { useMediaQuery } from "./useMediaQuery";
 
@@ -23,7 +24,10 @@ import { useMediaQuery } from "./useMediaQuery";
 //     group's voice room pays that already; an ordinary room keeps its width;
 //   - for an account with at least one group — a rail with nothing on it is
 //     noise, and somebody arriving by a link with no account is the room's
-//     most important visitor, who gets the room exactly as it always was;
+//     most important visitor, who gets the room exactly as it always was.
+//     The experiment's variant "everyone" lifts this one: guests and accounts
+//     with no group get the frame too, for its ways in (home, Explorar, the
+//     live rooms). See lib/roomShellRule for the whole answer;
 //   - for an ordinary room — not a group's voice room (its group draws it),
 //     a direct call's room (its conversation does) or a theme preview room.
 //
@@ -31,10 +35,14 @@ import { useMediaQuery } from "./useMediaQuery";
 // puts the room back as it was and is itself counted.
 
 export const ROOM_SHELL_FEATURE = "room-shell";
+/** The variant that draws the frame for guests and accounts with no group too. */
+export const ROOM_SHELL_EVERYONE = "everyone";
 
 /** The width the frame needs — see the list above. */
 export const ROOM_SHELL_QUERY = "(min-width: 80rem)";
 
+// toGroup, dmOpen and callMinutes carry the tag `who` (member, nogroups, guest) and are counted
+// with or without the frame, so the variants can be compared.
 export const ROOM_SHELL_EVENTS = {
   /** From a room's page straight to a group's page. */
   toGroup: "room_shell_to_group",
@@ -163,16 +171,18 @@ export interface RoomShellState {
   /** The frame is drawn around this room's page. */
   on: boolean;
   /**
-   * Every fact known, and this is a page the frame is for: an ordinary room's,
-   * xl up, an account with groups. Whoever gets the switch, and what the events
-   * below are counted for.
+   * Every fact known, and the frame is for this page and this person: an
+   * ordinary room's, xl up, an account with groups (or anybody, in the variant
+   * "everyone"). Whoever gets the switch.
    */
   eligible: boolean;
   /** Switched off in the room's "⋯" on this browser. */
   switchedOff: boolean;
+  /** Who this is, wherever the frame fits, framed or not — what the events below are counted for. */
+  audience: RoomShellAudience | null;
 }
 
-const OFF: RoomShellState = { on: false, eligible: false, switchedOff: false };
+const OFF: RoomShellState = { on: false, eligible: false, switchedOff: false, audience: null };
 
 /**
  * `handle` is the room whose page is being drawn, or null when the page is no
@@ -192,49 +202,40 @@ export function useRoomShell(
   const switchedOff = useSwitchedOff();
   // A page the frame is for: an ordinary room's, or one of the site's other pages.
   const ordinary = (handle !== null && isOrdinaryRoomHandle(handle)) || page;
-  const facts = ordinary && wide && Boolean(account) && hasGroups === true;
+  const fits = ordinary && wide;
   // Read once per page: the remembered answer stands in only until the real
   // one is known, and is rewritten below as soon as it is.
   const [remembered] = useState(() => (typeof window === "undefined" ? false : readRemembered()));
 
+  // Somebody the frame would not be for without the variant "everyone": the
+  // only people it changes anything for, so the only ones counted as exposed.
+  const outsider = fits && !loading && (!account || hasGroups === false);
+  const feature = useFeature(ROOM_SHELL_FEATURE, { track: outsider });
+
   // The groups are only asked for when they decide something: an account, on
   // a room's page, wide enough. Anybody else costs no request.
-  const needsGroups = ordinary && wide && Boolean(account) && hasGroups === null;
+  const needsGroups = fits && Boolean(account) && hasGroups === null;
   useEffect(() => {
     if (needsGroups) void refreshGroups();
   }, [needsGroups]);
 
-  let on: boolean;
-  let settled: boolean;
-  if (!ordinary || !wide || switchedOff) {
-    on = false;
-    settled = false;
-  } else if (account) {
-    if (hasGroups === null) {
-      on = remembered;
-      settled = false;
-    } else {
-      on = hasGroups;
-      settled = true;
-    }
-  } else if (loading && accountToken) {
-    on = remembered;
-    settled = false;
-  } else {
-    on = false;
-    settled = true;
-  }
+  const { on, settled, eligible, audience } = decideRoomShell({
+    fits,
+    switchedOff,
+    account: Boolean(account),
+    accountPending: !account && loading && Boolean(accountToken),
+    hasGroups,
+    featureReady: feature.ready,
+    everyone: feature.variant === ROOM_SHELL_EVERYONE,
+    remembered,
+  });
 
   useEffect(() => {
     if (settled) writeRemembered(on);
   }, [settled, on]);
 
   if (!ordinary) return OFF;
-  return {
-    on,
-    eligible: facts,
-    switchedOff,
-  };
+  return { on, eligible, switchedOff, audience };
 }
 
 // ─── What the frame lends the page ────────────────────────────────────────
@@ -255,31 +256,34 @@ export function useRoomShellHosted(): boolean {
 /**
  * The page-level events, run by the shell: leaving a room's page
  * for a group's, and opening the private messages over a room's page.
- * `eligibleRoom` is whether the page on screen is an eligible room's.
+ * `audience` is who is looking at it, or null where nothing is counted.
  */
-export function useRoomShellPageEvents(pathname: string | null, eligibleRoom: boolean): void {
-  // The room page last seen while eligible, until the address moves on.
+export function useRoomShellPageEvents(pathname: string | null, audience: RoomShellAudience | null): void {
+  // The room page last seen while counted, until the address moves on.
   const lastRoomPath = useRef<string | null>(null);
+  const lastAudience = useRef<RoomShellAudience | null>(null);
   useEffect(() => {
     const from = lastRoomPath.current;
-    lastRoomPath.current = eligibleRoom ? pathname : null;
-    if (!from || from === pathname) return;
+    lastRoomPath.current = audience ? pathname : null;
+    const who = lastAudience.current;
+    lastAudience.current = audience;
+    if (!from || !who || from === pathname) return;
     const to = parseGroupsPath(pathname);
     // The messages are counted on their own, below.
     if (to && to.kind !== "dms") {
-      trackFeatureEvent(ROOM_SHELL_EVENTS.toGroup, { feature: ROOM_SHELL_FEATURE });
+      trackFeatureEvent(ROOM_SHELL_EVENTS.toGroup, { feature: ROOM_SHELL_FEATURE, tags: { who } });
     }
-  }, [pathname, eligibleRoom]);
+  }, [pathname, audience]);
 
   const dm = useDirectMessagesWindow();
   const wasOpen = useRef(dm.open);
   useEffect(() => {
     const opened = dm.open && !wasOpen.current;
     wasOpen.current = dm.open;
-    if (opened && eligibleRoom) {
-      trackFeatureEvent(ROOM_SHELL_EVENTS.dmOpen, { feature: ROOM_SHELL_FEATURE });
+    if (opened && audience) {
+      trackFeatureEvent(ROOM_SHELL_EVENTS.dmOpen, { feature: ROOM_SHELL_FEATURE, tags: { who: audience } });
     }
-  }, [dm.open, eligibleRoom]);
+  }, [dm.open, audience]);
 }
 
 const TICK_MS = 30_000;
@@ -291,18 +295,18 @@ const BLOCK_MS = 5 * 60_000;
  * The frame lets somebody walk off the room's page without leaving the call,
  * so time on the page is not the question; time in the call is.
  */
-export function useRoomShellCallMinutes(counting: boolean): void {
+export function useRoomShellCallMinutes(who: RoomShellAudience | null): void {
   useEffect(() => {
-    if (!counting) return;
+    if (!who) return;
     let elapsed = 0;
     const timer = setInterval(() => {
       elapsed += TICK_MS;
       if (elapsed < BLOCK_MS) return;
       elapsed -= BLOCK_MS;
-      trackFeatureEvent(ROOM_SHELL_EVENTS.callMinutes, { feature: ROOM_SHELL_FEATURE, value: 5 });
+      trackFeatureEvent(ROOM_SHELL_EVENTS.callMinutes, { feature: ROOM_SHELL_FEATURE, value: 5, tags: { who } });
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [counting]);
+  }, [who]);
 }
 
 /** Folding the rail and the participants away (true) or back (false). */
